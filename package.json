@@ -1,0 +1,15 @@
+{
+  "name": "kho-tu-dong",
+  "private": true,
+  "description": "Tự lấy hàng từ kho khonhapho, xử lý ảnh, gửi về Google Sheet của Hoàng Hiệp Realty",
+  "main": "run.js",
+  "scripts": {
+    "start": "node run.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
+    "js-sha3": "0.9.3",
+    "sharp": "0.33.5",
+    "ws": "8.18.0"
+  }
+}
