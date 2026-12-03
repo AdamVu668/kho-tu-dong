@@ -127,6 +127,35 @@ async function aiLocAnh(buffers) {
   }
 }
 
+/* ---------- AI viết mô tả ngắn gọn (rẻ: ~1 phần mười đồng mỗi căn với Haiku) ---------- */
+const AI_VIET = `Bạn viết tin đăng bán nhà cho một môi giới bất động sản ở Hà Nội.
+Từ ghi chú gốc (lộn xộn, viết tắt) hãy viết 2-3 câu mô tả NGẮN GỌN, tự nhiên, tiếng Việt có dấu, tổng dưới 280 ký tự.
+Chỉ nói về căn nhà: vị trí, ngõ/phố, tiện ích xung quanh, thiết kế, công năng, nội thất, tiềm năng kinh doanh/cho thuê.
+TUYỆT ĐỐI KHÔNG đưa: số điện thoại, số nhà, hoa hồng, phí, % , "môi giới", "MG", "tôn trọng", "thiện chí", "chính chủ", lời mời liên hệ, giá tiền, diện tích, số tầng, mặt tiền, pháp lý/sổ (các ý này đã có ở dòng khác).
+Không lặp từ. Không bịa thông tin không có trong ghi chú.
+Trả lời DUY NHẤT một dòng JSON: {"mo_ta":"..."}`;
+async function aiVietBai(x) {
+  if (!process.env.ANTHROPIC_API_KEY || !x.ttGoc) return null;
+  ai = ai || new Anthropic();
+  const goc = x.ttGoc.split(/\n+/).filter(s => !SDT.test(s)).join('\n').slice(0, 2500);
+  try {
+    const haiku = /haiku/.test(AI_MODEL);
+    const messages = [{ role: 'user', content: `Loại: ${x.t}, ${x.d}\nGhi chú gốc:\n${goc}` }];
+    const res = haiku
+      ? await ai.messages.create({ model: AI_MODEL, max_tokens: 600, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: AI_VIET, messages })
+      : await ai.beta.messages.create({ model: AI_MODEL, max_tokens: 2000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+          output_config: { effort: 'low' }, system: AI_VIET, messages });
+    if (res.usage) tokenDung.vao += res.usage.input_tokens || 0, tokenDung.ra += res.usage.output_tokens || 0;
+    if (res.stop_reason === 'refusal') return null;
+    const m = res.content.filter(b => b.type === 'text').map(b => b.text).join('').match(/\{[\s\S]*\}/);
+    let s = m && String(JSON.parse(m[0]).mo_ta || '').trim();
+    if (!s) return null;
+    // kiểm tra lại lần nữa: bỏ vế câu còn sót số điện thoại / chữ cấm
+    s = s.split(/(?<=[.!?])\s+/).filter(v => !SDT.test(v) && !BO.test(v)).join(' ');
+    return s.length > 20 ? s.slice(0, 400) : null;
+  } catch (e) { console.log('  AI viết bài lỗi:', e.message); return null; }
+}
+
 /* ---------- Chọn 4-6 ảnh đẹp, ưu tiên đủ loại phòng ---------- */
 const TEN_LOAI = { phong_khach: 'Phòng khách', phong_ngu: 'Phòng ngủ', bep: 'Bếp', wc: 'WC', cau_thang: 'Cầu thang', san_thuong: 'Sân thượng',
   thang_may: 'Thang máy', gara: 'Tầng 1', phong_trong: 'Phòng trống', khac_trong_nha: 'Trong nhà', mat_tien: 'Mặt tiền', ngoai_troi: 'Ngoài trời',
@@ -134,6 +163,7 @@ const TEN_LOAI = { phong_khach: 'Phòng khách', phong_ngu: 'Phòng ngủ', bep:
 const LOAI_BO = ['mat_tien', 'ngoai_troi', 'nguoi', 'giay_to', 'kem'];
 const UU_TIEN = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'];
 const DIEM_SAN = 5;          // dưới điểm này coi là xấu, chỉ lấy khi thiếu ảnh
+const DIEM_XAU = 4;          // dưới điểm này không bao giờ đăng (web tự thêm ảnh minh họa)
 function chonAnh(nhan, toiDa = ANH_MAX, toiThieu = 4) {
   const ung = nhan.map((n, i) => ({ ...n, i })).filter(n => !LOAI_BO.includes(n.loai));
   const chon = [], dem = {};
@@ -147,7 +177,7 @@ function chonAnh(nhan, toiDa = ANH_MAX, toiThieu = 4) {
   ung.filter(n => n.diem >= DIEM_SAN && !chon.includes(n.i)).sort((a, b) => b.diem - a.diem)
     .forEach(n => { if (chon.length < toiDa && (dem[n.loai] || 0) < 2) lay(n); });
   // vòng 3: vẫn thiếu thì lấy cả ảnh điểm thấp hơn
-  if (chon.length < toiThieu) ung.filter(n => !chon.includes(n.i)).sort((a, b) => b.diem - a.diem)
+  if (chon.length < toiThieu) ung.filter(n => !chon.includes(n.i) && n.diem >= DIEM_XAU).sort((a, b) => b.diem - a.diem)
     .forEach(n => { if (chon.length < toiThieu) lay(n); });
   // sắp xếp ảnh đã chọn: phòng khách lên đầu làm bìa, rồi theo thứ tự ưu tiên
   return chon.sort((a, b) => (UU_TIEN.indexOf(nhan[a].loai) - UU_TIEN.indexOf(nhan[b].loai)) || (nhan[b].diem - nhan[a].diem));
@@ -161,7 +191,7 @@ function decodeKho(s) {
     .normalize('NFKC').normalize('NFC')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]/gu, '');
 }
-const BO = /(\bHĐ\b|\bĐC\s|\bĐC\d|NPHN|NPHCM|nguồn|#|mô tả\s*:|\bX\d\b|\d+\s*đến\s*\d+|\bACE\b|anh chị em|ae môi giới|môi giới|dẫn khách|báo tr(ư|)(ớ|o)?c|hoa hồng|\bHH\b|phí môi giới|chia hh|treo thưởng|thưởng|chỉ vàng|đầu chủ|sđt|\bsdt\b|liên hệ|\blh\b|zalo|hotline|chúc anh|chúc ace|may m[ắa]n|hỗ trợ tốt nhất|quay phim|chụp ảnh|quy trình|24\/7|%)/i;
+const BO = /(\bHĐ\b|\bĐC\s|\bĐC\d|NPHN|NPHCM|nguồn|#|mô tả\s*:|\bX\d\b|\d+\s*đến\s*\d+|\bACE\b|anh chị em|ae môi giới|môi giới|dẫn khách|báo tr(ư|)(ớ|o)?c|hoa hồng|\bHH\b|phí môi giới|chia hh|treo thưởng|thưởng|chỉ vàng|đầu chủ|sđt|\bsdt\b|liên hệ|\blh\b|zalo|hotline|chúc anh|chúc ace|may m[ắa]n|hỗ trợ tốt nhất|quay phim|chụp ảnh|quy trình|24\/7|%|thiện chí|tôn trọng|\bMG\b|\bMTG\b|trung gian|chính chủ|\binbox\b|\bib\b|nhắn tin|gọi ngay|\bcall\b|\bnet\b|cọc|xem nhà|xem thực tế|ưu tiên khách|khách thật|giá chào|giá bán|giá:|\d+([.,]\d+)?\s*(tỷ|ty|tr|triệu)(?=[\s.,]|$))/i;
 const SDT = /(\+?84|0)\d{2}[\d .-]{6,10}\d/;
 function cauCase(s) {
   const L = s.replace(/[^A-Za-zÀ-ỹ]/g, ''), U = L.replace(/[^A-ZÀ-ÝĂĐĨŨƠƯẠ-Ỹ]/g, '');
@@ -171,26 +201,44 @@ function cauCase(s) {
   }
   return s;
 }
+// bỏ từ / cụm từ lặp liền nhau: "căn hộ căn hộ" → "căn hộ", "Bán bán" → "Bán"
+function boLap(s) {
+  let truoc; s = String(s || '').replace(/\[object Object\]/g, '').replace(/\s{2,}/g, ' ');
+  do { truoc = s; s = s.replace(/(^|[^\p{L}\p{N}])((?:[\p{L}\p{N}]+\s+){0,2}[\p{L}\p{N}]+)\s+\2(?![\p{L}\p{N}])/giu, '$1$2'); } while (s !== truoc);
+  return s.replace(/\s+([,.])/g, '$1').replace(/,\s*,/g, ',').trim();
+}
+// vế câu trùng thông tin đã có ở dòng thông số (diện tích, tầng, mặt tiền, sổ, quận...)
+const TRUNG_TT = /(diện tích|\bdt\b)\s*:?\s*[\d.,]*\s*(m2|m²|m)?|[\d.,]+\s*(m2|m²)|[\d.,]+\s*tầng|tầng\s*\d+|(mặt tiền|\bmt\b)\s*:?\s*[\d.,]*\s*m?|sổ (đỏ|hồng)( chính chủ)?|sổ vuông( vắn)?( đẹp)?|pháp lý.*|quận\s+[\p{L}]+(\s+[\p{L}]+)?/giu;
+// Tóm tắt ngắn gọn: cắt theo từng vế câu, bỏ vế có số điện thoại / hoa hồng / câu môi giới / trùng thông số, bỏ vế lặp
 function tomTat(content, max) {
-  const out = []; let len = 0;
+  const out = [], daCo = new Set(); let len = 0;
   decodeKho(content).split(/\n+/).map(s => s.replace(/^[\s\-–•*+>.]+/, '').replace(/\s+/g, ' ').trim())
-    .filter(s => s.length > 8 && !BO.test(s) && !SDT.test(s))
-    .forEach(s => {
-      if (/^(T|Tầng)\s*\d+([,\s]*\d+)*\s*:/i.test(s) || /^pháp lý/i.test(s)) return;
-      if (/\d+(?:[.,]\d+)?\s*(tỷ|ty)\b/i.test(s) && /\d+\/\d+/.test(s)) return;
-      s = cauCase(s).replace(/[.:]{2,}/g, '.').replace(/\.{3,}/g, ',').replace(/\s+-\s+/g, ', ').replace(/,\s*,/g, ',').trim();
-      if (!/[.!?]$/.test(s)) s += '.';
-      if (len + s.length > max) return;
-      out.push(s); len += s.length + 1;
+    .filter(s => s.length > 4 && !SDT.test(s))
+    .forEach(dong => {
+      if (/^(T|Tầng)\s*\d+([,\s]*\d+)*\s*:/i.test(dong) || /^pháp lý/i.test(dong) || /^giá/i.test(dong)) return;
+      dong = cauCase(dong).replace(/[.:]{2,}/g, '.').replace(/\.{3,}/g, ',').replace(/\s+-\s+/g, ', ');
+      dong.split(/[.;!?]+|,\s+/).map(v => boLap(v.replace(/^[\s,:]+|[\s,:]+$/g, ''))).forEach(v => {
+        if (BO.test(v)) return;
+        v = v.replace(TRUNG_TT, '').replace(/\s{2,}/g, ' ').replace(/^[\s,:;-]+|[\s,:;-]+$/g, '');     // bỏ phần trùng thông số, giữ phần còn lại
+        if (v.length < 6 || !/\p{L}{2}/u.test(v)) return;
+        if (out.length && /^\p{Lu}\p{Ll}/u.test(v)) v = v.charAt(0).toLowerCase() + v.slice(1);
+        const k = norm(v).replace(/[^a-z0-9]/g, '');
+        if (daCo.has(k) || [...daCo].some(x => x.includes(k) || k.includes(x))) return;
+        if (len + v.length + 2 > max) return;
+        daCo.add(k); out.push(v); len += v.length + 2;
+      });
     });
-  return out.join(' ');
+  if (!out.length) return '';
+  const s = out.join(', ');
+  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
 }
 function phapLyChiTiet(content) {
   const l = decodeKho(content).split(/\n+/).find(s => /pháp lý/i.test(s)) || '';
   return l.replace(/^.*?pháp lý\s*:?\s*/i, '').replace(/^hiện trạng\s*/i, '').replace(/[.!\s]+$/, '').trim();
 }
 function parse(d) {
-  const quan = d.district && d.district.name, pho = (d.street && d.street.name || '').trim();
+  const ten = v => !v ? '' : typeof v === 'string' ? v : (v.name || v.title || '');
+  const quan = ten(d.district), pho = ten(d.street).trim(), duAn = ten(d.project).trim();
   if (!QUAN.includes(quan)) return null;
   const st = (d.sale_status && d.sale_status.name) || '';
   const feats = (d.property_feature || []).map(f => f.name).filter(Boolean);
@@ -210,26 +258,31 @@ function parse(d) {
     : has('Kho xưởng') ? 'Kho xưởng' : 'Nhà riêng';
   const pre = { 'Mặt phố': 'Nhà mặt phố', 'Khách sạn': 'Khách sạn', 'Biệt thự': 'Biệt thự', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng',
     'Liền kề': 'Liền kề', 'Kho xưởng': 'Kho xưởng', 'Đất/C4': c4 && floors ? 'Nhà cấp 4' : 'Đất' }[type];
-  const t = isCC || isTT ? (isTT ? 'Tập thể ' : 'Căn hộ ') + (d.project || pho || quan)
+  const t = isCC || isTT ? (isTT ? 'Tập thể ' : 'Căn hộ ') + (duAn || pho || quan)
     : (pre || (has('Ngõ ô tô') ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + (pho || quan);
   const price = giaDang(giaKho);
   let legal = (d.legal_status && d.legal_status.name) || '';
   if (/sổ đỏ\s*\/\s*sổ hồng|sổ hồng/i.test(legal)) legal = 'Sổ hồng'; else if (/^sổ đỏ$/i.test(legal)) legal = 'Sổ đỏ';
   else if (/chưa sổ|chờ/i.test(legal)) legal = 'Chờ sổ'; else if (/thiếu seri/i.test(legal)) legal = 'Có sổ';
   const dd = feats.filter(f => !/^(Mặt phố|Biệt thự|Khách sạn|Văn phòng|Đất|Chung cư Mini|Cấp 4|Căn hộ|Căn hộ tập thể)$/i.test(f));
-  const p1 = (isCC || isTT ? 'Bán căn hộ ' : 'Bán ') + t.charAt(0).toLowerCase() + t.slice(1) + ', ' + quan + '. Diện tích ' + fmt(area) + ' m²' +
+  // Bố cục bài: 1) Tiêu đề  2) Mô tả ngắn gọn  3) Pháp lý + giá
+  const p1 = boLap('Bán ' + (isTT ? 'căn hộ ' : '') + t.charAt(0).toLowerCase() + t.slice(1) + ', ' + quan);
+  const thongSo = 'Diện tích ' + fmt(area) + ' m²' +
     (!isCC && !isTT && floors > 1 ? ', ' + fmt(floors) + ' tầng' : '') + (c4 && !isCC ? ', nhà cấp 4' : '') +
     ((isCC || isTT) && floors ? ', tầng ' + floors : '') + (front >= 4 && !isCC && !isTT ? ', mặt tiền ' + fmt(front) + ' m' : '') + '.' +
     (dd.length ? ' ' + dd.join(', ') + '.' : '');
-  const p2 = tomTat(d.content, 420);
-  const plct = phapLyChiTiet(d.content);
+  let tt = tomTat(d.content, 260);
+  [duAn, pho, quan].filter(Boolean).forEach(n => { tt = tt.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), n); });
+  const p2 = boLap(thongSo + (tt ? ' ' + tt : ''));
+  const plct = phapLyChiTiet(d.content).replace(/sổ (đỏ|hồng)(\s*\/\s*sổ (đỏ|hồng))?|chính chủ/gi, '').replace(/\s{2,}/g, ' ').replace(/^[\s,.;-]+|[\s,.;-]+$/g, '');
   const p3 = (legal || plct ? 'Pháp lý: ' + [legal, plct].filter(Boolean).join(', ') + '. ' : '') + (price == null ? 'Giá: thỏa thuận.' : 'Giá chào ' + fmt(price) + ' tỷ, có thương lượng.');
   const imgs = (d.images || []).map(x => x && (x.location || x.url)).filter(Boolean);
   return {
     id: String(d._id), cat, catName, type, t, d: quan, area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null,
     lvl: (isCC || isTT) && floors ? 'Tầng ' + floors : '', rooms: '', price, giaKho, legal, st, feats,
     desc: dd.slice(0, 3).join(', ') || (c4 ? 'Nhà cấp 4' : ''), bai: [p1, p2, p3].filter(Boolean).join('\n\n'),
-    anh: imgs.slice(0, ANH_XET), ngay: ngayCua(d), goc: String(d.title || '').split('\n')[0].replace(/\s+(Hà Nội|HĐ)\b.*$/i, '').slice(0, 200), sold: DUNG.test(st)
+    anh: imgs.slice(0, ANH_XET), ngay: ngayCua(d), thongSo, ttGoc: decodeKho(d.content),
+    diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, duAn, quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '), goc: String(d.title || '').split('\n')[0].replace(/\s+(Hà Nội|HĐ)\b.*$/i, '').slice(0, 200), sold: DUNG.test(st)
   };
 }
 
@@ -287,7 +340,7 @@ async function xuLyAnh(buf) {
     kq.updated = sync.capNhat || 0; kq.removed = sync.go || 0;
     const moiAll = DRY ? ds.filter(x => !x.sold).map(x => x.id) : sync.moi;
     const moi = moiAll.filter(id => ds.some(x => x.id === id));      // chỉ đăng bài của ngày mới nhất
-    const lam = ds.filter(x => moi.includes(x.id) && !x.sold && x.anh.length).slice(0, cfg.max);
+    const lam = ds.filter(x => moi.includes(x.id) && !x.sold).slice(0, cfg.max);
     console.log(`Căn mới cần đăng: ${lam.length}`);
     if (DRY) fs.mkdirSync('thu-nghiem', { recursive: true });
     for (const x of lam) {
@@ -297,7 +350,10 @@ async function xuLyAnh(buf) {
       const nhan = await aiLocAnh(goc);
       const thuTu = nhan ? chonAnh(nhan) : goc.map((_, i) => i).filter(i => goc.length < 2 || i > 0).slice(0, ANH_MAX);   // không có AI: bỏ ảnh đầu
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
-      if (!thuTu.length) { console.log(`  bỏ qua ${x.t}: không có ảnh trong nhà`); kq.skipped++; continue; }
+      if (thuTu.length < 3) console.log(`  ${x.t}: chỉ có ${thuTu.length} ảnh đẹp, web sẽ thêm ảnh minh họa`);
+      // AI viết lại phần mô tả ngắn gọn (nếu có khoá AI); không có thì dùng bản tự tóm tắt
+      const moTa = await aiVietBai(x);
+      if (moTa) x.bai = [x.bai.split('\n\n')[0], boLap(x.thongSo + ' ' + moTa), x.bai.split('\n\n').slice(2).join('\n\n')].filter(Boolean).join('\n\n');
       const anh = [];
       const thuTuGui = thuTu.concat(goc.map((_, i) => i).filter(i => !thuTu.includes(i)));   // ảnh chọn trước, ảnh còn lại sau
       for (const i of thuTuGui) {
@@ -310,7 +366,7 @@ async function xuLyAnh(buf) {
         } catch (e) { console.log('  bỏ 1 ảnh:', e.message); }
       }
       x.aiLoc = !!nhan;
-      const { anh: _, sold, ngay, ...item } = x;
+      const { anh: _, sold, ngay, thongSo, ttGoc, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
