@@ -28,7 +28,7 @@ jobs:
           KHO_KEY: ${{ secrets.KHO_KEY }}
           FORCE: ${{ github.event.inputs.force || 'false' }}
         run: |
-                    R=$(curl -sL "$SHEET_URL" -H 'Content-Type: text/plain' \
+          R=$(curl -sL "$SHEET_URL" -H 'Content-Type: text/plain' \
             --data "{\"action\":\"khoConfig\",\"key\":\"$KHO_KEY\",\"force\":$FORCE}")
           echo "$R" | grep -q '"ok":true' || { echo "Lỗi cấu hình: $R"; exit 1; }
           if echo "$R" | grep -q '"run":true'; then echo "run=1" >> $GITHUB_OUTPUT; echo "Đến giờ chạy"; else echo "Chưa đến giờ"; fi
