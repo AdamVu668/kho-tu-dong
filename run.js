@@ -129,18 +129,19 @@ async function aiLocAnh(buffers) {
 
 /* ---------- AI viết mô tả ngắn gọn (rẻ: ~1 phần mười đồng mỗi căn với Haiku) ---------- */
 const AI_VIET = `Bạn viết tin đăng bán nhà cho một môi giới bất động sản ở Hà Nội.
-Từ ghi chú gốc (lộn xộn, viết tắt) hãy viết 2-3 câu mô tả NGẮN GỌN, tự nhiên, tiếng Việt có dấu, tổng dưới 280 ký tự.
+Từ ghi chú gốc (lộn xộn, viết tắt, sai chính tả) hãy rút ra 3-5 ý nổi bật nhất, mỗi ý là một câu ngắn (dưới 80 ký tự), tiếng Việt có dấu, đúng chính tả, mỗi ý một dòng.
 Chỉ nói về căn nhà: vị trí, ngõ/phố, tiện ích xung quanh, thiết kế, công năng, nội thất, tiềm năng kinh doanh/cho thuê.
-TUYỆT ĐỐI KHÔNG đưa: số điện thoại, số nhà, hoa hồng, phí, % , "môi giới", "MG", "tôn trọng", "thiện chí", "chính chủ", lời mời liên hệ, giá tiền, diện tích, số tầng, mặt tiền, pháp lý/sổ (các ý này đã có ở dòng khác).
-Không lặp từ. Không bịa thông tin không có trong ghi chú.
-Trả lời DUY NHẤT một dòng JSON: {"mo_ta":"..."}`;
+TUYỆT ĐỐI KHÔNG đưa: số điện thoại, số nhà, số căn hộ (VD P1807), hoa hồng, phí, %, "môi giới", "MG", "tôn trọng", "thiện chí", "chính chủ", lời mời liên hệ, giá tiền, diện tích, mặt tiền, pháp lý/sổ (các ý này đã có ở dòng khác).
+Với chung cư và tập thể: TUYỆT ĐỐI không nói căn ở tầng mấy, không nói "thang máy" (trừ khi có số lượng thang máy, VD "có 4 thang máy").
+Không lặp ý, không chép lại tiêu đề. Không bịa thông tin không có trong ghi chú.
+Trả lời DUY NHẤT một dòng JSON: {"mo_ta":"ý 1\\ný 2\\ný 3"}`;
 async function aiVietBai(x) {
   if (!process.env.ANTHROPIC_API_KEY || !x.ttGoc) return null;
   ai = ai || new Anthropic();
-  const goc = x.ttGoc.split(/\n+/).filter(s => !SDT.test(s)).join('\n').slice(0, 2500);
+  const goc = x.ttGoc.replace(new RegExp(SDT.source, 'g'), ' ').slice(0, 2500);   // bỏ số điện thoại, giữ nội dung
   try {
     const haiku = /haiku/.test(AI_MODEL);
-    const messages = [{ role: 'user', content: `Loại: ${x.t}, ${x.d}\nGhi chú gốc:\n${goc}` }];
+    const messages = [{ role: 'user', content: `Loại: ${x.catName} – ${x.t}, ${x.d}\nGhi chú gốc:\n${goc}` }];
     const res = haiku
       ? await ai.messages.create({ model: AI_MODEL, max_tokens: 600, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: AI_VIET, messages })
       : await ai.beta.messages.create({ model: AI_MODEL, max_tokens: 2000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
@@ -151,8 +152,8 @@ async function aiVietBai(x) {
     let s = m && String(JSON.parse(m[0]).mo_ta || '').trim();
     if (!s) return null;
     // kiểm tra lại lần nữa: bỏ vế câu còn sót số điện thoại / chữ cấm
-    s = s.split(/(?<=[.!?])\s+/).filter(v => !SDT.test(v) && !BO.test(v)).join(' ');
-    return s.length > 20 ? s.slice(0, 400) : null;
+    s = s.split(/\n+|(?<=[.!?])\s+/).filter(v => !SDT.test(v) && !BO.test(v)).join('\n');
+    return s.length > 20 ? s.slice(0, 600) : null;
   } catch (e) { console.log('  AI viết bài lỗi:', e.message); return null; }
 }
 
@@ -184,6 +185,189 @@ function chonAnh(nhan, toiDa = ANH_MAX, toiThieu = 4) {
 }
 
 /* ---------- Đọc & viết lại theo mẫu ---------- */
+/* VB-START: quy tắc viết bài dùng chung với app (tệp viet-bai.js) — đừng sửa ở đây */
+/* ===== VIẾT BÀI TỰ ĐỘNG (dùng chung cho máy lấy hàng kho và app Đăng tin) =====
+   Bố cục bài:
+     Dòng 1: Tiêu đề   (VD: Bán căn hộ chung cư T8 Ngoại Giao Đoàn, Bắc Từ Liêm)
+     Mô tả ngắn gọn:   các dòng "+ ..." (thông số, đặc điểm, ý chính nổi bật)
+     Pháp lý + giá
+   VB.vietBai(info, ghiChuGoc, phuongAn 0-4) → chữ bài viết
+*/
+(function (root) {
+  const L = '\\p{L}\\p{N}';
+  const tu = (s) => new RegExp('(?<![' + L + '])(?:' + s + ')(?![' + L + '])', 'giu');   // khớp nguyên từ (chạy được với chữ có dấu)
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
+  const fmt = v => String(v).replace('.', ',');
+  const SDT = /(\+?84|0)\d{2}[\d .-]{6,10}\d/;
+  const QUAN = ['Hoàn Kiếm','Đống Đa','Ba Đình','Hai Bà Trưng','Cầu Giấy','Thanh Xuân','Tây Hồ','Nam Từ Liêm','Hà Đông','Bắc Từ Liêm','Long Biên','Hoàng Mai','Thanh Trì'];
+
+  // câu môi giới / nội bộ / liên hệ / giá: bỏ cả vế câu
+  const BO = new RegExp('(\\bHĐ\\b|\\bĐC\\s|\\bĐC\\d|NPHN|NPHCM|nguồn|#|mô tả\\s*:|\\bX\\d\\b|\\d+\\s*đến\\s*\\d+|\\bACE\\b|anh chị em|ae môi giới|môi giới|dẫn khách|báo tr(ư|)(ớ|o)?c|hoa hồng|\\bHH\\b|phí môi giới|chia hh|treo thưởng|thưởng|chỉ vàng|đầu chủ|sđt|\\bsdt\\b|liên hệ|\\blh\\b|zalo|hotline|chúc anh|chúc ace|may m[ắa]n|hỗ trợ tốt nhất|quay phim|chụp ảnh|quy trình|24\\/7|%' +
+    '|thiện chí|tôn trọng|\\bMG\\b|\\bMTG\\b|trung gian|chính chủ|\\binbox\\b|\\bib\\b|nhắn tin|gọi ngay|\\bcall\\b|\\bnet\\b|cọc|xem nhà|xem thực tế|ưu tiên khách|khách thật|khách thiện chí|giá chào|giá bán|giá thuê|giá:|thương lượng|\\bTL\\b|\\d+([.,]\\d+)?\\s*(tỷ|ty|tr|triệu|củ)(?=[\\s.,]|$))', 'i');
+
+  // viết tắt hay gặp → chữ đầy đủ
+  const VIET_TAT = [
+    [/(\d+)\s*(?:pn|n)\s*(\d+)\s*(?:vs|wc|vệ sinh|wc)(?![\p{L}])/giu, '$1 phòng ngủ, $2 vệ sinh'],
+    [/(\d+)\s*(?:pn|phòng ngủ|ngủ)(?![\p{L}])/giu, '$1 phòng ngủ'],
+    [/(\d+)\s*(?:vs|wc|vệ sinh|wc khép kín)(?![\p{L}])/giu, '$1 vệ sinh'],
+    [tu('o\\s?to|ôtô|oto|ô\\s?tô|otô'), 'ô tô'],
+    [tu('ko|k0|khg|hok'), 'không'], [tu('đc|dc'), 'được'], [tu('kd|kdoanh|k\\.doanh'), 'kinh doanh'],
+    [tu('full\\s*nt|full\\s*nội\\s*thất|full\\s*đồ|ful\\s*nt'), 'đầy đủ nội thất'], [tu('nt'), 'nội thất'],
+    [tu('vp'), 'văn phòng'], [tu('ccmn'), 'chung cư mini'], [tu('chdv'), 'căn hộ dịch vụ'], [tu('cty'), 'công ty'], [tu('gđ'), 'gia đình'],
+    [tu('trc'), 'trước'], [tu('bv'), 'bệnh viện'], [tu('đh'), 'đại học'], [tu('thpt'), 'THPT'], [tu('tttm'), 'trung tâm thương mại'],
+    [tu('wc'), 'WC'], [tu('pk'), 'phòng khách'], [tu('pn'), 'phòng ngủ'], [tu('vs'), 'vệ sinh'], [tu('ngõ\\s*nông'), 'ngõ nông'],
+    [tu('điều\\s*hoà'), 'điều hòa'], [tu('hoà'), 'hòa'], [tu('toà'), 'tòa'], [tu('thoáng\\s*mát'), 'thoáng mát'],
+    [tu('sân\\s*thượng'), 'sân thượng'], [tu('mới\\s*tinh'), 'mới tinh'], [tu('cực\\s*kì|cực\\s*kỳ'), 'rất'], [tu('siêu(?!\\s*thị)'), 'rất'],
+    [tu('kiên\\s*cố'), 'kiên cố'], [tu('lô\\s*góc'), 'lô góc'], [tu('ngõ\\s*thông'), 'ngõ thông']
+  ];
+  // các ý đã có ở dòng thông số → xoá khỏi phần mô tả
+  const THONG_SO = /(diện tích|\bdt\b)\s*:?\s*[\d.,]*\s*(m2|m²|m)?|[\d.,]+\s*(m2|m²|met vuong)|[\d.,]+\s*tầng|tầng\s*\d+|(mặt tiền|\bmt\b)\s*:?\s*[\d.,]*\s*m?|sổ (đỏ|hồng)( chính chủ)?( vuông)?|sổ vuông( vắn)?( đẹp)?|pháp lý.*|quận\s+[\p{L}]+(\s+[\p{L}]+)?/giu;
+  // riêng chung cư / tập thể: tuyệt đối không nói tầng mấy, không nói số căn
+  const TANG_CAN = /(tầng|lầu)\s*(số\s*)?\d+|\d+\s*(tầng|lầu)|tầng\s*(cao|trung|thấp|đẹp|đẹp nhất)|\bT\d{1,2}(?=\s*[-–:,.]|\s*$)|\b(P|p|R|r|căn\s*(hộ\s*)?(số\s*)?)\s*\.?\s*\d{3,4}[A-Za-z]?\b|\b\d{2,4}\s*(?=tòa|toà)/giu;
+
+  function boLap(s) {               // "căn hộ căn hộ" → "căn hộ"
+    let truoc; s = String(s || '').replace(/\[object Object\]/g, '').replace(/[ \t]{2,}/g, ' ');
+    do { truoc = s; s = s.replace(/(^|[^\p{L}\p{N}])((?:[\p{L}\p{N}]+[ \t]+){0,2}[\p{L}\p{N}]+)[ \t]+\2(?![\p{L}\p{N}])/giu, '$1$2'); } while (s !== truoc);
+    return s.replace(/[ \t]+([,.])/g, '$1').replace(/,\s*,/g, ',').replace(/\.\s*\./g, '.').trim();
+  }
+  function sachChu(s) {             // chính tả, dấu câu, viết tắt
+    s = String(s || '').replace(/\[e_0x([0-9a-f]+)\]/gi, (m, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch (e) { return ''; } })
+      .normalize('NFKC').normalize('NFC')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{25A0}-\u{25FF}]/gu, '')
+      .replace(/[*_~`|^]+/g, ' ').replace(/([ \t]*[-–—=][ \t]*){2,}/g, ', ').replace(/[ \t]+[-–—][ \t]+/g, ', ')
+      .replace(/!+/g, '.').replace(/\?{2,}/g, '?').replace(/\.{2,}/g, '.').replace(/[ \t]{2,}/g, ' ');
+    VIET_TAT.forEach(([a, b]) => { s = s.replace(a, b); });
+    return s;
+  }
+  function cauCase(s) {             // VIẾT HOA CẢ CÂU → viết thường
+    const ch = s.replace(/[^\p{L}]/gu, ''), hoa = ch.replace(/[^\p{Lu}]/gu, '');
+    if (ch.length > 8 && hoa.length / ch.length > 0.7) {
+      s = s.toLowerCase();
+      QUAN.concat(['Hà Nội', 'Ngoại Giao Đoàn', 'Times City', 'Royal City', 'Vinhomes', 'Hồ Tây', 'Hồ Gươm', 'Bách Khoa']).forEach(n => { s = s.replace(new RegExp(n.toLowerCase(), 'g'), n); });
+    }
+    return s;
+  }
+  const hoaDau = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const thuongDau = s => /^\p{Lu}\p{Ll}/u.test(s) && !/^(Hà|Times|Royal|Vin|Ngoại|Hồ|Bách|Sun|Imperia|Goldmark|Park)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+
+  // tên tòa trong tiêu đề / ghi chú: "Tòa E", "T8", "HH4C", "CT2A", "N05"...
+  function timToa(...ds) {
+    for (const s of ds) {
+      const m = String(s || '').match(/(?:tòa|toà|tháp|block|tower)\s*([A-Z0-9][A-Za-z0-9.]{0,5})(?![\p{L}])/iu);
+      if (m) return /^\d+$/.test(m[1]) ? 'Tòa ' + m[1] : (m[1].length <= 2 ? 'Tòa ' + m[1].toUpperCase() : m[1].toUpperCase());
+      const k = String(s || '').match(/(?<![\p{L}\p{N}])((?:T|HH|CT|N|R|S|A|B|C|K|V)\d{1,2}[A-Z]?)(?![\p{L}\p{N}])/u);
+      if (k) return k[1];
+    }
+    return '';
+  }
+
+  /* Tách ghi chú gốc thành các ý ngắn, đã lọc sạch */
+  function tachY(goc, x) {
+    x = x || {};
+    const can = x.cat === 'chungcu' || x.cat === 'tapthe';
+    const CHUNG = /^(p|toa|can|ho|chung|cu|tang|ban|nha|so|tap|the|quan|ha|noi|hn)$|^[a-z]?\d+[a-z]?\d*$/;
+    const tieuDeGoc = norm([x.goc, x.t, x.d, x.duAn, x.toa].filter(Boolean).join(' ')).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 1);
+    const ra = [], daCo = new Set();
+    sachChu(goc).split(/\n+/).map(s => s.replace(/^[\s\-–•+>.,:;]+/, '').replace(/\s+/g, ' ').trim()).map(s => s.replace(new RegExp(SDT.source, 'g'), ' ').replace(/\b(lh|liên hệ|call|zalo)\b[\s:]*$/i, '').trim()).filter(s => s.length > 3).forEach(dong => {
+      if (/^(T|Tầng)\s*\d+([,\s]*\d+)*\s*:/i.test(dong) || /^(pháp lý|giá|bán\s|cho thuê\s|sang nhượng\s|địa chỉ\s*:)/i.test(dong)) return;
+      // dòng chỉ là chép lại tiêu đề (VD "P1807 Tòa E ... Hà Đông") → bỏ
+      if (tieuDeGoc.length >= 2) {
+        const w = norm(dong).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(v => v.length > 1 && !CHUNG.test(v));
+        const trung = w.filter(v => tieuDeGoc.includes(v)).length;
+        if (!w.length || trung / w.length >= 0.7) return;
+      }
+      // tách ý theo dấu câu; "Gần chợ, trường học, bệnh viện" giữ thành 1 ý (các mục liệt kê sau "gần/cách/view/tiện ích")
+      const manh = [];
+      cauCase(dong).split(/([.;!?]+|,\s+|\s+\+\s+)/).forEach((v, k, a) => {
+        if (k % 2) return;
+        const truoc = k ? a[k - 1] : '', cuoi = manh[manh.length - 1];
+        if (cuoi && /^,/.test(truoc) && /^\s*(gần|cách|view|tiện ích|xung quanh|đi bộ|kề|sát)\b/i.test(cuoi.dau) && v.trim().split(/\s+/).length <= 3 &&
+          !/^\s*(\d|ô tô|ngõ|nhà|sổ|ban công|nội thất|đầy đủ|full|thang|lô góc|view|cách|gần)/i.test(v)) { cuoi.v += ', ' + v.trim(); return; }
+        manh.push({ v: v, dau: v });
+      });
+      manh.map(m => m.v).forEach(v => {
+        v = v.replace(/^[\s,:;+-]+|[\s,:;+-]+$/g, '');
+        if (!v || BO.test(v) || /^(sổ|pháp lý|giấy tờ|có sổ|đã có sổ)/i.test(v.trim())) return;   // pháp lý để ở dòng cuối
+        v = v.replace(THONG_SO, '');
+        if (can) {
+          v = v.replace(TANG_CAN, '');
+          if (!/\d+\s*thang máy/i.test(v)) v = v.replace(/(có\s+)?(\d+\s*)?thang\s*máy(\s*(riêng|xịn|tốc độ cao))?/giu, '');   // chung cư nào cũng có thang máy
+        }
+        v = boLap(v.replace(/\s{2,}/g, ' ').replace(/^[\s,:;+-]+|[\s,:;+-]+$/g, ''));
+        if (v.length < 6 || !/\p{L}{2}/u.test(v) || /^(bán|cần bán|chính chủ|nhà|căn hộ|chung cư)$/i.test(v)) return;
+        if (x.duAn && x.toa && v.includes(x.duAn) && !v.includes(x.toa)) v = v.replace(x.duAn, x.toa + ' ' + x.duAn);     // thêm tên tòa trước tên dự án
+        const k = norm(v).replace(/[^a-z0-9]/g, '');
+        if (daCo.has(k) || [...daCo].some(y => y.includes(k) || k.includes(y))) return;
+        daCo.add(k); ra.push(thuongDau(v));
+      });
+    });
+    return ra;
+  }
+
+  // ưu tiên ý: vị trí/ngõ > thiết kế/công năng > nội thất > tiện ích > khác
+  const NHOM = [/ô tô|ngõ|phố|mặt đường|vỉa hè|lô góc|gần|cách|trung tâm|view|hồ|công viên|chợ|trường|bệnh viện/i,
+    /thiết kế|xây|kết cấu|công năng|phòng|tầng|sân|ban công|giếng trời|gara|thang/i,
+    /nội thất|điều hòa|bếp|tủ|giường|sofa|mới|đẹp|thoáng|sáng/i,
+    /kinh doanh|cho thuê|dòng tiền|văn phòng|homestay|spa|đầu tư|ở ngay/i];
+  const nhomCua = s => { const i = NHOM.findIndex(r => r.test(s)); return i < 0 ? 9 : i; };
+
+  function gop(ys, dai) {          // gộp các ý ngắn thành dòng vừa phải (không quá dài)
+    const out = []; let cur = '';
+    ys.forEach(y => { if (cur && (cur + ', ' + y).length > dai) { out.push(cur); cur = y; } else cur = cur ? cur + ', ' + thuongDau(y) : y; });
+    if (cur) out.push(cur);
+    return out.map(s => '+ ' + hoaDau(s) + '.');
+  }
+
+  /* x: { cat:'nhapho'|'chothue'|'chungcu'|'tapthe', mode, type, t, d, area, floors, front, rooms, feats[], legal, legalCT, price, toa, duAn, viTri, goc } */
+  function vietBai(x, goc, pa) {
+    pa = ((+pa || 0) % 5 + 5) % 5;
+    const can = x.cat === 'chungcu' || x.cat === 'tapthe', thue = x.cat === 'chothue';
+    // 1) Tiêu đề
+    let t = boLap(String(x.t || '')).replace(/^(bán|cho thuê|sang nhượng|cần bán)\s+/i, '');
+    if (x.cat === 'chungcu') {
+      const ten = [x.toa, x.duAn].filter(Boolean).join(' ') || t.replace(/^(căn hộ\s*)?(chung cư\s*)?/i, '');
+      t = 'căn hộ chung cư ' + ten;
+    } else if (x.cat === 'tapthe') t = 'căn hộ tập thể ' + (x.duAn || t.replace(/^(căn hộ\s*)?(tập thể\s*)?/i, ''));
+    else t = t.charAt(0).toLowerCase() + t.slice(1);
+    t = t.replace(new RegExp(',?\\s*' + (x.d || '@@') + '\\s*$'), '');
+    const dong1 = hoaDau(boLap((thue ? (x.mode === 'Sang nhượng' ? 'Sang nhượng ' : 'Cho thuê ') : 'Bán ') + (t || String(x.type || 'nhà').toLowerCase()) + (x.d ? ', ' + x.d : '')));
+    // 2) Mô tả ngắn gọn
+    const ts = [x.area ? 'Diện tích ' + fmt(x.area) + ' m²' : '',
+      !can && x.floors != null && x.floors !== '' ? (+x.floors > 1 ? fmt(x.floors) + ' tầng' : 'nhà cấp 4') : '',
+      !can && +x.front >= 4 ? 'mặt tiền ' + fmt(x.front) + ' m' : '',
+      can && x.rooms ? sachChu(x.rooms).replace(/^(\d+)$/, '$1 phòng ngủ') : ''].filter(Boolean).join(', ');
+    let tsDu = ts;
+    let feats = (x.feats || []).filter(f => !(can && /thang máy/i.test(f)) && !/^(Căn hộ|Căn hộ tập thể|Chung cư Mini|Mặt phố|Biệt thự|Khách sạn|Văn phòng|Đất|Cấp 4)$/i.test(f));
+    let ys = tachY(goc, x).filter(y => !feats.some(f => norm(y) === norm(f)));
+    // "3 phòng ngủ", "2 vệ sinh" → đưa lên dòng thông số
+    const phong = ys.filter(y => /^\d+\s*(phòng ngủ|vệ sinh|phòng khách|bếp|phòng)$/i.test(y));
+    ys = ys.filter(y => !phong.includes(y));
+    if (pa === 1) ys = ys.slice().sort((a, b) => nhomCua(a) - nhomCua(b));
+    if (pa === 2) ys = ys.slice(0, 4);
+    if (pa === 3) ys = ys.slice().sort((a, b) => nhomCua(a) - nhomCua(b)).reverse().sort((a, b) => (nhomCua(a) === 3) - (nhomCua(b) === 3));
+    if (pa === 4) ys = ys.slice().sort((a, b) => a.length - b.length);
+    const dai = pa === 2 ? 70 : pa === 4 ? 110 : 85;
+    const md = [];
+    if (phong.length && !(can && x.rooms)) tsDu = [ts, phong.join(', ')].filter(Boolean).join(', ');
+    const ts2 = tsDu;
+    if (pa === 3) { if (ts2 || feats.length) md.push('+ ' + hoaDau([ts2, feats.join(', ').toLowerCase()].filter(Boolean).join(', ')) + '.'); }
+    else { if (ts2) md.push('+ ' + hoaDau(ts2) + '.'); if (feats.length) md.push('+ ' + hoaDau(feats.join(', ').toLowerCase().replace(/homestay/i, 'homestay')) + '.'); }
+    if (can && x.viTri) md.push('+ Vị trí: ' + x.viTri + '.');
+    const yLines = gop(ys, dai).slice(0, pa === 2 ? 3 : 6);
+    if (pa === 1 || pa === 4) md.splice(md.length ? 1 : 0, 0, ...yLines); else md.push(...yLines);
+    // 3) Pháp lý + giá
+    const plct = String(x.legalCT || '').replace(/sổ (đỏ|hồng)(\s*\/\s*sổ (đỏ|hồng))?|chính chủ/gi, '').replace(/\s{2,}/g, ' ').replace(/^[\s,.;-]+|[\s,.;-]+$/g, '');
+    const gia = x.price === '' || x.price == null ? 'Giá: thỏa thuận.' : thue ? 'Giá thuê ' + fmt(x.price) + ' triệu/tháng.' : 'Giá chào ' + fmt(x.price) + ' tỷ, có thương lượng.';
+    const dong3 = (!thue && (x.legal || plct) ? 'Pháp lý: ' + [x.legal, plct].filter(Boolean).join(', ') + '. ' : '') + gia;
+    return [dong1, md.map(boLap).join('\n'), dong3].filter(Boolean).join('\n\n');
+  }
+
+  root.VB = { vietBai, tachY, boLap, sachChu, timToa, norm, BO, SDT };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.VB;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* VB-END */
+const { BO, SDT, boLap } = VB;
 const giaDang = g => g == null ? null : Math.ceil(Math.round(g * (1 - GIAM) * 1000) / 100) / 10;
 function decodeKho(s) {
   // kho mã hoá emoji / chữ kiểu dáng thành [e_0x...]: giải mã rồi đưa chữ kiểu dáng về chữ thường, bỏ emoji
@@ -191,59 +375,54 @@ function decodeKho(s) {
     .normalize('NFKC').normalize('NFC')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]/gu, '');
 }
-const BO = /(\bHĐ\b|\bĐC\s|\bĐC\d|NPHN|NPHCM|nguồn|#|mô tả\s*:|\bX\d\b|\d+\s*đến\s*\d+|\bACE\b|anh chị em|ae môi giới|môi giới|dẫn khách|báo tr(ư|)(ớ|o)?c|hoa hồng|\bHH\b|phí môi giới|chia hh|treo thưởng|thưởng|chỉ vàng|đầu chủ|sđt|\bsdt\b|liên hệ|\blh\b|zalo|hotline|chúc anh|chúc ace|may m[ắa]n|hỗ trợ tốt nhất|quay phim|chụp ảnh|quy trình|24\/7|%|thiện chí|tôn trọng|\bMG\b|\bMTG\b|trung gian|chính chủ|\binbox\b|\bib\b|nhắn tin|gọi ngay|\bcall\b|\bnet\b|cọc|xem nhà|xem thực tế|ưu tiên khách|khách thật|giá chào|giá bán|giá:|\d+([.,]\d+)?\s*(tỷ|ty|tr|triệu)(?=[\s.,]|$))/i;
-const SDT = /(\+?84|0)\d{2}[\d .-]{6,10}\d/;
-function cauCase(s) {
-  const L = s.replace(/[^A-Za-zÀ-ỹ]/g, ''), U = L.replace(/[^A-ZÀ-ÝĂĐĨŨƠƯẠ-Ỹ]/g, '');
-  if (L.length > 8 && U.length / L.length > 0.7) {
-    s = s.toLowerCase(); s = s.charAt(0).toUpperCase() + s.slice(1);
-    QUAN.concat(['Hà Nội', 'Ngoại Thương', 'Ngoại Giao', 'Giao Thông', 'Bách Khoa', 'Hồ Tây', 'Hồ Gươm']).forEach(n => { s = s.replace(new RegExp(n.toLowerCase(), 'g'), n); });
-  }
-  return s;
-}
-// bỏ từ / cụm từ lặp liền nhau: "căn hộ căn hộ" → "căn hộ", "Bán bán" → "Bán"
-function boLap(s) {
-  let truoc; s = String(s || '').replace(/\[object Object\]/g, '').replace(/\s{2,}/g, ' ');
-  do { truoc = s; s = s.replace(/(^|[^\p{L}\p{N}])((?:[\p{L}\p{N}]+\s+){0,2}[\p{L}\p{N}]+)\s+\2(?![\p{L}\p{N}])/giu, '$1$2'); } while (s !== truoc);
-  return s.replace(/\s+([,.])/g, '$1').replace(/,\s*,/g, ',').trim();
-}
-// vế câu trùng thông tin đã có ở dòng thông số (diện tích, tầng, mặt tiền, sổ, quận...)
-const TRUNG_TT = /(diện tích|\bdt\b)\s*:?\s*[\d.,]*\s*(m2|m²|m)?|[\d.,]+\s*(m2|m²)|[\d.,]+\s*tầng|tầng\s*\d+|(mặt tiền|\bmt\b)\s*:?\s*[\d.,]*\s*m?|sổ (đỏ|hồng)( chính chủ)?|sổ vuông( vắn)?( đẹp)?|pháp lý.*|quận\s+[\p{L}]+(\s+[\p{L}]+)?/giu;
-// Tóm tắt ngắn gọn: cắt theo từng vế câu, bỏ vế có số điện thoại / hoa hồng / câu môi giới / trùng thông số, bỏ vế lặp
-function tomTat(content, max) {
-  const out = [], daCo = new Set(); let len = 0;
-  decodeKho(content).split(/\n+/).map(s => s.replace(/^[\s\-–•*+>.]+/, '').replace(/\s+/g, ' ').trim())
-    .filter(s => s.length > 4 && !SDT.test(s))
-    .forEach(dong => {
-      if (/^(T|Tầng)\s*\d+([,\s]*\d+)*\s*:/i.test(dong) || /^pháp lý/i.test(dong) || /^giá/i.test(dong)) return;
-      dong = cauCase(dong).replace(/[.:]{2,}/g, '.').replace(/\.{3,}/g, ',').replace(/\s+-\s+/g, ', ');
-      dong.split(/[.;!?]+|,\s+/).map(v => boLap(v.replace(/^[\s,:]+|[\s,:]+$/g, ''))).forEach(v => {
-        if (BO.test(v)) return;
-        v = v.replace(TRUNG_TT, '').replace(/\s{2,}/g, ' ').replace(/^[\s,:;-]+|[\s,:;-]+$/g, '');     // bỏ phần trùng thông số, giữ phần còn lại
-        if (v.length < 6 || !/\p{L}{2}/u.test(v)) return;
-        if (out.length && /^\p{Lu}\p{Ll}/u.test(v)) v = v.charAt(0).toLowerCase() + v.slice(1);
-        const k = norm(v).replace(/[^a-z0-9]/g, '');
-        if (daCo.has(k) || [...daCo].some(x => x.includes(k) || k.includes(x))) return;
-        if (len + v.length + 2 > max) return;
-        daCo.add(k); out.push(v); len += v.length + 2;
-      });
-    });
-  if (!out.length) return '';
-  const s = out.join(', ');
-  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
-}
 function phapLyChiTiet(content) {
   const l = decodeKho(content).split(/\n+/).find(s => /pháp lý/i.test(s)) || '';
   return l.replace(/^.*?pháp lý\s*:?\s*/i, '').replace(/^hiện trạng\s*/i, '').replace(/[.!\s]+$/, '').trim();
 }
+const ten = v => !v ? '' : typeof v === 'string' ? v : (v.name || v.title || '');
+// tiêu đề trên kho, lấy đến chữ "Tỷ": "858.32.10 Kim Giang 30/42 4 3.1 6.5 Tỷ"
+function tieuDeGoc(title) {
+  const l = decodeKho(String(ten(title) || '').split('\n')[0]).trim();
+  const m = l.match(/^.*?\d+(?:[.,]\d+)?\s*t[ỷy](?!\p{L})/iu);
+  return (m ? m[0] : l.replace(/\s+(Hà Nội|HĐ)\b.*$/i, '')).slice(0, 200);
+}
+/* Số phòng: "2 phòng ngủ 2 vệ sinh", "2n2vs", "2PN 2WC", "3N2W" → "2N2VS" */
+function docPhong(...nguon) {
+  const s = norm(nguon.filter(Boolean).join(' \n '));
+  const n = s.match(/(?:^|[^a-z0-9.])([1-6])\s*(?:pn|phong ngu|ngu|bed(?:room)?s?|br)(?![a-z])/) || s.match(/(?:^|[^a-z0-9.])([1-6])n(?![a-z])/);
+  const v = s.match(/(?:^|[^a-z0-9.]|\dn|pn)\s*([1-6])\s*(?:wc|vs|nvs|ve sinh|toilet|phong tam)(?![a-z])/) || s.match(/(?:^|[^a-z0-9.]|\dn)([1-6])w(?![a-z])/);
+  return n ? n[1] + 'N' + (v ? v[1] + 'VS' : '') : '';
+}
+/* Chung cư / tập thể: AI đọc tên toà, đường, chủ đầu tư từ tiêu đề + ghi chú */
+const AI_TOA = `Bạn là chuyên gia bất động sản Hà Nội. Từ tiêu đề và ghi chú tin bán căn hộ chung cư, hãy cho:
+- "toa": tên toà + dự án ngắn gọn, đúng chính tả, ví dụ "T8 Ngoại Giao Đoàn", "HH2 Linh Đàm", "Times City Park Hill 1". Không có mã căn (P518), tầng, giá.
+- "duong": tên đường/phố của toà nhà, ví dụ "Nguyễn Xuân Khoát". Lấy từ tin nếu có; nếu tin không ghi mà bạn CHẮC CHẮN biết toà đó nằm ở đường nào thì điền; không chắc thì để "".
+- "cdt": chủ đầu tư dự án, ví dụ "Vinhomes", "Masterise Homes". Chỉ điền khi CHẮC CHẮN, không chắc để "".
+Không bịa. Trả lời DUY NHẤT một dòng JSON: {"toa":"","duong":"","cdt":""}`;
+async function aiToa(x) {
+  if (!process.env.ANTHROPIC_API_KEY) return null;
+  ai = ai || new Anthropic();
+  const messages = [{ role: 'user', content: `Quận: ${x.d}\nDự án trên kho: ${x.info.duAn || '-'}\nPhố trên kho: ${x.pho || '-'}\nTiêu đề: ${x.goc}\nGhi chú:\n${(x.ttGoc || '').replace(new RegExp(SDT.source, 'g'), ' ').slice(0, 1500)}` }];
+  try {
+    const haiku = /haiku/.test(AI_MODEL);
+    const res = haiku
+      ? await ai.messages.create({ model: AI_MODEL, max_tokens: 300, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: AI_TOA, messages })
+      : await ai.beta.messages.create({ model: AI_MODEL, max_tokens: 1500, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+          output_config: { effort: 'low' }, system: AI_TOA, messages });
+    if (res.usage) tokenDung.vao += res.usage.input_tokens || 0, tokenDung.ra += res.usage.output_tokens || 0;
+    const m = res.content.filter(b => b.type === 'text').map(b => b.text).join('').match(/\{[\s\S]*\}/);
+    const j = m ? JSON.parse(m[0]) : {};
+    const sach = v => String(v || '').replace(/^(đường|phố)\s+/i, '').replace(VB.BO, '').trim().slice(0, 80);
+    return { toa: sach(j.toa).replace(/\b(P|tầng|lầu)\s*\d+\w*/gi, '').trim(), duong: sach(j.duong), cdt: sach(j.cdt) };
+  } catch (e) { console.log('  AI đọc toà lỗi:', e.message); return null; }
+}
 function parse(d) {
-  const ten = v => !v ? '' : typeof v === 'string' ? v : (v.name || v.title || '');
   const quan = ten(d.district), pho = ten(d.street).trim(), duAn = ten(d.project).trim();
   if (!QUAN.includes(quan)) return null;
-  const st = (d.sale_status && d.sale_status.name) || '';
-  const feats = (d.property_feature || []).map(f => f.name).filter(Boolean);
+  const st = ten(d.sale_status);
+  const feats = (d.property_feature || []).map(f => ten(f)).filter(Boolean);
   const has = f => feats.some(x => norm(x) === norm(f));
-  const loai = (d.property_type && d.property_type.name) || '';
+  const loai = ten(d.property_type);
   const isCC = /chung cư/i.test(loai), isTT = has('Căn hộ tập thể');
   const area = +d.useable_area > 0 ? +d.useable_area : +d.area || 0;
   const floors = +d.floor || null, front = +d.facade || null;
@@ -258,31 +437,31 @@ function parse(d) {
     : has('Kho xưởng') ? 'Kho xưởng' : 'Nhà riêng';
   const pre = { 'Mặt phố': 'Nhà mặt phố', 'Khách sạn': 'Khách sạn', 'Biệt thự': 'Biệt thự', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng',
     'Liền kề': 'Liền kề', 'Kho xưởng': 'Kho xưởng', 'Đất/C4': c4 && floors ? 'Nhà cấp 4' : 'Đất' }[type];
-  const t = isCC || isTT ? (isTT ? 'Tập thể ' : 'Căn hộ ') + (duAn || pho || quan)
+  const tieuDeKho = decodeKho(ten(d.title)).split('\n')[0];
+  const rooms = isCC || isTT ? docPhong(tieuDeKho, d.content) : '';
+  const noiDung = decodeKho(d.content);
+  const toa = isCC ? VB.timToa(tieuDeKho, noiDung) : '';
+  // chung cư: tiêu đề là tên tòa + dự án (VD "T8 Ngoại Giao Đoàn"); tập thể: "Tập thể Kim Liên"
+  const tenCC = boLap([toa, duAn || pho || quan].filter(Boolean).join(' '));
+  const t = isCC ? tenCC : isTT ? 'Tập thể ' + (duAn || pho || quan)
     : (pre || (has('Ngõ ô tô') ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + (pho || quan);
   const price = giaDang(giaKho);
-  let legal = (d.legal_status && d.legal_status.name) || '';
+  let legal = ten(d.legal_status);
   if (/sổ đỏ\s*\/\s*sổ hồng|sổ hồng/i.test(legal)) legal = 'Sổ hồng'; else if (/^sổ đỏ$/i.test(legal)) legal = 'Sổ đỏ';
-  else if (/chưa sổ|chờ/i.test(legal)) legal = 'Chờ sổ'; else if (/thiếu seri/i.test(legal)) legal = 'Có sổ';
-  const dd = feats.filter(f => !/^(Mặt phố|Biệt thự|Khách sạn|Văn phòng|Đất|Chung cư Mini|Cấp 4|Căn hộ|Căn hộ tập thể)$/i.test(f));
-  // Bố cục bài: 1) Tiêu đề  2) Mô tả ngắn gọn  3) Pháp lý + giá
-  const p1 = boLap('Bán ' + (isTT ? 'căn hộ ' : '') + t.charAt(0).toLowerCase() + t.slice(1) + ', ' + quan);
-  const thongSo = 'Diện tích ' + fmt(area) + ' m²' +
-    (!isCC && !isTT && floors > 1 ? ', ' + fmt(floors) + ' tầng' : '') + (c4 && !isCC ? ', nhà cấp 4' : '') +
-    ((isCC || isTT) && floors ? ', tầng ' + floors : '') + (front >= 4 && !isCC && !isTT ? ', mặt tiền ' + fmt(front) + ' m' : '') + '.' +
-    (dd.length ? ' ' + dd.join(', ') + '.' : '');
-  let tt = tomTat(d.content, 260);
-  [duAn, pho, quan].filter(Boolean).forEach(n => { tt = tt.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), n); });
-  const p2 = boLap(thongSo + (tt ? ' ' + tt : ''));
-  const plct = phapLyChiTiet(d.content).replace(/sổ (đỏ|hồng)(\s*\/\s*sổ (đỏ|hồng))?|chính chủ/gi, '').replace(/\s{2,}/g, ' ').replace(/^[\s,.;-]+|[\s,.;-]+$/g, '');
-  const p3 = (legal || plct ? 'Pháp lý: ' + [legal, plct].filter(Boolean).join(', ') + '. ' : '') + (price == null ? 'Giá: thỏa thuận.' : 'Giá chào ' + fmt(price) + ' tỷ, có thương lượng.');
+  else if (/chưa sổ|chờ/i.test(legal)) legal = 'Chờ sổ'; else if (/hđmb|hợp đồng/i.test(legal)) legal = 'HĐMB'; else if (/thiếu seri/i.test(legal)) legal = 'Có sổ';
+  const dd = feats.filter(f => !/^(Mặt phố|Biệt thự|Khách sạn|Văn phòng|Đất|Chung cư Mini|Cấp 4|Căn hộ|Căn hộ tập thể)$/i.test(f) && !((isCC || isTT) && /thang máy/i.test(f)));
+  const noiDungSach = noiDung.split(/\n+/).map(s => s.replace(new RegExp(SDT.source, 'g'), ' ').replace(/\b(lh|liên hệ|call|zalo)\b[\s:]*$/i, '').trim()).filter(s => s.length > 3).join('\n');   // bỏ số điện thoại, giữ phần còn lại của dòng           // ghi chú gốc (đã bỏ số điện thoại) để app viết lại
+  const info = { cat, type, t, d: quan, area, floors: isCC || isTT ? null : floors, front, feats: dd, legal, legalCT: phapLyChiTiet(d.content), price,
+    rooms, toa, duAn: isCC || isTT ? duAn : '', viTri: isCC && pho && pho !== duAn ? [tenCC, pho].join(', ') : '', goc: tieuDeKho };
   const imgs = (d.images || []).map(x => x && (x.location || x.url)).filter(Boolean);
   return {
     id: String(d._id), cat, catName, type, t, d: quan, area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null,
-    lvl: (isCC || isTT) && floors ? 'Tầng ' + floors : '', rooms: '', price, giaKho, legal, st, feats,
-    desc: dd.slice(0, 3).join(', ') || (c4 ? 'Nhà cấp 4' : ''), bai: [p1, p2, p3].filter(Boolean).join('\n\n'),
-    anh: imgs.slice(0, ANH_XET), ngay: ngayCua(d), thongSo, ttGoc: decodeKho(d.content),
-    diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, duAn, quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '), goc: String(d.title || '').split('\n')[0].replace(/\s+(Hà Nội|HĐ)\b.*$/i, '').slice(0, 200), sold: DUNG.test(st)
+    lvl: '', rooms, cdt: '', duong: isCC || isTT ? pho : '', pho, price, giaKho, legal, st, feats,
+    desc: dd.slice(0, 3).join(', ') || (c4 ? 'Nhà cấp 4' : ''), bai: VB.vietBai(info, noiDungSach, 0), info, noiDungGoc: noiDungSach.slice(0, 3000),
+    anh: imgs.slice(0, ANH_XET), ngay: ngayCua(d), ttGoc: noiDung,
+    diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, isCC ? tenCC : '', quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '),
+    goc: tieuDeGoc(d.title), sold: DUNG.test(st),
+    sync: { area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null, legal, st, type, giaKho, price }
   };
 }
 
@@ -291,56 +470,79 @@ async function taiAnh(url) {
   const r = await fetch(url); if (!r.ok) throw new Error('ảnh lỗi ' + r.status);
   return sharp(Buffer.from(await r.arrayBuffer())).rotate().toBuffer();            // xoay đúng chiều trước
 }
-async function xuLyAnh(buf) {
+async function xuLyAnh(buf, sang = true) {
   const m = await sharp(buf).metadata(), W = m.width, H = m.height;
   const cw = Math.round(W / 1.3), ch = Math.round(H / 1.3);
-  const out = await sharp(buf)
-    .extract({ left: Math.round((W - cw) / 2), top: Math.round((H - ch) * 0.42), width: cw, height: ch })
-    .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
-    .modulate({ brightness: 1.08, saturation: 1.08 })
-    .linear([1.06, 1.0, 0.93], [4, 2, 0])
-    .sharpen({ sigma: 0.8 })
-    .jpeg({ quality: 70, mozjpeg: true, progressive: true }).toBuffer();
-  return out;
+  let img = sharp(buf)
+    .extract({ left: Math.round((W - cw) / 2), top: Math.round((H - ch) * 0.42), width: cw, height: ch })   // phóng 30%: cắt bớt mép ảnh
+    .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true });
+  if (sang) img = img.modulate({ brightness: 1.08, saturation: 1.08 }).linear([1.06, 1.0, 0.93], [4, 2, 0]).sharpen({ sigma: 1 });   // làm sáng và nét ảnh
+  return img.jpeg({ quality: 70, mozjpeg: true, progressive: true }).toBuffer();
 }
 
 /* ---------- Chạy ---------- */
+// "dd/MM/yyyy HH:mm:ss" hoặc "dd/MM/yyyy, HH:mm:ss" → mốc thời gian
+const thoiGian = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2})?:?(\d{2})?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], (+m[4] || 0) - 7, +m[5] || 0) : 0; };
 (async () => {
   const kq = { added: 0, updated: 0, removed: 0, skipped: 0 };
-  let cfg = { max: 15, districts: [] };
+  let cfg = { max: 15, districts: [], kind: 'moi' };
   try {
-    if (!DRY) { cfg = await sheet({ action: 'khoConfig', force: true }); if (!cfg.ok) throw new Error(cfg.error); }
-    else cfg.max = +process.env.DRY_MAX || 3;
+    if (!DRY) { cfg = await sheet({ action: 'khoConfig', force: true, from: 'run' }); if (!cfg.ok) throw new Error(cfg.error); }
+    else { cfg.max = +process.env.DRY_MAX || 3; cfg.kind = process.env.DRY_KIND || 'moi'; cfg.luiCon = 3; cfg.luiPage = +process.env.DRY_PAGE || 3; }
+    kq.kind = cfg.kind || 'moi';
     const token = await login();
     const kho = await openWs(token);
-    console.log('Đã kết nối kho.');
-    // Tab "Tin mới nhất": lấy hết bài của NGÀY MỚI NHẤT trên kho (bài đầu tiên thuộc ngày nào thì lấy cả ngày đó)
-    let all = [], ngayMoi = '';
-    for (let p = 1; p <= SO_TRANG; p++) {
-      const l = await search(kho, p, 'created_desc');
-      if (!l.length) break;
-      if (!ngayMoi) ngayMoi = ngayCua(l[0]);
-      const cungNgay = l.filter(x => ngayCua(x) === ngayMoi);
-      all = all.concat(cungNgay);
-      if (cungNgay.length < l.length || l.length < MOI_TRANG) break;
-      await sleep(800);
+    console.log('Đã kết nối kho.', kq.kind === 'lui' ? `Chưa đến giờ hẹn → đăng lùi bài cũ (tối đa ${cfg.luiCon} căn, từ trang ${cfg.luiPage}).` : 'Đến giờ hẹn → lấy bài mới nhất.');
+    let all = [], ngayMoi = '', trangLui = cfg.luiPage || 1, het = false;
+    if (kq.kind === 'moi') {
+      // Tab "Tin mới nhất": lấy hết bài của NGÀY MỚI NHẤT trên kho (bài đầu tiên thuộc ngày nào thì lấy cả ngày đó)
+      for (let p = 1; p <= SO_TRANG; p++) {
+        const l = await search(kho, p, 'created_desc');
+        if (!l.length) break;
+        if (!ngayMoi) ngayMoi = ngayCua(l[0]);
+        const cungNgay = l.filter(x => ngayCua(x) === ngayMoi);
+        all = all.concat(cungNgay);
+        if (cungNgay.length < l.length || l.length < MOI_TRANG) break;
+        await sleep(800);
+      }
+      console.log(`Tab Tin mới nhất: ngày ${ngayMoi.split('-').reverse().join('/')} có ${all.length} bài.`);
     }
-    console.log(`Tab Tin mới nhất: ngày ${ngayMoi.split('-').reverse().join('/')} có ${all.length} bài.`);
-    // Thêm 2 trang "Tin nổi bật" (cập nhật gần đây) để biết căn nào đổi giá / đã bán
+    // Tin có cập nhật gần đây (đổi giá, đổi hiện trạng, đã bán...): đọc tới khi gặp tin cũ hơn lần đồng bộ trước (tối đa 10 trang)
     let capNhat = [];
-    for (let p = 1; p <= 2; p++) { capNhat = capNhat.concat(await search(kho, p, 'updated_desc')); await sleep(800); }
-    kho.close();
-    const ds = all.map(parse).filter(Boolean)
-      .filter(x => !cfg.districts || !cfg.districts.length || cfg.districts.includes(x.d));
+    const moc = (cfg.lastSync || 0) - 3600e3;
+    for (let p = 1; p <= 10; p++) {
+      const l = await search(kho, p, 'updated_desc'); capNhat = capNhat.concat(l); await sleep(600);
+      if (l.length < MOI_TRANG) break;
+      const cu = thoiGian(l[l.length - 1].updated_date || l[l.length - 1].created_date);
+      if (p >= 2 && (!cfg.lastSync || (cu && cu < moc))) break;
+    }
+    console.log(`Tin có cập nhật gần đây: ${capNhat.length} tin.`);
+    const dong = l => l.map(parse).filter(Boolean).filter(x => !cfg.districts || !cfg.districts.length || cfg.districts.includes(x.d));
+    const dongBo = async list => {
+      const s = await sheet({ action: 'khoSync', items: list.map(x => Object.assign({ id: x.id, sold: x.sold }, x.sync)) });
+      if (!s.ok) throw new Error(s.error);
+      kq.updated += s.capNhat || 0; kq.removed += s.go || 0; return s.moi || [];
+    };
+    let ds = dong(all), lam = [];
     kq.skipped = all.length - ds.length;
-    console.log(`${ds.length} căn thuộc 13 quận (bỏ ${kq.skipped} căn ngoài quận / thiếu thông tin).`);
-    const theoDoi = ds.concat(capNhat.map(parse).filter(Boolean).filter(x => !ds.some(y => y.id === x.id)));
-    const sync = await sheet({ action: 'khoSync', items: theoDoi.map(x => ({ id: x.id, price: x.price, giaKho: x.giaKho, st: x.st, sold: x.sold })) });
-    if (!sync.ok) throw new Error(sync.error);
-    kq.updated = sync.capNhat || 0; kq.removed = sync.go || 0;
-    const moiAll = DRY ? ds.filter(x => !x.sold).map(x => x.id) : sync.moi;
-    const moi = moiAll.filter(id => ds.some(x => x.id === id));      // chỉ đăng bài của ngày mới nhất
-    const lam = ds.filter(x => moi.includes(x.id) && !x.sold).slice(0, cfg.max);
+    const moiCN = await dongBo(dong(capNhat).filter(x => !ds.some(y => y.id === x.id)).concat(ds));
+    if (kq.kind === 'moi') {
+      console.log(`${ds.length} căn thuộc các quận đã chọn (bỏ ${kq.skipped} căn ngoài quận / thiếu thông tin).`);
+      const moi = (DRY ? ds.filter(x => !x.sold).map(x => x.id) : moiCN).filter(id => ds.some(x => x.id === id));
+      lam = ds.filter(x => moi.includes(x.id) && !x.sold).slice(0, cfg.max);
+    } else {
+      // Đăng lùi: đọc tiếp các trang cũ hơn của tab Tin mới nhất, bỏ qua căn đã có, tới khi đủ số căn
+      for (let n = 0; n < 8 && lam.length < cfg.luiCon; n++) {
+        const l = await search(kho, trangLui, 'created_desc'); await sleep(700);
+        if (!l.length) { het = true; break; }
+        const d2 = dong(l);
+        const moi = DRY ? d2.map(x => x.id) : await dongBo(d2);
+        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !lam.some(y => y.id === x.id))).slice(0, cfg.luiCon);
+        if (lam.length < cfg.luiCon) trangLui++;
+      }
+      console.log(`Đăng lùi: ${lam.length} căn cũ chưa có (đang ở trang ${trangLui}${het ? ', đã hết kho' : ''}).`);
+    }
+    kho.close();
     console.log(`Căn mới cần đăng: ${lam.length}`);
     if (DRY) fs.mkdirSync('thu-nghiem', { recursive: true });
     for (const x of lam) {
@@ -351,14 +553,27 @@ async function xuLyAnh(buf) {
       const thuTu = nhan ? chonAnh(nhan) : goc.map((_, i) => i).filter(i => goc.length < 2 || i > 0).slice(0, ANH_MAX);   // không có AI: bỏ ảnh đầu
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
       if (thuTu.length < 3) console.log(`  ${x.t}: chỉ có ${thuTu.length} ảnh đẹp, web sẽ thêm ảnh minh họa`);
+      if (x.cat === 'chungcu' || x.cat === 'tapthe') {
+        const toa = await aiToa(x);
+        if (toa && toa.toa) {
+          x.t = (x.cat === 'tapthe' ? 'Tập thể ' : 'Căn hộ ') + toa.toa.replace(/^(căn hộ|chung cư|tập thể)\s*/i, '');
+          x.info = { ...x.info, t: toa.toa, toa: '', duAn: toa.toa.replace(/^tập thể\s*/i, '') };
+          x.bai = VB.vietBai(x.info, x.noiDungGoc, 0);
+        }
+        if (toa && toa.duong) x.duong = toa.duong;
+        if (toa && toa.cdt) x.cdt = toa.cdt;
+        if (x.duong) x.info = { ...x.info, viTri: 'Đường ' + x.duong };
+        console.log(`  Toà: ${(toa && toa.toa) || '?'} · đường ${x.duong || '?'} · CĐT ${x.cdt || '?'} · phòng ${x.rooms || '?'}`);
+      }
       // AI viết lại phần mô tả ngắn gọn (nếu có khoá AI); không có thì dùng bản tự tóm tắt
       const moTa = await aiVietBai(x);
-      if (moTa) x.bai = [x.bai.split('\n\n')[0], boLap(x.thongSo + ' ' + moTa), x.bai.split('\n\n').slice(2).join('\n\n')].filter(Boolean).join('\n\n');
+      if (moTa) x.bai = VB.vietBai(x.info, moTa, 0);
+      else if (x.cat === 'chungcu' || x.cat === 'tapthe') x.bai = VB.vietBai(x.info, x.noiDungGoc, 0);
       const anh = [];
       const thuTuGui = thuTu.concat(goc.map((_, i) => i).filter(i => !thuTu.includes(i)));   // ảnh chọn trước, ảnh còn lại sau
       for (const i of thuTuGui) {
         try {
-          const b = await xuLyAnh(goc[i]);
+          const b = await xuLyAnh(goc[i], cfg.sang !== false);
           const chonAnhNay = thuTu.includes(i);
           const ghiChu = nhan ? `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` : '';
           if (DRY) fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(anh.length + 1).padStart(2, '0')}-${chonAnhNay ? 'CHON' : 'khac'}-${(ghiChu || 'x').replace(/[^\w]+/g, '_')}.jpg`), b);
@@ -366,17 +581,17 @@ async function xuLyAnh(buf) {
         } catch (e) { console.log('  bỏ 1 ảnh:', e.message); }
       }
       x.aiLoc = !!nhan;
-      const { anh: _, sold, ngay, thongSo, ttGoc, ...item } = x;
+      const { anh: _, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
       else if (!r.ok) console.log('  lỗi:', r.error);
     }
     console.log('Xong:', JSON.stringify(kq), `| AI dùng ${tokenDung.vao} token vào, ${tokenDung.ra} token ra (${AI_MODEL})`);
-    await sheet({ action: 'khoDone', ...kq });
+    if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' ? trangLui : undefined, luiHet: het });
   } catch (e) {
     console.error('LỖI:', e.message);
-    try { await sheet({ action: 'khoDone', ...kq, error: e.message }); } catch (x) {}
+    if (!DRY) try { await sheet({ action: 'khoDone', ...kq, error: e.message }); } catch (x) {}
     process.exit(1);
   }
 })();
