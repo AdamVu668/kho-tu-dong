@@ -2,7 +2,7 @@ name: Lấy hàng kho
 
 on:
   schedule:
-    - cron: "*/30 * * * *"     # 30 phút kiểm tra 1 lần; giờ chạy thật đặt ở trang dang-tin.html
+    - cron: "7,37 * * * *"     # 30 phút kiểm tra 1 lần (tránh phút :00/:30 vì GitHub hay bỏ lịch giờ chẵn); giờ chạy thật đặt ở trang dang-tin.html
   workflow_dispatch:
     inputs:
       force:
