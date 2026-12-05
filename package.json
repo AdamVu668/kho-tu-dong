@@ -4,7 +4,9 @@
   "description": "Tự lấy hàng từ kho khonhapho, xử lý ảnh, gửi về Google Sheet của Hoàng Hiệp Realty",
   "main": "run.js",
   "scripts": {
-    "start": "node run.js"
+    "start": "node run.js",
+    "web:build": "node web/build.js",
+    "web:dev": "node web/build.js && npx --yes serve web/dist"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",

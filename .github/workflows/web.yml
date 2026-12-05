@@ -1,0 +1,54 @@
+name: Đăng website
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "run.js", ".github/workflows/web.yml"]
+  schedule:
+    - cron: "23 */6 * * *"     # 6 tiếng lấy tin kho và dựng lại web 1 lần
+  workflow_dispatch:
+
+permissions: { contents: read, pages: write, id-token: write }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # dùng chung hàng chờ với "Lấy hàng kho" để không đăng nhập kho cùng lúc
+    concurrency: { group: kho, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: package.json }
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Cài thư viện
+        run: npm install --no-audit --no-fund
+      - name: Lấy lại ảnh đã xử lý lần trước
+        uses: actions/cache@v4
+        with:
+          path: web/.cache/anh
+          key: web-anh-${{ github.run_id }}
+          restore-keys: web-anh-
+      - name: Lấy tin thật từ kho
+        env:
+          KNP_USER: ${{ secrets.KNP_USER }}
+          KNP_PASS: ${{ secrets.KNP_PASS }}
+          WEB_SO_TRANG: ${{ vars.WEB_SO_TRANG }}
+        run: node web/kho-web.js
+      - name: Dựng trang
+        env:
+          LISTINGS_FILE: web/.cache/kho.json
+          BASE_PATH: ${{ vars.BASE_PATH || steps.pages.outputs.base_path }}
+          SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.origin }}
+        run: node web/build.js
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web/dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: { group: pages, cancel-in-progress: true }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
