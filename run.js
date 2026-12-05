@@ -483,7 +483,7 @@ async function xuLyAnh(buf, sang = true) {
 /* ---------- Chạy ---------- */
 // "dd/MM/yyyy HH:mm:ss" hoặc "dd/MM/yyyy, HH:mm:ss" → mốc thời gian
 const thoiGian = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2})?:?(\d{2})?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], (+m[4] || 0) - 7, +m[5] || 0) : 0; };
-(async () => {
+const chay = async () => {
   const kq = { added: 0, updated: 0, removed: 0, skipped: 0 };
   let cfg = { max: 15, districts: [], kind: 'moi' };
   try {
@@ -594,4 +594,7 @@ const thoiGian = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4
     if (!DRY) try { await sheet({ action: 'khoDone', ...kq, error: e.message }); } catch (x) {}
     process.exit(1);
   }
-})();
+};
+if (require.main === module) chay();
+// cho web/kho-web.js dùng lại phần đọc kho và xử lý ảnh (giữ nguyên các hàm VB như trước)
+module.exports = Object.assign({}, VB, { login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonAnh, sleep, MOI_TRANG, ANH_MAX });

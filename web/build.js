@@ -53,7 +53,8 @@ async function docTin() {
       let s = slug(x.t + ' ' + (x.d || '')) || 'tin';
       if (daSlug.has(s)) s += '-' + slug(x.id).slice(-6);
       daSlug.add(s);
-      const anh = (x.anh || x.images || []).map(a => typeof a === 'string' ? a : a && (a.url || a.src)).filter(Boolean);
+      const anh = (x.anh || x.images || []).map(a => typeof a === 'string' ? a : a && (a.url || a.src)).filter(Boolean)
+        .map(a => /^(https?:)?\/\//.test(a) ? a : url(a));          // ảnh nằm cùng web (anh/...) → thêm đường dẫn gốc
       return { ...x, slug: s, anh, price: x.price === '' || x.price == null ? null : +x.price, area: +x.area || null };
     }).sort((a, b) => String(b.ngay || '').localeCompare(String(a.ngay || ''))),
   };
@@ -325,6 +326,9 @@ async function main() {
   ghi('404.html', trang({ mau, path: '404.html', title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
     body: `<section class="wrap sec" style="text-align:center"><h1>Không tìm thấy trang</h1><p>Tin này có thể đã bán. <a href="${url('nha-dat/')}">Xem các căn khác →</a></p></section>` }));
 
+  // ảnh tin lấy từ kho (web/kho-web.js lưu cạnh file tin, trong thư mục anh/)
+  const thuMucAnh = process.env.LISTINGS_FILE && path.join(path.dirname(process.env.LISTINGS_FILE), 'anh');
+  if (thuMucAnh && fs.existsSync(thuMucAnh)) fs.cpSync(thuMucAnh, path.join(OUT, 'anh'), { recursive: true });
   for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f)));
   ghi('robots.txt', `User-agent: *\nAllow: /\n${SITE ? `Sitemap: ${SITE}${url('sitemap.xml')}\n` : ''}`);
   if (SITE) ghi('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${esc(SITE + url(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
