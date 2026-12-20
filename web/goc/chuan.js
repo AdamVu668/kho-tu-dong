@@ -234,6 +234,8 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
   const KIEU_T = { 'Khách sạn': 'Khách sạn', 'Biệt thự': 'Biệt thự', 'Liền kề': 'Liền kề', 'Đất/C4': 'Đất', 'Mặt phố': 'Nhà mặt phố', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng' }, TEN_T = /^(?:nhà (?:mặt phố|ngõ ô tô|riêng)|khách sạn|biệt thự|liền kề|toà ccmn|tòa ccmn|to[àa]̀? văn phòng|tòa văn phòng)\s+/iu;
   // địa chỉ kho "131.19 Thái Hà" = số 19 ngõ 131, "41.70.8 Đông Tác" = ngõ, ngách: nhà trong ngõ. "73B Phương Mai", "3 + 5 Thanh Miến", "LK36" thì không
   const trongNgoDC = (goc) => /^\P{L}{0,3}\d+[A-Z]?\d*\s*[.\/]\s*\(?\p{L}{0,2}\d/iu.test(String(goc || '').normalize('NFC').trim()) || /^[^,]{0,12}(?:ngõ|ngách|hẻm)\s*\d/iu.test(String(goc || '').normalize('NFC').trim());
+  // số nhà đứng ngay trước tên đường, không có dấu chấm: "298 Ngọc Lâm" là mặt phố (trừ khi tên đường là ngõ)
+  const thangPho = (goc) => { const g = String(goc || '').normalize('NFC').trim(); return /^\d+[A-Z]?\d?(?:\s*\+\s*\d+[A-Z]?)?\s+(?!tòa|toà|tt |tập thể)\p{L}{2}/iu.test(g) && !trongNgoDC(g) && !/(?<!\p{L})(?:ngõ|ngách|hẻm|tập thể|tt)(?!\p{L})/iu.test(g); };
   function theoNoiDung(x, tho) {
     const s = String(tho || '').normalize('NFC'), y = Object.assign({}, x), doi = []; if (s.length < 40) return { x: y, doi };
     if (x.legal === 'Sổ hồng' && /sổ đỏ/iu.test(s) && !/sổ hồng/iu.test(s)) { y.legal = 'Sổ đỏ'; doi.push('sổ hồng → sổ đỏ'); }
@@ -260,7 +262,8 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     else if (k === 'Nhà riêng' && ccmn && (nhieuPhong || /dòng tiền|doanh thu/iu.test(s))) k = 'Toà CCMN';
     else if (k === 'Nhà riêng' && matPho && !trongNgo && !dc && /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?mặt phố|vị trí mặt phố|sở hữu mặt phố/iu.test(s)) k = 'Mặt phố';
     else if (k === 'Toà văn phòng' && !vp) k = matPho && !trongNgo && !dc ? 'Mặt phố' : deO ? 'Nhà riêng' : k;
-    else if (k === 'Mặt phố' && !matPho && (dc || NGO.test(s.replace(/(?:\d|hai|ba|thêm|có|và)\s*(?:mặt )?(?:ngõ|mặt ngõ)(?= (?:phía )?sau| thoáng| trước sau)|(?:\d|hai|ba|thêm)\s*mặt ngõ|(?:mặt )?ngõ (?:phía )?sau/giu, '')))) k = 'Nhà riêng';
+    else if (k === 'Mặt phố' && (dc || (!matPho && NGO.test(s.replace(/(?:\d|hai|ba|thêm|có|và)\s*(?:mặt )?(?:ngõ|mặt ngõ)(?= (?:phía )?sau| thoáng| trước sau)|(?:\d|hai|ba|thêm)\s*mặt ngõ|(?:mặt )?ngõ (?:phía )?sau/giu, ''))))) k = 'Nhà riêng';   // địa chỉ có dấu chấm LUÔN là trong ngõ, kể cả bài ghi "mặt phố" (người dùng chốt 20/12)
+    else if (k === 'Nhà riêng' && thangPho(x.goc) && !trongNgo && !/(?:3|ba) gác|(?<!\p{L})(?:ngõ|ngách|hẻm)(?!\p{L})|(?:ra|cách|gần|sát|tới)\s+(?:[\p{L}\d]+\s+){0,2}phố/iu.test(s)) k = 'Mặt phố';
     if (k !== x.type) {
       const nho = (x.feats || []).some(f => /ngõ (?:3 gác|xe máy)/iu.test(f)), oto = !nho && ((x.feats || []).some(f => /ngõ ô tô|gara/iu.test(f)) || /ô tô (?:vào|đỗ|tránh|qua)|oto (?:vào|đỗ|tránh|qua)|ngõ (?:ô tô|oto)|gara/iu.test(s)), ten = String(x.t || '').replace(TEN_T, '');
       y.type = k; y.t = (KIEU_T[k] || (oto ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + ten; doi.push('loại: ' + x.type + ' → ' + k);
@@ -565,6 +568,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
     if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
     if (pho && n.loai === 'Mặt phố' && trongNgoDC(x.goc)) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (số trước dấu chấm là số ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');
+    if (pho && /^Nhà riêng/.test(n.loai || '') && thangPho(x.goc)) L.push('Địa chỉ kho không có số ngõ (thường là mặt phố) nhưng bài tả nhà trong ngõ. Xem lại loại hình.');
     if (x.qh) L.push(`Bài kho nói nhà dính quy hoạch (“${x.qh}”). Bài đăng không nhắc chuyện này, cân nhắc trước khi đăng.`);
     const xau = tho.match(/(?:[^.\n]|\.(?=\d)){0,40}(?<!\p{L})(?:sổ chung|chung sổ|chưa có sổ|không có sổ|không sổ|vi bằng|giấy tờ viết tay|chờ sổ|(?<!không )(?<!không có )(?<!ko )tranh chấp|sử dụng chung|đồng sở hữu|thuộc (?:\d+ )?hộ khác)(?!\p{L})(?:[^.\n]|\.(?=\d)){0,40}/iu); if (xau) L.push(`Pháp lý: bài kho có câu “${xau[0].trim()}”.`);
     if (!String(x.legal || '').trim()) L.push('Kho không ghi loại sổ. Hỏi lại trước khi đăng.');
