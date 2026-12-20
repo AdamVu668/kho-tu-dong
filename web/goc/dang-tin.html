@@ -1078,7 +1078,7 @@ function pendCard(x){
   const inf = x.info && x.info.cat ? x.info : { cat:MA_CAT[x.cat]||"nhapho", type:x.type, t:x.t, d:x.d, area:x.area, floors:x.floors, front:x.front, legal:x.legal, price:x.price, goc:x.goc||x.t };
   // loại nhà, số tầng, ngõ hay mặt phố: theo nội dung bài tả, không theo ô kho
   const ND = CHUAN.theoNoiDung({...inf, t:x.t, type:x.type}, x.goc2||""), qh = CHUAN.nhacQH(x.goc2||"");
-  if(ND.doi.length){ if(ND.x.type!==x.type && ND.x.cat===inf.cat){ x.t = ND.x.t; inf.t = ND.x.t; } x.type = ND.x.type; x.floors = ND.x.floors; x.legal = ND.x.legal; ["cat","type","floors","front","legal"].forEach(k=>inf[k]=ND.x[k]); }
+  if(ND.doi.length){ if(ND.x.t!==x.t && ND.x.cat===inf.cat){ x.t = ND.x.t; inf.t = ND.x.t; } x.type = ND.x.type; x.floors = ND.x.floors; x.legal = ND.x.legal; ["cat","type","floors","front","legal"].forEach(k=>inf[k]=ND.x[k]); }
   inf.kho = 1; const tin = CHUAN.sachTin(inf); x.t = tin.t || x.t;
   // có bài thô của kho thì soạn luôn theo phân khúc; không có thì lọc lại bài cũ
   const baiDau = x.goc2 ? CHUAN.soan(VB, inf, x.goc2, 0) : CHUAN.sachBai(String(x.bai||"").split(/\n/).map(boLap).join("\n"), {cat:inf.cat, feats:inf.feats}).bai;

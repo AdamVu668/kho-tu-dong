@@ -270,6 +270,8 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
       const nho = (x.feats || []).some(f => /ngõ (?:3 gác|xe máy)/iu.test(f)), oto = !nho && ((x.feats || []).some(f => /ngõ ô tô|gara/iu.test(f)) || /ô tô (?:vào|đỗ|tránh|qua)|oto (?:vào|đỗ|tránh|qua)|ngõ (?:ô tô|oto)|gara/iu.test(s)), ten = String(x.t || '').replace(TEN_T, '');
       y.type = k; y.t = (KIEU_T[k] || (oto ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + ten; doi.push('loại: ' + x.type + ' → ' + k);
     }
+    // phố Đê La Thành NHỎ khác đường Đê La Thành (nay là vành đai 1): bài kho ghi "nhỏ" thì tên đường phải có chữ Nhỏ (người dùng chốt 20/12)
+    if (/đê la thành nhỏ/iu.test(s + ' ' + String(x.goc || '').normalize('NFC')) && /la thành(?! nhỏ)/iu.test(String(y.t || '').normalize('NFC'))) { y.t = String(y.t).normalize('NFC').replace(/(?:đê )?la thành(?! nhỏ)/iu, 'Đê La Thành Nhỏ'); doi.push('đường: Đê La Thành → Đê La Thành Nhỏ'); }
     return { x: y, doi };
   }
   // câu nói nhà có sổ, đổi cách nói cho mỗi bài khác nhau; chỉ nói điều bài thô có, KHÔNG ghi mấy sổ, mấy chủ
@@ -566,7 +568,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
   // x: thông tin căn (doi: máy đã sửa gì, qh: câu dính quy hoạch, nhan: nhãn từng ảnh); n: giá trị đang hiện (loai, tang, gia, ten, anh, chua)
   function canXem(x, n) {
     const L = [], so = (v) => { const k = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(k) ? k : 0; }, vn = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$/iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
+    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$|^đường: /iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
     if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
     if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
     if (pho && n.loai === 'Mặt phố' && trongNgoDC(x.goc)) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (có số ngõ hoặc tên đường là tên ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');

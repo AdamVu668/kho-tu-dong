@@ -585,7 +585,7 @@ const chay = async () => {
         const y = CHUAN.theoNoiDung({ ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, t: x.t }, x.noiDungGoc);
         doiTheoBai = y.doi; if (y.doi.length) {
           console.log('  Theo bài tả: ' + y.doi.join('; '));
-          if (y.x.type !== x.type && y.x.cat === x.cat) x.t = y.x.t;
+          if (y.x.t !== x.t && y.x.cat === x.cat) x.t = y.x.t;
           x.cat = y.x.cat; x.type = y.x.type; x.floors = y.x.floors; x.legal = y.x.legal; if (x.cat === 'tapthe') x.front = '';
           x.info = { ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, ...(x.cat === 'nhapho' ? { t: x.t } : {}) };
         }
