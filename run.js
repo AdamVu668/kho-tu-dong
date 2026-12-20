@@ -538,9 +538,10 @@ const chay = async () => {
         if (x.duong) x.info = { ...x.info, viTri: 'Đường ' + x.duong };
         console.log(`  Toà: ${(toa && toa.toa) || '?'} · đường ${x.duong || '?'} · CĐT ${x.cdt || '?'} · phòng ${x.rooms || '?'}`);
       }
+      let doiTheoBai = [];
       {   // loại nhà, số tầng, ngõ hay mặt phố: theo nội dung bài tả, không theo ô kho (chốt 20/12)
         const y = CHUAN.theoNoiDung({ ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, t: x.t }, x.noiDungGoc);
-        if (y.doi.length) {
+        doiTheoBai = y.doi; if (y.doi.length) {
           console.log('  Theo bài tả: ' + y.doi.join('; '));
           if (y.x.type !== x.type && y.x.cat === x.cat) x.t = y.x.t;
           x.cat = y.x.cat; x.type = y.x.type; x.floors = y.x.floors; x.legal = y.x.legal; if (x.cat === 'tapthe') x.front = '';
@@ -566,6 +567,11 @@ const chay = async () => {
         } catch (e) { console.log('  bỏ 1 ảnh:', e.message); }
       }
       x.aiLoc = !!nhan;
+      // ⚠ căn cần xem lại: bật Tự động đăng cũng không tự lên web, nằm ở Duyệt kho chờ người dùng
+      const canXem = CHUAN.canXem({ cat: x.cat, d: x.d, area: x.area, front: (x.info || {}).front || x.front, goc: x.goc, giaKho: x.giaKho, legal: x.legal, st: x.st, goc2: x.noiDungGoc, doi: doiTheoBai, qh: CHUAN.nhacQH(x.noiDungGoc), soAnh: anh.length, nhan: nhan ? anh.map(a => a.nhan) : [] },
+        { loai: x.type, tang: x.floors, gia: x.price, ten: x.t, anh: anh.filter(a => a.chon).length, chua: nhan ? 0 : anh.length });
+      x.giu = canXem.length ? 1 : 0; if (x.giu) console.log(`  ⚠ Cần xem lại: ${canXem.length} mục`);
+      if (x.giu && cfg.mode === 'auto' && !cfg.coGiu) { console.log('  Đang Tự động đăng mà Google Apps Script chưa biết giữ căn lại: CHƯA gửi căn này.'); continue; }
       const { anh: _, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });

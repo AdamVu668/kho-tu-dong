@@ -546,7 +546,32 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     for (const k of u) if (ra.length < toiDa && !ra.includes(k) && (dem[k.loai] || 0) < 2) { ra.push(k); dem[k.loai] = (dem[k.loai] || 0) + 1; }
     return ra.sort((a, b) => hang(a) - hang(b) || b.diem - a.diem).map(k => k.i);
   }
-  return { theoNoiDung, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, lyDoBo, LENH_ANH };
+  // ⚠ những điều người duyệt phải tự kiểm. Căn có mục nào ở đây thì dù bật Tự động đăng cũng KHÔNG tự lên web (người dùng chốt 20/12)
+  // x: thông tin căn (doi: máy đã sửa gì, qh: câu dính quy hoạch, nhan: nhãn từng ảnh); n: giá trị đang hiện (loai, tang, gia, ten, anh, chua)
+  function canXem(x, n) {
+    const L = [], so = (v) => { const k = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(k) ? k : 0; }, vn = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = x.doi || [];
+    if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
+    if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
+    if (x.qh) L.push(`Bài kho nói nhà dính quy hoạch (“${x.qh}”). Bài đăng không nhắc chuyện này, cân nhắc trước khi đăng.`);
+    const xau = tho.match(/(?:[^.\n]|\.(?=\d)){0,40}(?<!\p{L})(?:sổ chung|chung sổ|chưa có sổ|không có sổ|không sổ|vi bằng|giấy tờ viết tay|chờ sổ|(?<!không )(?<!không có )(?<!ko )tranh chấp|sử dụng chung|đồng sở hữu|thuộc (?:\d+ )?hộ khác)(?!\p{L})(?:[^.\n]|\.(?=\d)){0,40}/iu); if (xau) L.push(`Pháp lý: bài kho có câu “${xau[0].trim()}”.`);
+    if (!String(x.legal || '').trim()) L.push('Kho không ghi loại sổ. Hỏi lại trước khi đăng.');
+    if (doi.length) L.push(`Máy đã sửa theo bài tả: ${doi.join('; ')}. Xem có đúng không.`);
+    if (!gia) L.push('Chưa có giá.'); else if (kho && (gia > kho * 1.02 || gia < kho * 0.93)) L.push(`Giá đăng ${vn(gia)} tỷ lệch nhiều so với giá kho ${vn(kho)} tỷ.`);
+    if (!dt) L.push('Chưa có diện tích.'); else if (gia) { const m = gia * 1000 / dt, [a, b] = pho ? [40, 1500] : [25, 300]; if (m < a || m > b) L.push(`Đơn giá ${Math.round(m)} triệu/m², ${m < a ? 'thấp' : 'cao'} bất thường. Kiểm lại giá và diện tích.`); }
+    const ss = String(x.goc || '').match(/(?:^|\s)(\d+(?:[.,]\d+)?)\/(\d+(?:[.,]\d+)?)(?=\s)/); if (ss && dt && Math.abs(so(ss[2]) - dt) < 1 && so(ss[1]) < dt * 0.75) L.push(`Sổ chỉ ${vn(so(ss[1]))} m² mà bài đăng ghi ${vn(dt)} m² (thực tế). Cân nhắc nói rõ với khách.`);
+    if (pho && mt && dt && dt / mt < 2) L.push(`Mặt tiền ${vn(mt)} m mà diện tích chỉ ${vn(dt)} m². Kiểm lại số mặt tiền.`);
+    const ten = String(n.ten || '').toLowerCase().replace(/^(?:nhà (?:riêng|mặt phố|ngõ ô tô|cấp 4)|đất|toà ccmn|toà văn phòng|khách sạn|biệt thự|liền kề|kho xưởng|nhà)\s+/u, '').trim(), q = String(x.d || '').toLowerCase().trim();
+    if (pho && q && (!ten || ten === q)) L.push(`Tiêu đề chỉ có tên quận, chưa thấy tên đường. Nếu đúng là đường ${x.d} thì bỏ qua.`);
+    if (/dừng|đã bán|đã chốt|đặt cọc/i.test(x.st || '')) L.push(`Kho ghi hiện trạng: ${x.st}.`);
+    if (!x.soAnh) L.push('Kho không có ảnh nào dùng được. Để vậy thì web hiện ảnh minh họa.');
+    else if (!n.anh) L.push(nhan.length && nhan.every((k) => /^(?:Ngoài trời|Mặt tiền|Có người|Giấy tờ|Lộ số)/.test(k)) ? 'Chưa chọn ảnh nào: kho chỉ có ảnh ngoài trời nên máy không tự chọn. Tự chọn ảnh dùng được, hoặc để vậy thì web hiện ảnh minh họa.' : 'Chưa chọn ảnh nào. Để vậy thì web hiện ảnh minh họa.');
+    else if (n.anh < 3) L.push(`Mới chọn ${n.anh} ảnh. Dưới 3 ảnh thì web thêm ảnh minh họa.`);
+    if (n.chua) L.push(`${n.chua} ảnh đang chọn chưa lọc. Bấm “🔎 Kiểm và chọn ảnh”.`);
+    if (tho.length < 60) L.push('Bài kho quá ngắn hoặc không có, bài đăng sẽ ít thông tin.');
+    return L;
+  }
+  return { canXem, theoNoiDung, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, lyDoBo, LENH_ANH };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;

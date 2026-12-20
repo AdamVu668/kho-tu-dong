@@ -195,7 +195,8 @@ textarea{resize:vertical;min-height:90px}
 .xtsel select.on{border:2px solid var(--accent);background:var(--accent-soft)}
 .adlg{margin:10px 0 0;font-size:14px;line-height:1.45}.adlg.do{color:var(--red);font-weight:700}.adlg.xong{color:var(--green,#16A34A);font-weight:700}
 .abo{display:flex;gap:8px;overflow:auto;margin-top:8px}.abo figure{margin:0;flex:none;width:104px}.abo img{width:104px;height:78px;object-fit:cover;border-radius:8px;opacity:.55;display:block}.abo figcaption{font-size:12px;color:var(--red);font-weight:700;margin:3px 0}.abo button{border:0;border-radius:8px;min-height:36px;width:100%;font:inherit;font-size:12px;font-weight:700;background:var(--fill);color:var(--text);cursor:pointer}
-.gi.cam img{opacity:.4}.gi.cam .lbl{background:var(--red);color:#fff}.kq{margin:8px 0 0;font-size:14px}.kq.do{color:var(--red);font-weight:700}
+.gi.cam img{opacity:.4}.gi.cam .lbl{background:var(--red);color:#fff}.xem{margin:0 0 12px;padding:10px 12px;border:1.5px solid var(--red);border-radius:12px;font-size:14px;line-height:1.5}.xem b{color:var(--red)}.xem ul{margin:4px 0 0;padding-left:18px}.xem li{margin:3px 0}.tho{margin:6px 0;font-size:14px}.tho pre{white-space:pre-wrap;font:inherit;margin:6px 0 0;padding:10px 12px;border-radius:10px;background:#f1f3f5;max-height:320px;overflow:auto}
+.kq{margin:8px 0 0;font-size:14px}.kq.do{color:var(--red);font-weight:700}
 dialog.dl{border:0;padding:0;border-radius:18px;width:min(560px,94vw);max-height:92vh;background:var(--card);color:var(--text)}
 dialog.dl::backdrop{background:rgba(0,0,0,.45)}
 dialog.dl .in{padding:16px;overflow:auto;max-height:92vh;box-sizing:border-box}
@@ -327,7 +328,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
           <button type="button" data-km="cn" id="cnBtn"><b>Cập nhật kho</b><small>Đổi giá, dừng bán, đã bán…</small><i class="bd" id="cnBadge" hidden></i></button>
         </div>
         <div id="khoSet">
-        <p class="hint" id="autoWarn" hidden>⚠️ Tự động đăng: bài lên web không qua tay anh. Máy lấy kho bản mới tự bỏ ảnh có người, ảnh mặt tiền và tự soạn bài; nếu chưa đưa bản mới lên GitHub thì vẫn còn lọt ảnh, nên chọn “Duyệt đăng”.</p>
+        <p class="hint" id="autoWarn" hidden>⚠️ Tự động đăng: căn sạch lên web không qua tay anh. <b>Căn có mục “⚠ Cần xem lại” thì không tự lên</b>, nằm ở dưới chờ anh xem, sửa rồi bấm Đăng lên web.</p>
         <h3 style="margin-top:16px">Giờ tự lấy hàng mỗi ngày</h3>
         <div class="times5" id="timeC"><input type="time" min="06:00" max="22:00" aria-label="Giờ 1"><input type="time" min="06:00" max="22:00" aria-label="Giờ 2"><input type="time" min="06:00" max="22:00" aria-label="Giờ 3"><input type="time" min="06:00" max="22:00" aria-label="Giờ 4"><input type="time" min="06:00" max="22:00" aria-label="Giờ 5"><input type="time" min="06:00" max="22:00" aria-label="Giờ 6"></div>
         <p class="hint">6 giờ lấy hàng, sớm nhất 06:00, mặc định cách nhau 3 tiếng (06:00 · 09:00 · 12:00 · 15:00 · 18:00 · 21:00). Xoá trống ô nào là bỏ giờ đó. Bấm <b>Lưu cài đặt</b> là có hiệu lực từ lần kiểm tra kế tiếp.</p>
@@ -352,6 +353,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
       </div>
       <div class="card" id="pendBox">
         <h3>Căn chờ duyệt <span id="pendN" class="hint" style="margin:0"></span></h3>
+        <div class="toggles"><label class="tg"><input type="checkbox" id="locXem">Chỉ hiện căn có mục ⚠ Cần xem lại</label></div>
         <div id="pendList"><p class="hint">Đang tải…</p></div>
       </div>
     </div>
@@ -912,7 +914,7 @@ async function loadKho(){
     $("#pendN").textContent = p.total ? `(${p.total})` : "";
     badge(p.total);
     $("#pendList").innerHTML = p.items.length ? p.items.map(pendCard).join("") : `<p class="hint">Không có căn nào chờ duyệt.</p>`;
-    $$("#pendList .kc").forEach(c=>{ drawSel(c); veKq(c); });
+    $$("#pendList .kc").forEach(c=>{ drawSel(c); veKq(c); }); locXem();
   }catch(e){ $("#pendList").innerHTML = `<p class="msg err">${e.message||"Không tải được."}</p>`; }
 }
 function badge(n){ $("#khoBadge").hidden = !n; $("#khoBadge").textContent = n; }
@@ -969,7 +971,7 @@ function veKq(card, loi){
   const ids = [...card.querySelectorAll(".gi")].map(g=>g.dataset.img), p = card.querySelector(".kq"), s = SEL[card.dataset.id]||[];
   card.querySelectorAll(".gi").forEach(g=>{ const k = KQ[g.dataset.img]; g.classList.toggle("cam", !!(k&&k.bo)); if(k&&k.bo){ let l = g.querySelector(".lbl"); if(!l){ l = document.createElement("span"); l.className = "lbl"; g.append(l); } l.textContent = "✕ " + k.bo; } });
   const bo = ids.filter(i=>KQ[i]&&KQ[i].bo).length, chua = s.filter(i=>!KQ[i]).length;
-  card.querySelector(".tayBox").hidden = !chua;
+  card.querySelector(".tayBox").hidden = !chua; veXem(card);
   p.className = "kq" + (chua||loi ? " do" : ""); p.textContent = (bo ? `Đã chặn ${bo} ảnh có người / mặt tiền. ` : "") + (chua ? `⚠ ${chua} ảnh đang chọn chưa kiểm${loi?" ("+loi+")":""}. Bấm “Kiểm và chọn ảnh”; chưa có mã Gemini thì dán ở Đăng bài → Ảnh → Cài đặt Gemini, hoặc tự xem rồi tích ô bên dưới.` : s.length ? "Ảnh đang chọn đều đạt." : "");
 }
 async function kiemCard(card, chonLai){
@@ -980,6 +982,22 @@ async function kiemCard(card, chonLai){
   else SEL[card.dataset.id] = SEL[card.dataset.id].filter(i=>!(KQ[i]&&KQ[i].bo));
   drawSel(card); veKq(card, loi); return !loi;
 }
+// ⚠ những điều người duyệt cần tự kiểm, hiện ngay đầu mỗi căn. Tính lại mỗi khi đổi loại hình, số tầng, giá, ảnh
+const XEM = {};   // id căn → thông tin để xét
+function veXem(card){
+  const X = XEM[card.dataset.id], o = card.querySelector(".xem"); if(!X || !o) return;
+  const v = k => (card.querySelector(k)||{}).value, s = SEL[card.dataset.id]||[];
+  const L = CHUAN.canXem(X, { loai:(card.querySelector("[data-kt].on")||{dataset:{}}).dataset.kt||"", tang:card.querySelector(".ktg") ? v(".ktg") : "", gia:v(".kp"), ten:v(".kt"), anh:s.length, chua:s.filter(i=>!KQ[i]).length });
+  o.hidden = !L.length; o.innerHTML = L.length ? `<b>⚠ Cần xem lại trước khi đăng (${L.length})</b><ul>${L.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>` : "";
+}
+$("#pendList").addEventListener("input", e => { const card = e.target.closest(".kc"); if(!card) return;
+  if(e.target.matches(".ktg")){   // đổi số tầng: đổi luôn trong bài và nhớ để lưu
+    const G = KG[card.dataset.id], t = e.target.value.trim(), kb = card.querySelector(".kb"); G.sua = Object.assign({cat:G.info.cat, legal:G.info.legal}, G.sua, {floors:t}); G.info = Object.assign({}, G.info, {floors:t});
+    if(/^\d+([.,]\d+)?$/.test(t)){ kb.value = /(Diện tích[^\n]*?), [\d.,]+ tầng/.test(kb.value) ? kb.value.replace(/(Diện tích[^\n]*?), [\d.,]+ tầng/, `$1, ${t} tầng`) : kb.value.replace(/(Diện tích [\d.,]+ m²)/, `$1, ${t} tầng`); }
+    else if(!t) kb.value = kb.value.replace(/(Diện tích[^\n]*?), [\d.,]+ tầng/, "$1");
+  }
+  if(e.target.matches(".ktg,.kp,.kt")) veXem(card);
+});
 function pendCard(x){
   x.imgs.concat(x.more||[]).forEach(id=>kqAnh(x,id));
   SEL[x.id] = x.imgs.filter(id=>!(KQ[id]&&KQ[id].bo));
@@ -992,7 +1010,10 @@ function pendCard(x){
   // có bài thô của kho thì soạn luôn theo phân khúc; không có thì lọc lại bài cũ
   const baiDau = x.goc2 ? CHUAN.soan(VB, inf, x.goc2, 0) : CHUAN.sachBai(String(x.bai||"").split(/\n/).map(boLap).join("\n"), {cat:inf.cat, feats:inf.feats}).bai;
   KG[x.id] = { sua: ND.doi.length ? {cat:inf.cat, floors:ND.x.floors, legal:ND.x.legal} : null, src: x.goc2 || x.bai || "", info: inf, hist:[baiDau], i:0, n:1 };
+  const tatCa = x.imgs.concat(x.more||[]);
+  XEM[x.id] = { cat:inf.cat, d:x.d, area:inf.area, front:inf.front, giaKho:x.giaKho, legal:inf.legal||x.legal, st:x.st, goc:x.goc, goc2:x.goc2, doi:ND.doi, qh, soAnh:tatCa.length, nhan:tatCa.map(i=>(x.nhan||{})[i]).filter(Boolean) };
   return `<div class="kc" data-id="${x.id}">
+    <div class="xem" hidden></div>
     <div class="selhead"><b>Chọn ảnh đăng</b><span class="selN"></span></div>
     <div class="gal">${x.imgs.concat(x.more||[]).map(id=>`<div class="gi" data-img="${id}"><img src="https://lh3.googleusercontent.com/d/${id}=w500" loading="lazy" alt="">
       <span class="ord"></span><button type="button" class="cov" data-cov aria-label="Đặt làm ảnh bìa">★</button><button type="button" class="gmk" data-gmk aria-label="Sửa ảnh bằng Gemini">✏️</button>${(x.nhan||{})[id]?`<span class="lbl">${esc(x.nhan[id])}</span>`:""}</div>`).join("") || `<p class="hint">Không có ảnh</p>`}</div>
@@ -1002,10 +1023,11 @@ function pendCard(x){
     <p class="hint" style="margin:6px 0 0">Ảnh có số là ảnh sẽ đăng. Ảnh có người, ảnh mặt tiền nhà bị chặn, không chọn được. Dưới 3 ảnh thì web tự thêm ảnh minh họa, có ghi rõ "Ảnh minh họa". Chạm ảnh để chọn / bỏ, bấm ★ để đặt làm ảnh bìa. Số sau tên phòng là điểm đẹp AI chấm (1–10).</p>
     <p class="kinfo">📍 Trên kho: <b>${esc(x.diaChi||x.goc||"")}</b> · mã ${esc(x.ma||"")} · <a href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a></p>
     <div class="meta"><b>${esc(x.d)}</b> · ${esc(x.area)} m²${x.floors?` · ${esc(x.floors)} tầng`:""}${x.front?` · MT ${esc(x.front)} m`:""}${x.legal?` · ${esc(x.legal)}`:""}${x.st?` · ${esc(x.st)}`:""} · giá kho ${String(x.giaKho).replace(".",",")} tỷ</div>
-    ${ND.doi.length?`<p class="hint">Máy sửa theo bài tả: ${esc(ND.doi.join("; "))}</p>`:""}${qh?`<p class="kq do">⚠ Bài kho nói nhà dính quy hoạch (“${esc(qh)}”). Bài đăng không nhắc chuyện này, anh cân nhắc trước khi đăng.</p>`:""}
+    ${x.goc2?`<details class="tho"><summary class="lnk">Xem bài thô của kho để đối chiếu</summary><pre>${esc(x.goc2)}</pre></details>`:""}
     ${types.length?`<div class="chips ktype" style="margin:6px 0 4px">${types.map(t=>`<button type="button" data-kt="${t}" class="${t===x.type?"on":""}">${t}</button>`).join("")}</div>`:""}
     <label class="f"><span>Tiêu đề</span><input type="text" class="kt" value="${esc(boLap(x.t))}"></label>
     <div class="grid2"><label class="f"><span>Giá đăng (tỷ)</span><input type="number" step="0.1" class="kp" value="${esc(x.price)}"></label>
+      ${inf.cat==="nhapho"?`<label class="f"><span>Số tầng</span><input type="text" inputmode="decimal" class="ktg" value="${esc(inf.floors??"")}"></label>`:""}
       <label class="f"><span>Mô tả ngắn</span><input type="text" class="kd" value="${esc(boLap(x.desc))}"></label></div>
     <label class="f"><span>Bài viết</span><textarea class="kb" rows="9">${esc(baiDau)}</textarea></label>
     <div class="pa"><button type="button" class="genbtn" data-gen>✨ Viết bài tự động</button><button type="button" class="nv" data-pv="-1" aria-label="Phương án trước" disabled>◀</button><span class="paN">${nhanPA(KG[x.id])}</span><button type="button" class="nv" data-pv="1" aria-label="Phương án sau" disabled>▶</button></div>
@@ -1013,6 +1035,8 @@ function pendCard(x){
     <div class="acts"><button type="button" class="no" data-rej>Bỏ căn này</button><button type="button" class="yes" data-ok>Đăng lên web</button></div>
   </div>`;
 }
+$("#locXem").onchange = locXem;
+function locXem(){ const b = $("#locXem").checked; $$("#pendList .kc").forEach(c => c.hidden = b && c.querySelector(".xem").hidden); }
 $("#pendList").onclick = async e => {
   const card = e.target.closest(".kc"); if(!card) return;
   const gi = e.target.closest(".gi");
@@ -1042,7 +1066,7 @@ $("#pendList").onclick = async e => {
     card.querySelector('[data-pv="-1"]').disabled = G.i<=0; card.querySelector('[data-pv="1"]').disabled = G.i>=G.hist.length-1;
     return;
   }
-  const kt = e.target.closest("[data-kt]"); if(kt){ card.querySelectorAll("[data-kt]").forEach(b=>b.classList.toggle("on", b===kt)); return; }
+  const kt = e.target.closest("[data-kt]"); if(kt){ card.querySelectorAll("[data-kt]").forEach(b=>b.classList.toggle("on", b===kt)); veXem(card); return; }
   const ok = e.target.closest("[data-ok]"), rej = e.target.closest("[data-rej]"); if(!ok && !rej) return;
   if(ok){
     const s = SEL[card.dataset.id]||[];
