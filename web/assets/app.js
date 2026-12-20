@@ -20,12 +20,12 @@
   }
   theoLink(); addEventListener('hashchange', theoLink);
 
-  /* ---------- kiểu xem: thẻ hay bảng, nhớ lựa chọn trên máy khách ---------- */
+  /* ---------- kiểu xem: bảng (mặc định) hay thẻ, nhớ lựa chọn trên máy khách ---------- */
   function doiKieu(k) {
     $$('[data-list], [data-kieu-khung]').forEach(function (o) { o.classList.toggle('xem-bang', k === 'bang'); });
     $$('[data-kieu]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.kieu === k)); });
   }
-  try { if (localStorage.getItem('kieuXem') === 'bang') doiKieu('bang'); } catch (e) { /* trình duyệt chặn lưu */ }
+  try { if (localStorage.getItem('kieuXem') === 'the') doiKieu('the'); } catch (e) { /* trình duyệt chặn lưu */ }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-kieu]'); if (!b) return; doiKieu(b.dataset.kieu);
     try { localStorage.setItem('kieuXem', b.dataset.kieu); } catch (er) { /* không lưu được thì thôi */ }

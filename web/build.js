@@ -20,7 +20,7 @@ const GIA = [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-5', '3 –
 const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT, 'assets', 'loc.js'), 'utf8'))(win, undefined);   // bộ lọc chữ của app FB A-Z (máy sinh, đừng sửa tay)
 // mã phiên bản tệp: đổi tệp thì đổi link, trình duyệt của khách không dùng lại bản cũ
 const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
-const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="the" aria-pressed="true">▦ Dạng thẻ</button><button type="button" data-kieu="bang" aria-pressed="false">☰ Dạng bảng</button></div>
+const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>
     <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
 const { esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI;
@@ -137,7 +137,7 @@ function trangChu(ds) {
       ${GIA.slice(1, 4).map(([k, v]) => `<a href="${url('nha-dat/?gia=' + k)}">${v}</a>`).join('')}</div>
   </div>
 </section>
-<section class="wrap sec" data-kieu-khung>
+<section class="wrap sec xem-bang" data-kieu-khung>
   <div class="sec-head"><h2>Tin mới cập nhật</h2><a href="${url('nha-dat/')}">Xem tất cả →</a></div>
   ${NUT_KIEU}
   <div class="grid" data-moi>${ds.slice(0, 6).map(the).join('')}</div>
@@ -163,7 +163,7 @@ function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
     path: p, title: tieuDe, desc: moTa,
     body: `
 <section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › ${esc(h1)}</nav><h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
-<section class="wrap list-layout" data-list ${loc}>
+<section class="wrap list-layout xem-bang" data-list ${loc}>
   <aside class="filters">${timKiem('search-side')}
     <label class="fld"><span>Sắp xếp</span><select name="sort" data-sort>
       <option value="moi">Mới nhất</option><option value="gia-tang">Giá thấp → cao</option><option value="gia-giam">Giá cao → thấp</option><option value="dt-giam">Diện tích lớn nhất</option>
