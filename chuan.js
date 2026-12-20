@@ -231,7 +231,9 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     // bài tả ít tầng hơn kho: chỉ tin khi tầng cuối đúng là tầng trên cùng, bài không nhắc tum / hầm / lửng và không ghi đúng số tầng của kho
     return /thờ|sân (?:phơi|thượng|chơi|chill)|giặt|phơi|tum/iu.test(cuoi) && !/(?<!\p{L})(?:tum|hầm|lửng|áp mái)(?!\p{L})/iu.test(s) && !new RegExp('(?<!\\d)' + f + '\\s*(?:tầng|t(?!\\p{L}))', 'iu').test(s) ? n : x.floors;
   }
-  const KIEU_T = { 'Mặt phố': 'Nhà mặt phố', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng' }, TEN_T = /^(?:nhà (?:mặt phố|ngõ ô tô|riêng)|toà ccmn|tòa ccmn|to[àa]̀? văn phòng|tòa văn phòng)\s+/iu;
+  const KIEU_T = { 'Khách sạn': 'Khách sạn', 'Biệt thự': 'Biệt thự', 'Liền kề': 'Liền kề', 'Đất/C4': 'Đất', 'Mặt phố': 'Nhà mặt phố', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng' }, TEN_T = /^(?:nhà (?:mặt phố|ngõ ô tô|riêng)|khách sạn|biệt thự|liền kề|toà ccmn|tòa ccmn|to[àa]̀? văn phòng|tòa văn phòng)\s+/iu;
+  // địa chỉ kho "131.19 Thái Hà" = số 19 ngõ 131, "41.70.8 Đông Tác" = ngõ, ngách: nhà trong ngõ. "73B Phương Mai", "3 + 5 Thanh Miến", "LK36" thì không
+  const trongNgoDC = (goc) => /^\P{L}{0,3}\d+[A-Z]?\d*\s*[.\/]\s*\(?\p{L}{0,2}\d/iu.test(String(goc || '').normalize('NFC').trim()) || /^[^,]{0,12}(?:ngõ|ngách|hẻm)\s*\d/iu.test(String(goc || '').normalize('NFC').trim());
   function theoNoiDung(x, tho) {
     const s = String(tho || '').normalize('NFC'), y = Object.assign({}, x), doi = []; if (s.length < 40) return { x: y, doi };
     if (x.legal === 'Sổ hồng' && /sổ đỏ/iu.test(s) && !/sổ hồng/iu.test(s)) { y.legal = 'Sổ đỏ'; doi.push('sổ hồng → sổ đỏ'); }
@@ -242,14 +244,23 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     const t = soTang(x, s); if (+t && +t !== +x.floors) { y.floors = t; doi.push('số tầng: ' + (x.floors || '?') + ' → ' + t); }
     // câu nói CHÍNH căn nhà là gì; "ra mặt phố", "cách mặt phố", "phù hợp xây CCMN" không tính
     const NGOAI = /(?:ra|gần|cách|sát|cạnh|sau|đến|tới|kề|lên|thành|xây|làm|mở|hợp|khu)\s*(?:[\p{L}\d]+\s+){0,3}$/iu, la = (re) => [...s.matchAll(re)].some(m => !NGOAI.test(s.slice(Math.max(0, m.index - 40), m.index).split(/[\n.;:–]/).pop()));
-    const matPho = la(/(?<!\p{L})(?:mặt phố|mặt đường|mp(?!\p{L}))/giu), trongNgo = /(?:nhất|đầu|trong|mặt|trước|cuối|thông) ngõ|(?<!\p{L})ngõ (?:ô tô|oto|rộng|thông|trước|nông|3 gác|ba gác|xe)/iu.test(s);
-    const nhieuPhong = /(?<!\d)([1-9]\d)\s*(?:phòng|p(?!\p{L})|căn)(?: hộ)?[^\n.]{0,25}(?:khép kín|khép|full|cho thuê)/iu.test(s) || /(?:tổng|gồm|chia)\s*(?:là\s*)?[1-9]\d\s*(?:phòng|căn)/iu.test(s), ccmn = la(/(?<!\p{L})(?:ccmn|chung cư mini|chdv|căn hộ dịch vụ|tòa căn hộ|toà căn hộ)(?!\p{L})/giu);
-    const deO = /nhà dân xây|gia đình|nhà cũ|bán đất|phòng thờ|p\.?\s?thờ|phòng ngủ|(?<!\p{L})\d\s*(?:pn|ngủ)(?!\p{L})/iu.test(s), vp = la(/(?<!\p{L})(?:tòa|toà|building)(?: nhà)?[^\n.,]{0,15}văn phòng/giu);
+    const matPho = la(/(?<!\p{L})(?:mặt phố|mặt đường|mp(?!\p{L}))/giu), NGO = /(?:nhất|đầu|trong|mặt|trước|cuối|thông) ngõ|(?<!\p{L})ngõ (?:ô tô|oto|rộng|thông|trước|nông|3 gác|ba gác|xe)/iu, trongNgo = NGO.test(s);   // "2 mặt ngõ" là mặt phụ của nhà mặt phố, không tính
+    const nhieuPhong = /(?<!\d)([1-9]\d)\s*(?:phòng|p(?!\p{L})|căn)(?: hộ)?[^\n.]{0,25}(?:khép kín|khép|full|cho thuê)/iu.test(s) || /(?:tổng|gồm|chia)\s*(?:là\s*)?[1-9]\d\s*(?:phòng|căn)/iu.test(s) || /(?<!\d)(?:[5-9]|[1-9]\d)\s*căn hộ(?:\s+dịch vụ)?\s+(?:khép kín|full)/iu.test(s), ccmn = la(/(?<!\p{L})(?:ccmn|chung cư mini|chdv|căn hộ dịch vụ|tòa căn hộ|toà căn hộ)(?!\p{L})/giu);
+    const deO = /nhà dân xây|gia đình|nhà cũ|bán đất|phòng thờ|p\.?\s?thờ|phòng ngủ|khách\s*(?:\+|,|và)\s*(?:phòng\s*)?bếp|(?<!\p{L})\d\s*(?:pn|ngủ)(?!\p{L})/iu.test(s), vp = la(/(?<!\p{L})(?:tòa|toà|building)(?: nhà)?[^\n.,]{0,15}văn phòng/giu);
+    const dc = trongNgoDC(x.goc), ks = /cho khách sạn thuê|(?:đang|để|tiếp tục)[^\n.]{0,20}(?:vận hành|kinh doanh|làm|cho thuê làm) khách sạn|khách sạn[^\n.]{0,20}đang (?:vận hành|kinh doanh)|quầy lễ tân/iu.test(s), coKS = /khách sạn|(?<!\p{L})(?:ks|hotel)(?!\p{L})/iu.test(s);
+    const bt = /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?biệt thự(?! liền)/iu.test(s), lk = /(?:^|\n)\P{L}*(?:bán )?nhà liền kề/iu.test(s);
+    const dat = (/\s(?:đất)\s+\d/iu.test(String(x.goc || '').normalize('NFC')) && !tangTrongBai(s).n) || /(?:xác định|chủ) bán đất|(?:^|\n)\P{L}*(?:bán )?(?:lô |mảnh )?đất (?:phân lô|vuông vắn|thổ cư)|giải phóng mặt bằng/iu.test(s);
     let k = x.type;
-    if (k === 'Nhà riêng' && ccmn && (nhieuPhong || /dòng tiền|doanh thu/iu.test(s))) k = 'Toà CCMN';
-    else if (k === 'Nhà riêng' && matPho && !trongNgo && /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?mặt phố|vị trí mặt phố|sở hữu mặt phố/iu.test(s)) k = 'Mặt phố';
-    else if (k === 'Toà văn phòng' && !vp) k = matPho && !trongNgo ? 'Mặt phố' : deO ? 'Nhà riêng' : k;
-    else if (k === 'Mặt phố' && !matPho && trongNgo) k = 'Nhà riêng';
+    if (k === 'Nhà riêng' && ks) k = 'Khách sạn';
+    else if (k === 'Khách sạn' && !coKS && (ccmn || nhieuPhong)) k = 'Toà CCMN';
+    else if (k === 'Nhà riêng' && bt) k = 'Biệt thự';
+    else if ((k === 'Nhà riêng' || k === 'Mặt phố') && lk) k = 'Liền kề';
+    else if (k === 'Nhà riêng' && dat) k = 'Đất/C4';
+    else if (k === 'Nhà riêng' && /(?<!\d)(?:[5-9]|[1-9]\d)\s*căn hộ(?:\s+dịch vụ)?\s+(?:khép kín|full)/iu.test(s)) k = 'Toà CCMN';
+    else if (k === 'Nhà riêng' && ccmn && (nhieuPhong || /dòng tiền|doanh thu/iu.test(s))) k = 'Toà CCMN';
+    else if (k === 'Nhà riêng' && matPho && !trongNgo && !dc && /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?mặt phố|vị trí mặt phố|sở hữu mặt phố/iu.test(s)) k = 'Mặt phố';
+    else if (k === 'Toà văn phòng' && !vp) k = matPho && !trongNgo && !dc ? 'Mặt phố' : deO ? 'Nhà riêng' : k;
+    else if (k === 'Mặt phố' && !matPho && (dc || NGO.test(s.replace(/\d\s*mặt ngõ/giu, '')))) k = 'Nhà riêng';
     if (k !== x.type) {
       const nho = (x.feats || []).some(f => /ngõ (?:3 gác|xe máy)/iu.test(f)), oto = !nho && ((x.feats || []).some(f => /ngõ ô tô|gara/iu.test(f)) || /ô tô (?:vào|đỗ|tránh|qua)|oto (?:vào|đỗ|tránh|qua)|ngõ (?:ô tô|oto)|gara/iu.test(s)), ten = String(x.t || '').replace(TEN_T, '');
       y.type = k; y.t = (KIEU_T[k] || (oto ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + ten; doi.push('loại: ' + x.type + ' → ' + k);
@@ -553,6 +564,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$/iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
     if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
     if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
+    if (pho && n.loai === 'Mặt phố' && trongNgoDC(x.goc)) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (số trước dấu chấm là số ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');
     if (x.qh) L.push(`Bài kho nói nhà dính quy hoạch (“${x.qh}”). Bài đăng không nhắc chuyện này, cân nhắc trước khi đăng.`);
     const xau = tho.match(/(?:[^.\n]|\.(?=\d)){0,40}(?<!\p{L})(?:sổ chung|chung sổ|chưa có sổ|không có sổ|không sổ|vi bằng|giấy tờ viết tay|chờ sổ|(?<!không )(?<!không có )(?<!ko )tranh chấp|sử dụng chung|đồng sở hữu|thuộc (?:\d+ )?hộ khác)(?!\p{L})(?:[^.\n]|\.(?=\d)){0,40}/iu); if (xau) L.push(`Pháp lý: bài kho có câu “${xau[0].trim()}”.`);
     if (!String(x.legal || '').trim()) L.push('Kho không ghi loại sổ. Hỏi lại trước khi đăng.');
@@ -572,7 +584,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     if (tho.length < 60) L.push('Bài kho quá ngắn hoặc không có, bài đăng sẽ ít thông tin.');
     return L;
   }
-  return { canXem, theoNoiDung, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, lyDoBo, LENH_ANH };
+  return { canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, lyDoBo, LENH_ANH };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;

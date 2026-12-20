@@ -433,7 +433,8 @@ function parse(d) {
     anh: imgs.slice(0, ANH_XET), anhTat: imgs, ngay: ngayCua(d), ttGoc: noiDung,
     diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, isCC ? tenCC : '', quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '),
     goc: tieuDeGoc(d.title), sold: DUNG.test(st),
-    sync: { area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null, legal, st, type, giaKho, price }
+    // KHÔNG gửi loại hình, pháp lý, số tầng của ô kho khi đồng bộ: 3 thứ này bám nội dung bài (theoNoiDung). Gửi đi là Google chép đè (lỗi 131.19 Thái Hà thành Mặt phố, 20/12)
+    sync: { area, front: front >= 4 ? front : null, st, giaKho, price }
   };
 }
 
