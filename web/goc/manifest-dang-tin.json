@@ -1,0 +1,23 @@
+{
+ "name": "HH Đăng tin – Hoàng Hiệp Realty",
+ "short_name": "HH Đăng tin",
+ "start_url": "dang-tin.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#F2F4F8",
+ "theme_color": "#0E7C66",
+ "lang": "vi",
+ "icons": [
+  {
+   "src": "app-icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "app-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
