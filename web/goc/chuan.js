@@ -550,7 +550,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
   // x: thông tin căn (doi: máy đã sửa gì, qh: câu dính quy hoạch, nhan: nhãn từng ảnh); n: giá trị đang hiện (loai, tang, gia, ten, anh, chua)
   function canXem(x, n) {
     const L = [], so = (v) => { const k = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(k) ? k : 0; }, vn = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = x.doi || [];
+    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$/iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
     if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
     if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
     if (x.qh) L.push(`Bài kho nói nhà dính quy hoạch (“${x.qh}”). Bài đăng không nhắc chuyện này, cân nhắc trước khi đăng.`);
@@ -558,8 +558,9 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     if (!String(x.legal || '').trim()) L.push('Kho không ghi loại sổ. Hỏi lại trước khi đăng.');
     if (doi.length) L.push(`Máy đã sửa theo bài tả: ${doi.join('; ')}. Xem có đúng không.`);
     if (!gia) L.push('Chưa có giá.'); else if (kho && (gia > kho * 1.02 || gia < kho * 0.93)) L.push(`Giá đăng ${vn(gia)} tỷ lệch nhiều so với giá kho ${vn(kho)} tỷ.`);
-    if (!dt) L.push('Chưa có diện tích.'); else if (gia) { const m = gia * 1000 / dt, [a, b] = pho ? [40, 1500] : [25, 300]; if (m < a || m > b) L.push(`Đơn giá ${Math.round(m)} triệu/m², ${m < a ? 'thấp' : 'cao'} bất thường. Kiểm lại giá và diện tích.`); }
+    if (!dt) L.push('Chưa có diện tích.'); else if (gia) { const m = gia * 1000 / dt, [a, b] = pho ? [/Đống Đa|Ba Đình|Hoàn Kiếm|Hai Bà Trưng|Cầu Giấy|Thanh Xuân|Tây Hồ/iu.test(String(x.d || '').normalize('NFC')) ? 100 : 50, 1500] : [25, 300]; if (m < a || m > b) L.push(`Đơn giá ${Math.round(m)} triệu/m², ${m < a ? 'thấp' : 'cao'} bất thường. Kiểm lại giá và diện tích.`); }
     const ss = String(x.goc || '').match(/(?:^|\s)(\d+(?:[.,]\d+)?)\/(\d+(?:[.,]\d+)?)(?=\s)/); if (ss && dt && Math.abs(so(ss[2]) - dt) < 1 && so(ss[1]) < dt * 0.75) L.push(`Sổ chỉ ${vn(so(ss[1]))} m² mà bài đăng ghi ${vn(dt)} m² (thực tế). Cân nhắc nói rõ với khách.`);
+    const ngach = pho && /ngõ ô tô/iu.test(String(n.ten || '').normalize('NFC')) && !/(?:ô tô|oto) (?:\p{L}+ ){0,2}(?:tận|vào|đỗ)(?: \p{L}+)? (?:nhà|cửa|cổng)/iu.test(tho) && tho.match(/(?<!\p{L})(?:ngách \d+ cấp|(?:ngõ|ngách|hẻm) (?:nhỏ|hẹp|xe máy|(?:xe )?(?:3|ba) gác))(?!\p{L})/iu); if (ngach) L.push(`Tiêu đề ghi “ngõ ô tô” nhưng bài kho có chữ “${ngach[0]}”. Kiểm lại ô tô vào được tới đâu.`);
     if (pho && mt && dt && dt / mt < 2) L.push(`Mặt tiền ${vn(mt)} m mà diện tích chỉ ${vn(dt)} m². Kiểm lại số mặt tiền.`);
     const ten = String(n.ten || '').toLowerCase().replace(/^(?:nhà (?:riêng|mặt phố|ngõ ô tô|cấp 4)|đất|toà ccmn|toà văn phòng|khách sạn|biệt thự|liền kề|kho xưởng|nhà)\s+/u, '').trim(), q = String(x.d || '').toLowerCase().trim();
     if (pho && q && (!ten || ten === q)) L.push(`Tiêu đề chỉ có tên quận, chưa thấy tên đường. Nếu đúng là đường ${x.d} thì bỏ qua.`);
