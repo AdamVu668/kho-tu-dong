@@ -260,7 +260,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     else if (k === 'Nhà riêng' && ccmn && (nhieuPhong || /dòng tiền|doanh thu/iu.test(s))) k = 'Toà CCMN';
     else if (k === 'Nhà riêng' && matPho && !trongNgo && !dc && /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?mặt phố|vị trí mặt phố|sở hữu mặt phố/iu.test(s)) k = 'Mặt phố';
     else if (k === 'Toà văn phòng' && !vp) k = matPho && !trongNgo && !dc ? 'Mặt phố' : deO ? 'Nhà riêng' : k;
-    else if (k === 'Mặt phố' && !matPho && (dc || NGO.test(s.replace(/\d\s*mặt ngõ/giu, '')))) k = 'Nhà riêng';
+    else if (k === 'Mặt phố' && !matPho && (dc || NGO.test(s.replace(/(?:\d|hai|ba|thêm|có|và)\s*(?:mặt )?(?:ngõ|mặt ngõ)(?= (?:phía )?sau| thoáng| trước sau)|(?:\d|hai|ba|thêm)\s*mặt ngõ|(?:mặt )?ngõ (?:phía )?sau/giu, '')))) k = 'Nhà riêng';
     if (k !== x.type) {
       const nho = (x.feats || []).some(f => /ngõ (?:3 gác|xe máy)/iu.test(f)), oto = !nho && ((x.feats || []).some(f => /ngõ ô tô|gara/iu.test(f)) || /ô tô (?:vào|đỗ|tránh|qua)|oto (?:vào|đỗ|tránh|qua)|ngõ (?:ô tô|oto)|gara/iu.test(s)), ten = String(x.t || '').replace(TEN_T, '');
       y.type = k; y.t = (KIEU_T[k] || (oto ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + ten; doi.push('loại: ' + x.type + ' → ' + k);
