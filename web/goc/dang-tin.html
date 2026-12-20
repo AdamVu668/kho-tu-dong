@@ -1257,7 +1257,7 @@ function veCnMode(){
   const tu = KS && KS.cnAuto !== false;
   $$("#cnMode button").forEach(b=>b.classList.toggle("on", (b.dataset.cm==="auto")===tu));
   $("#cnModeHint").textContent = tu ? "Tự động: mỗi lần máy kiểm tra kho, giá đăng tự sửa theo giá kho (−2%), căn đã bán tự gỡ khỏi web."
-    : "Tự bấm: máy chỉ ghi lại thay đổi bên dưới, anh bấm “Cập nhật” ở từng căn thì web mới đổi.";
+    : "Tự bấm: giá vẫn tự sửa theo giá kho (−2%). Các thay đổi khác máy chỉ ghi lại bên dưới, anh bấm “Cập nhật” ở từng căn thì web mới đổi.";
 }
 $("#cnMode").onclick = async e => {
   const b = e.target.closest("[data-cm]"); if(!b || !KS) return;
