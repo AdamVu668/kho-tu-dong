@@ -37,7 +37,7 @@ function tuBang(ds) {
 function the(x) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
   const nhan = x.type || x.catName || '';
-  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName].join(' ')))}">
+  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type) || 'loai-khac') : ''}" data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '<span class="ph-icon" aria-hidden="true"></span>'}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}

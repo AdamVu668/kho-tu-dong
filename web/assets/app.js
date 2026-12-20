@@ -38,18 +38,22 @@
     var cards = $$('.card', grid);
     var fixedQuan = list.getAttribute('data-fixed-quan');
     var params = new URLSearchParams(location.search);
-    ['q', 'quan', 'loai', 'gia'].forEach(function (k) { if (params.get(k) && form.elements[k]) form.elements[k].value = params.get(k); });
+    ['q', 'quan', 'loai', 'gia', 'tu', 'den'].forEach(function (k) { if (params.get(k) && form.elements[k]) form.elements[k].value = params.get(k); });
     if (params.get('sort')) sortSel.value = params.get('sort');
     if (fixedQuan) { form.elements.quan.value = fixedQuan; form.elements.quan.closest('.fld').hidden = true; }
 
     var apply = function () {
       var q = bo(form.elements.q.value), quan = form.elements.quan.value, loai = form.elements.loai.value;
       var g = (form.elements.gia.value || '').split('-'), gMin = g[0] ? +g[0] : null, gMax = g[1] ? +g[1] : null;
+      // gõ giá từ … đến … thì dùng 2 ô đó, tính cả 2 đầu
+      var so = function (k) { var v = form.elements[k].value.trim().replace(',', '.'); return v === '' ? null : /^\d+(\.\d+)?$/.test(v) ? +v : NaN; }, tu = so('tu'), den = so('den'), go = tu != null || den != null;
+      var loi = tu !== tu || den !== den ? 'Giá chỉ gõ số, ví dụ 5 hoặc 7,5' : tu != null && den != null && tu > den ? 'Giá từ đang lớn hơn giá đến' : '', oLoi = $('.loi-gia', form); oLoi.hidden = !loi; oLoi.textContent = loi; if (loi) go = false;
+      if (go) { gMin = tu; gMax = den; }
       var n = 0;
       cards.forEach(function (c) {
         var gia = c.dataset.gia === '' ? null : +c.dataset.gia;
-        var ok = (!q || c.dataset.text.indexOf(q) >= 0) && (!quan || c.dataset.quan === quan) && (!loai || c.dataset.cat === loai)
-          && (gMin == null || (gia != null && gia >= gMin)) && (gMax == null || (gia != null && gia < gMax));
+        var ok = (!q || c.dataset.text.indexOf(q) >= 0) && (!quan || c.dataset.quan === quan) && (!loai || c.dataset.cat === loai || c.dataset.kieuNha === loai)
+          && (gMin == null || (gia != null && gia >= gMin)) && (gMax == null || (gia != null && (go ? gia <= gMax : gia < gMax)));
         c.hidden = !ok; if (ok) n++;
       });
       var s = sortSel.value, key = function (c, k) { var v = c.dataset[k]; return v === '' ? null : +v; };
@@ -62,12 +66,16 @@
       $('[data-count]', list).textContent = n;
       $('[data-empty]', list).hidden = n > 0;
       var p = new URLSearchParams();
-      ['q', 'quan', 'loai', 'gia'].forEach(function (k) { var v = form.elements[k].value; if (v && !(k === 'quan' && fixedQuan)) p.set(k, v); });
+      ['q', 'quan', 'loai', 'gia', 'tu', 'den'].forEach(function (k) { var v = form.elements[k].value; if (v && !(k === 'quan' && fixedQuan)) p.set(k, v); });
       if (s !== 'moi') p.set('sort', s);
       history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
     };
     form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
-    form.addEventListener('change', apply);
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'gia') form.elements.tu.value = form.elements.den.value = '';   // chọn mức có sẵn thì bỏ giá gõ tay
+      if ((e.target.name === 'tu' || e.target.name === 'den') && e.target.value.trim()) form.elements.gia.value = '';
+      apply();
+    });
     form.elements.q.addEventListener('input', apply);
     sortSel.addEventListener('change', apply);
     apply();

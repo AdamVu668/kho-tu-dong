@@ -15,7 +15,7 @@ const BASE = (process.env.BASE_PATH || cfg.basePath || '/').replace(/\/?$/, '/')
 const SITE = (process.env.SITE_URL || cfg.siteUrl || '').replace(/\/$/, '');
 const QUAN = ['Hoàn Kiếm', 'Ba Đình', 'Đống Đa', 'Hai Bà Trưng', 'Cầu Giấy', 'Thanh Xuân', 'Tây Hồ', 'Nam Từ Liêm',
   'Bắc Từ Liêm', 'Hà Đông', 'Long Biên', 'Hoàng Mai', 'Thanh Trì'];
-const GIA = [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-5', '3 – 5 tỷ'], ['5-10', '5 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']];
+const GIA = [['', 'Mọi mức giá'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
 
 const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT, 'assets', 'loc.js'), 'utf8'))(win, undefined);   // bộ lọc chữ của app FB A-Z (máy sinh, đừng sửa tay)
 // mã phiên bản tệp: đổi tệp thì đổi link, trình duyệt của khách không dùng lại bản cũ
@@ -112,11 +112,14 @@ ${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label
 
 /* ---------- form tìm kiếm & form liên hệ ---------- */
 const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><select name="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`;
+const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn', 'Kho xưởng', 'Loại khác'];   // loại hình của nhà phố
+const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k]), ...LOAI.filter(([k]) => k !== 'nhapho')];
 const timKiem = (cls = '') => `<form class="search ${cls}" action="${url('nha-dat/')}" method="get">
   <label class="fld fld-q"><span>Từ khóa</span><input name="q" placeholder="Tên phố, dự án, toà nhà…"></label>
   ${chon('quan', [['', 'Tất cả quận']].concat(QUAN.map(q => [slug(q), q])), 'Quận')}
-  ${chon('loai', [['', 'Tất cả loại']].concat(LOAI), 'Loại nhà')}
+  ${chon('loai', chonLoai(), 'Loại hình')}
   ${chon('gia', GIA, 'Khoảng giá')}
+  <div class="fld fld-gia"><span>Hoặc giá từ … đến … (tỷ)</span><div><input name="tu" inputmode="decimal" autocomplete="off" placeholder="5" aria-label="Giá từ, tỷ"><i>–</i><input name="den" inputmode="decimal" autocomplete="off" placeholder="8" aria-label="Giá đến, tỷ"></div><small class="loi-gia" role="alert" hidden></small></div>
   <button class="btn btn-primary" type="submit">Tìm nhà</button>
 </form>`;
 /* ---------- các trang ---------- */
@@ -134,7 +137,7 @@ function trangChu(ds) {
     <p class="hero-sub"><span data-tong>${ds.length}</span> căn đang bán tại ${new Set(ds.map(x => x.d)).size} quận nội thành, cập nhật mỗi ngày.</p>
     ${timKiem('search-hero')}
     <div class="quick">${LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}">${v}</a>`).join('')}
-      ${GIA.slice(1, 4).map(([k, v]) => `<a href="${url('nha-dat/?gia=' + k)}">${v}</a>`).join('')}</div>
+      ${GIA.slice(1, 5).map(([k, v]) => `<a href="${url('nha-dat/?gia=' + k)}">${v}</a>`).join('')}</div>
   </div>
 </section>
 <section class="wrap sec xem-bang" data-kieu-khung>
