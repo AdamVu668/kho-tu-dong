@@ -83,78 +83,50 @@ const search = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
 const ngayCua = d => { const m = String(d.created_date || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
 /* ---------- AI lọc ảnh: bỏ ảnh mặt tiền, ảnh ngoài ngõ/phố, ảnh có người ---------- */
+const CHUAN = require('./chuan.js');   // luật soạn bài theo phân khúc + luật lọc ảnh, dùng chung với trang Đăng tin
 let ai = null;
 const tokenDung = { vao: 0, ra: 0 };
-const AI_HUONG_DAN = `Bạn giúp một môi giới bất động sản chọn ảnh đẹp để đăng tin bán nhà.
-Các ảnh được đánh số theo thứ tự. Với MỖI ảnh, cho:
-- "loai": một trong
-  "phong_khach", "phong_ngu", "bep" (bếp, phòng ăn), "wc" (nhà vệ sinh, nhà tắm), "cau_thang", "san_thuong" (sân thượng, ban công, sân phơi),
-  "thang_may", "gara" (gara, tầng 1 để xe, mặt bằng kinh doanh trong nhà), "phong_trong" (phòng trống, sàn trống chưa rõ công năng), "khac_trong_nha",
-  "mat_tien" (mặt tiền, cổng, cửa nhà chụp từ phía trước, đứng ngoài nhìn vào), "ngoai_troi" (ngõ, đường, phố, biển tên đường, xe cộ, toà nhà nhìn từ ngoài),
-  "nguoi" (ảnh có bất kỳ người nào, kể cả selfie của môi giới), "giay_to" (sổ đỏ, giấy tờ, bản đồ, chụp màn hình, ảnh có số điện thoại/chữ quảng cáo lớn), "kem" (quá mờ, tối, nghiêng, không rõ).
-- "diem": 1-10, mức đẹp để đăng quảng cáo: sáng sủa, rộng, sạch, mới, gọn gàng, góc chụp đẹp = điểm cao; cũ, bẩn, chật, lộn xộn, tối, ẩm mốc = điểm thấp.
-Trả lời DUY NHẤT một dòng JSON: {"anh":[{"loai":"...","diem":7}, ...]} đúng số phần tử bằng số ảnh, theo đúng thứ tự.`;
+// Claude trước (nếu có khoá), lỗi thì sang Gemini miễn phí. Cả hai không kiểm được → trả null: KHÔNG ảnh nào được chọn đăng.
 async function aiLocAnh(buffers) {
-  if (!process.env.ANTHROPIC_API_KEY || !buffers.length) return null;          // chưa có khoá: không lọc bằng AI
-  ai = ai || new Anthropic();
-  const content = [];
-  for (const [i, b] of buffers.entries()) {
-    const nho = await sharp(b).resize({ width: 448, height: 448, fit: 'inside' }).jpeg({ quality: 68 }).toBuffer();   // ảnh nhỏ = ít token
-    content.push({ type: 'text', text: `Ảnh ${i + 1}:` });
-    content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: nho.toString('base64') } });
+  if (!buffers.length) return null;
+  const nho = [];
+  for (const b of buffers) nho.push((await sharp(b).rotate().resize({ width: 640, height: 640, fit: 'inside' }).jpeg({ quality: 72 }).toBuffer()).toString('base64'));
+  if (process.env.ANTHROPIC_API_KEY) {
+    ai = ai || new Anthropic();
+    for (let lan = 0; lan < 2; lan++) try {
+      const content = nho.flatMap((d, i) => [{ type: 'text', text: `Photo ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } }]);
+      content.push({ type: 'text', text: `There are ${nho.length} photos. Return JSON only.` });
+      const t = await hoiClaude(CHUAN.LENH_ANH, content, 2500);
+      const k = t && CHUAN.docKetQua(t, nho.length); if (k) return k.map(loaiKho);
+      console.log('  AI trả lời ảnh sai dạng, hỏi lại.');
+    } catch (e) { console.log('  Claude lỗi khi xem ảnh:', e.status || '', e.message); if (e.status && e.status !== 429 && e.status < 500) break; await sleep(4000); }
   }
-  content.push({ type: 'text', text: `Có ${buffers.length} ảnh. Trả về JSON.` });
-  try {
-    const haiku = /haiku/.test(AI_MODEL);
-    const res = haiku
-      // Haiku: tắt suy nghĩ (chỉ cần phân loại), không có chế độ dự phòng phía máy chủ
-      ? await ai.messages.create({ model: AI_MODEL, max_tokens: 1200, thinking: { type: 'disabled' }, output_config: { effort: 'low' },
-          system: AI_HUONG_DAN, messages: [{ role: 'user', content }] })
-      : await ai.beta.messages.create({ model: AI_MODEL, max_tokens: 4000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-          output_config: { effort: 'low' }, system: AI_HUONG_DAN, messages: [{ role: 'user', content }] });
-    if (res.usage) tokenDung.vao += res.usage.input_tokens || 0, tokenDung.ra += res.usage.output_tokens || 0;
-    if (res.stop_reason === 'refusal') return null;
-    const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
-    const m = text.match(/\{[\s\S]*\}/);
-    const arr = m && JSON.parse(m[0]).anh;
-    if (!Array.isArray(arr) || arr.length !== buffers.length) return null;
-    return arr.map(v => ({ loai: String((v && v.loai) || 'kem'), diem: Math.max(1, Math.min(10, +(v && v.diem) || 1)) }));
-  } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) console.log('  AI bận, thử lại sau:', e.message);
-    else if (e instanceof Anthropic.APIError) console.log(`  AI lỗi ${e.status}:`, e.message);
-    else console.log('  AI lỗi:', e.message);
-    return null;
-  }
+  if (process.env.GEMINI_API_KEY) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); } catch (e) { console.log('  Gemini lỗi khi xem ảnh:', e.message); }
+  return null;
+}
+// ảnh bị cấm dù AI xếp vào loại phòng nào (VD phòng khách có người) cũng chuyển sang loại bị bỏ
+const loaiKho = k => ({ ...k, loai: !k.bo ? k.loai : /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to' });
+async function hoiClaude(system, content, max) {
+  const haiku = /haiku/.test(AI_MODEL), messages = [{ role: 'user', content }];
+  const res = haiku
+    ? await ai.messages.create({ model: AI_MODEL, max_tokens: max, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system, messages })
+    : await ai.beta.messages.create({ model: AI_MODEL, max_tokens: Math.max(max, 4000), betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort: 'low' }, system, messages });
+  if (res.usage) tokenDung.vao += res.usage.input_tokens || 0, tokenDung.ra += res.usage.output_tokens || 0;
+  return res.stop_reason === 'refusal' ? '' : res.content.filter(b => b.type === 'text').map(b => b.text).join('');
 }
 
-/* ---------- AI viết mô tả ngắn gọn (rẻ: ~1 phần mười đồng mỗi căn với Haiku) ---------- */
-const AI_VIET = `Bạn viết tin đăng bán nhà cho một môi giới bất động sản ở Hà Nội.
-Từ ghi chú gốc (lộn xộn, viết tắt, sai chính tả) hãy rút ra 3-5 ý nổi bật nhất, mỗi ý là một câu ngắn (dưới 80 ký tự), tiếng Việt có dấu, đúng chính tả, mỗi ý một dòng.
-Chỉ nói về căn nhà: vị trí, ngõ/phố, tiện ích xung quanh, thiết kế, công năng, nội thất, tiềm năng kinh doanh/cho thuê.
-TUYỆT ĐỐI KHÔNG đưa: số điện thoại, số nhà, số căn hộ (VD P1807), hoa hồng, phí, %, "môi giới", "MG", "tôn trọng", "thiện chí", "chính chủ", lời mời liên hệ, giá tiền, diện tích, mặt tiền, pháp lý/sổ (các ý này đã có ở dòng khác).
-Với chung cư và tập thể: TUYỆT ĐỐI không nói căn ở tầng mấy, không nói "thang máy" (trừ khi có số lượng thang máy, VD "có 4 thang máy").
-Không lặp ý, không chép lại tiêu đề. Không bịa thông tin không có trong ghi chú.
-Trả lời DUY NHẤT một dòng JSON: {"mo_ta":"ý 1\\ný 2\\ný 3"}`;
-async function aiVietBai(x) {
-  if (!process.env.ANTHROPIC_API_KEY || !x.ttGoc) return null;
-  ai = ai || new Anthropic();
-  const goc = x.ttGoc.replace(new RegExp(SDT.source, 'g'), ' ').slice(0, 2500);   // bỏ số điện thoại, giữ nội dung
-  try {
-    const haiku = /haiku/.test(AI_MODEL);
-    const messages = [{ role: 'user', content: `Loại: ${x.catName} – ${x.t}, ${x.d}\nGhi chú gốc:\n${goc}` }];
-    const res = haiku
-      ? await ai.messages.create({ model: AI_MODEL, max_tokens: 600, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: AI_VIET, messages })
-      : await ai.beta.messages.create({ model: AI_MODEL, max_tokens: 2000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-          output_config: { effort: 'low' }, system: AI_VIET, messages });
-    if (res.usage) tokenDung.vao += res.usage.input_tokens || 0, tokenDung.ra += res.usage.output_tokens || 0;
-    if (res.stop_reason === 'refusal') return null;
-    const m = res.content.filter(b => b.type === 'text').map(b => b.text).join('').match(/\{[\s\S]*\}/);
-    let s = m && String(JSON.parse(m[0]).mo_ta || '').trim();
-    if (!s) return null;
-    // kiểm tra lại lần nữa: bỏ vế câu còn sót số điện thoại / chữ cấm
-    s = s.split(/\n+|(?<=[.!?])\s+/).filter(v => !SDT.test(v) && !BO.test(v)).join('\n');
-    return s.length > 20 ? s.slice(0, 600) : null;
-  } catch (e) { console.log('  AI viết bài lỗi:', e.message); return null; }
+/* ---------- Soạn bài theo phân khúc: AI viết câu (Claude, rồi Gemini), không có AI thì máy tự soạn; bài nào cũng qua bộ lọc ---------- */
+async function soanBai(x) {
+  const info = { ...x.info, kho: 1 }, goc = CHUAN.sachTho(x.noiDungGoc);
+  if (goc.length >= 40) {
+    if (process.env.ANTHROPIC_API_KEY) try {
+      ai = ai || new Anthropic();
+      const t = await hoiClaude('Bạn viết tin nhà đất. Chỉ trả về JSON.', CHUAN.lenhViet(info, goc, 0), 900), m = t.match(/\{[\s\S]*\}/);
+      const y = m ? CHUAN.soatAI(JSON.parse(m[0]).cau, x.noiDungGoc) : []; if (y.length >= 2) return CHUAN.soan(VB, info, x.noiDungGoc, 0, y);
+    } catch (e) { console.log('  Claude viết bài lỗi:', e.message); }
+    if (process.env.GEMINI_API_KEY) try { return (await CHUAN.soanAI(VB, info, x.noiDungGoc, 0, process.env.GEMINI_API_KEY)).bai; } catch (e) { console.log('  Gemini viết bài lỗi:', e.message); }
+  }
+  return CHUAN.soan(VB, info, x.noiDungGoc, 0);
 }
 
 /* ---------- Chọn 4-6 ảnh đẹp, ưu tiên đủ loại phòng ---------- */
@@ -550,32 +522,45 @@ const chay = async () => {
       const goc = [];
       for (const u of x.anh) { try { goc.push(await taiAnh(u)); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); } }
       const nhan = await aiLocAnh(goc);
-      const thuTu = nhan ? chonAnh(nhan) : goc.map((_, i) => i).filter(i => goc.length < 2 || i > 0).slice(0, ANH_MAX);   // không có AI: bỏ ảnh đầu
+      const thuTu = nhan ? chonAnh(nhan) : [];   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
+      if (!nhan && goc.length) console.log('  CHƯA KIỂM được ảnh: không chọn ảnh nào, vào trang Đăng tin để tự chọn.');
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
       if (thuTu.length < 3) console.log(`  ${x.t}: chỉ có ${thuTu.length} ảnh đẹp, web sẽ thêm ảnh minh họa`);
       if (x.cat === 'chungcu' || x.cat === 'tapthe') {
         const toa = await aiToa(x);
-        if (toa && toa.toa) {
-          x.t = (x.cat === 'tapthe' ? 'Tập thể ' : 'Căn hộ ') + toa.toa.replace(/^(căn hộ|chung cư|tập thể)\s*/i, '');
-          x.info = { ...x.info, t: toa.toa, toa: '', duAn: toa.toa.replace(/^tập thể\s*/i, '') };
-          x.bai = VB.vietBai(x.info, x.noiDungGoc, 0);
+        // tập thể: KHÔNG ghi tên khu, tên dãy, chỉ lấy tên đường
+        if (x.cat === 'chungcu' && toa && toa.toa) {
+          x.t = 'Căn hộ ' + toa.toa.replace(/^(căn hộ|chung cư|tập thể)\s*/i, '');
+          x.info = { ...x.info, t: toa.toa, toa: '', duAn: toa.toa };
         }
         if (toa && toa.duong) x.duong = toa.duong;
         if (toa && toa.cdt) x.cdt = toa.cdt;
         if (x.duong) x.info = { ...x.info, viTri: 'Đường ' + x.duong };
         console.log(`  Toà: ${(toa && toa.toa) || '?'} · đường ${x.duong || '?'} · CĐT ${x.cdt || '?'} · phòng ${x.rooms || '?'}`);
       }
-      // AI viết lại phần mô tả ngắn gọn (nếu có khoá AI); không có thì dùng bản tự tóm tắt
-      const moTa = await aiVietBai(x);
-      if (moTa) x.bai = VB.vietBai(x.info, moTa, 0);
-      else if (x.cat === 'chungcu' || x.cat === 'tapthe') x.bai = VB.vietBai(x.info, x.noiDungGoc, 0);
+      {   // loại nhà, số tầng, ngõ hay mặt phố: theo nội dung bài tả, không theo ô kho (chốt 20/12)
+        const y = CHUAN.theoNoiDung({ ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, t: x.t }, x.noiDungGoc);
+        if (y.doi.length) {
+          console.log('  Theo bài tả: ' + y.doi.join('; '));
+          if (y.x.type !== x.type && y.x.cat === x.cat) x.t = y.x.t;
+          x.cat = y.x.cat; x.type = y.x.type; x.floors = y.x.floors; x.legal = y.x.legal; if (x.cat === 'tapthe') x.front = '';
+          x.info = { ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, ...(x.cat === 'nhapho' ? { t: x.t } : {}) };
+        }
+        const qh = CHUAN.nhacQH(x.noiDungGoc); if (qh) console.log('  ⚠ Bài kho nói nhà dính quy hoạch: ' + qh);
+      }
+      const tin = CHUAN.sachTin({ ...x.info, kho: 1, duong: x.duong });
+      if (x.cat === 'tapthe') { x.t = tin.t; x.info = { ...x.info, t: tin.t, duAn: tin.duAn, toa: '' }; }
+      else if (x.cat !== 'chungcu') x.t = CHUAN.sachTen(x.t, x.cat) || x.t;
+      else if (tin.toa !== x.info.toa) { x.t = 'Căn hộ ' + tin.t; x.info = { ...x.info, t: tin.t, toa: tin.toa }; }   // "T22" là tầng, không phải tên toà
+      x.bai = await soanBai(x); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
       const anh = [];
       const thuTuGui = thuTu.concat(goc.map((_, i) => i).filter(i => !thuTu.includes(i)));   // ảnh chọn trước, ảnh còn lại sau
       for (const i of thuTuGui) {
+        if (nhan && nhan[i].bo) continue;          // ảnh có người, mặt tiền, lộ số nhà, giấy tờ: không gửi lên luôn
         try {
           const b = await xuLyAnh(goc[i], cfg.sang !== false);
           const chonAnhNay = thuTu.includes(i);
-          const ghiChu = nhan ? `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` : '';
+          const ghiChu = nhan ? `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` : 'Chưa kiểm';
           if (DRY) fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(anh.length + 1).padStart(2, '0')}-${chonAnhNay ? 'CHON' : 'khac'}-${(ghiChu || 'x').replace(/[^\w]+/g, '_')}.jpg`), b);
           anh.push({ data: 'data:image/jpeg;base64,' + b.toString('base64'), chon: chonAnhNay, nhan: ghiChu });
         } catch (e) { console.log('  bỏ 1 ảnh:', e.message); }
@@ -596,5 +581,5 @@ const chay = async () => {
   }
 };
 if (require.main === module) chay();
-// cho web/kho-web.js dùng lại phần đọc kho và xử lý ảnh (giữ nguyên các hàm VB như trước)
+// cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
 module.exports = Object.assign({}, VB, { login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonAnh, sleep, MOI_TRANG, ANH_MAX });
