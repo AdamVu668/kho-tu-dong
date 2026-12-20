@@ -233,7 +233,9 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
   }
   const KIEU_T = { 'Khách sạn': 'Khách sạn', 'Biệt thự': 'Biệt thự', 'Liền kề': 'Liền kề', 'Đất/C4': 'Đất', 'Mặt phố': 'Nhà mặt phố', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng' }, TEN_T = /^(?:nhà (?:mặt phố|ngõ ô tô|riêng)|khách sạn|biệt thự|liền kề|toà ccmn|tòa ccmn|to[àa]̀? văn phòng|tòa văn phòng)\s+/iu;
   // địa chỉ kho "131.19 Thái Hà" = số 19 ngõ 131, "41.70.8 Đông Tác" = ngõ, ngách: nhà trong ngõ. "73B Phương Mai", "3 + 5 Thanh Miến", "LK36" thì không
-  const trongNgoDC = (goc) => /^\P{L}{0,3}\d+[A-Z]?\d*\s*[.\/]\s*\(?\p{L}{0,2}\d/iu.test(String(goc || '').normalize('NFC').trim()) || /^[^,]{0,12}(?:ngõ|ngách|hẻm)\s*\d/iu.test(String(goc || '').normalize('NFC').trim());
+  // số nhà đứng trước TÊN NGÕ ("83 Thổ Quan", "25 Ngõ Kiến Thiết"): nhà mặt ngõ, không phải mặt phố (người dùng chốt 20/12). Gặp tên ngõ mới thì thêm vào đây
+  const TEN_NGO = /^\d+[A-Z]?\d?\s+(?:(?:ngõ|ngách|hẻm)\s|(?:thổ quan|thông phong|quan thổ|chợ khâm thiên|thiên hùng)(?!\p{L}))/iu;
+  const trongNgoDC = (goc) => TEN_NGO.test(String(goc || '').normalize('NFC').trim()) || /^\P{L}{0,3}\d+[A-Z]?\d*\s*[.\/]\s*\(?\p{L}{0,2}\d/iu.test(String(goc || '').normalize('NFC').trim()) || /^[^,]{0,12}(?:ngõ|ngách|hẻm)\s*\d/iu.test(String(goc || '').normalize('NFC').trim());
   // số nhà đứng ngay trước tên đường, không có dấu chấm: "298 Ngọc Lâm" là mặt phố (trừ khi tên đường là ngõ)
   const thangPho = (goc) => { const g = String(goc || '').normalize('NFC').trim(); return /^\d+[A-Z]?\d?(?:\s*\+\s*\d+[A-Z]?)?\s+(?!tòa|toà|tt |tập thể)\p{L}{2}/iu.test(g) && !trongNgoDC(g) && !/(?<!\p{L})(?:ngõ|ngách|hẻm|tập thể|tt)(?!\p{L})/iu.test(g); };
   function theoNoiDung(x, tho) {
@@ -567,7 +569,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$/iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
     if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
     if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
-    if (pho && n.loai === 'Mặt phố' && trongNgoDC(x.goc)) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (số trước dấu chấm là số ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');
+    if (pho && n.loai === 'Mặt phố' && trongNgoDC(x.goc)) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (có số ngõ hoặc tên đường là tên ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');
     if (pho && /^Nhà riêng/.test(n.loai || '') && thangPho(x.goc)) L.push('Địa chỉ kho không có số ngõ (thường là mặt phố) nhưng bài tả nhà trong ngõ. Xem lại loại hình.');
     if (x.qh) L.push(`Bài kho nói nhà dính quy hoạch (“${x.qh}”). Bài đăng không nhắc chuyện này, cân nhắc trước khi đăng.`);
     const xau = tho.match(/(?:[^.\n]|\.(?=\d)){0,40}(?<!\p{L})(?:sổ chung|chung sổ|chưa có sổ|không có sổ|không sổ|vi bằng|giấy tờ viết tay|chờ sổ|(?<!không )(?<!không có )(?<!ko )tranh chấp|sử dụng chung|đồng sở hữu|thuộc (?:\d+ )?hộ khác)(?!\p{L})(?:[^.\n]|\.(?=\d)){0,40}/iu); if (xau) L.push(`Pháp lý: bài kho có câu “${xau[0].trim()}”.`);
