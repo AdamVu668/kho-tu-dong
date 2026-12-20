@@ -18,6 +18,10 @@ const QUAN = ['Hoàn Kiếm', 'Ba Đình', 'Đống Đa', 'Hai Bà Trưng', 'C�
 const GIA = [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-5', '3 – 5 tỷ'], ['5-10', '5 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']];
 
 const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT, 'assets', 'loc.js'), 'utf8'))(win, undefined);   // bộ lọc chữ của app FB A-Z (máy sinh, đừng sửa tay)
+// mã phiên bản tệp: đổi tệp thì đổi link, trình duyệt của khách không dùng lại bản cũ
+const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
+const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="the" aria-pressed="true">▦ Dạng thẻ</button><button type="button" data-kieu="bang" aria-pressed="false">☰ Dạng bảng</button></div>
+    <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
 const { esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI;
 
@@ -58,7 +62,7 @@ ${anh ? `<meta property="og:image" content="${esc(anh)}">` : SITE ? `<meta prope
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="${url('assets/styles.css')}">
+<link rel="stylesheet" href="${url('assets/styles.css')}?v=${PB}">
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
@@ -101,7 +105,7 @@ ${body}
 </footer>
 ${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi hotline">📞</a>` : ''}
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '' } })};</script>
-<script src="${url('assets/loc.js')}" defer></script><script src="${url('assets/mau.js')}" defer></script><script src="${url('assets/app.js')}" defer></script>
+<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
 }
@@ -133,8 +137,9 @@ function trangChu(ds) {
       ${GIA.slice(1, 4).map(([k, v]) => `<a href="${url('nha-dat/?gia=' + k)}">${v}</a>`).join('')}</div>
   </div>
 </section>
-<section class="wrap sec">
+<section class="wrap sec" data-kieu-khung>
   <div class="sec-head"><h2>Tin mới cập nhật</h2><a href="${url('nha-dat/')}">Xem tất cả →</a></div>
+  ${NUT_KIEU}
   <div class="grid" data-moi>${ds.slice(0, 6).map(the).join('')}</div>
 </section>
 <section class="wrap sec">
@@ -166,8 +171,7 @@ function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
   </aside>
   <div>
     <p class="count"><b data-count>${ds.length}</b> tin phù hợp</p>
-    <div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="the" aria-pressed="true">▦ Dạng thẻ</button><button type="button" data-kieu="bang" aria-pressed="false">☰ Dạng bảng</button></div>
-    <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>
+    ${NUT_KIEU}
     <div class="grid" data-grid>${ds.map(the).join('')}</div>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>

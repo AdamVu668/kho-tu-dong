@@ -20,6 +20,17 @@
   }
   theoLink(); addEventListener('hashchange', theoLink);
 
+  /* ---------- kiểu xem: thẻ hay bảng, nhớ lựa chọn trên máy khách ---------- */
+  function doiKieu(k) {
+    $$('[data-list], [data-kieu-khung]').forEach(function (o) { o.classList.toggle('xem-bang', k === 'bang'); });
+    $$('[data-kieu]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.kieu === k)); });
+  }
+  try { if (localStorage.getItem('kieuXem') === 'bang') doiKieu('bang'); } catch (e) { /* trình duyệt chặn lưu */ }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-kieu]'); if (!b) return; doiKieu(b.dataset.kieu);
+    try { localStorage.setItem('kieuXem', b.dataset.kieu); } catch (er) { /* không lưu được thì thôi */ }
+  });
+
   /* ---------- danh sách có bộ lọc ---------- */
   var list = $('[data-list]');
   if (list) {
@@ -30,17 +41,6 @@
     ['q', 'quan', 'loai', 'gia'].forEach(function (k) { if (params.get(k) && form.elements[k]) form.elements[k].value = params.get(k); });
     if (params.get('sort')) sortSel.value = params.get('sort');
     if (fixedQuan) { form.elements.quan.value = fixedQuan; form.elements.quan.closest('.fld').hidden = true; }
-
-    /* kiểu xem: thẻ hay bảng, nhớ lựa chọn trên máy khách */
-    var doiKieu = function (k) {
-      list.classList.toggle('xem-bang', k === 'bang');
-      $$('[data-kieu]', list).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.kieu === k)); });
-    };
-    try { if (localStorage.getItem('kieuXem') === 'bang') doiKieu('bang'); } catch (e) { /* trình duyệt chặn lưu */ }
-    list.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-kieu]'); if (!b) return; doiKieu(b.dataset.kieu);
-      try { localStorage.setItem('kieuXem', b.dataset.kieu); } catch (er) { /* không lưu được thì thôi */ }
-    });
 
     var apply = function () {
       var q = bo(form.elements.q.value), quan = form.elements.quan.value, loai = form.elements.loai.value;
