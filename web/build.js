@@ -166,6 +166,8 @@ function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
   </aside>
   <div>
     <p class="count"><b data-count>${ds.length}</b> tin phù hợp</p>
+    <div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="the" aria-pressed="true">▦ Dạng thẻ</button><button type="button" data-kieu="bang" aria-pressed="false">☰ Dạng bảng</button></div>
+    <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>
     <div class="grid" data-grid>${ds.map(the).join('')}</div>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>

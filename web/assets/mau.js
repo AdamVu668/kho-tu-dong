@@ -44,7 +44,7 @@ function the(x) {
   </a>
   <div class="card-body">
     <h3><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a></h3>
-    <p class="loc">📍 ${esc(x.diaChi || x.d)}</p>
+    <p class="loc">📍 ${x.diaChi && x.d && x.diaChi !== x.d && x.diaChi.endsWith(', ' + x.d) ? `<span class="pho">${esc(x.diaChi.slice(0, -x.d.length))}</span>${esc(x.d)}` : esc(x.diaChi || x.d)}</p>
     <ul class="specs">${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="card-foot">
       <span class="price">${giaTxt(x)}</span>
