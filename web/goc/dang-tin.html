@@ -82,6 +82,8 @@ textarea{resize:vertical;min-height:90px}
 .btn[disabled]{opacity:.6}
 .msg{font-size:14px;font-weight:700;margin-top:10px;min-height:1.2em}
 .msg.err{color:var(--red)} .msg.ok{color:var(--accent)}
+.lk input{border:0;border-radius:12px;background:#ECECF0;padding:0 14px;font-family:inherit;color:inherit;box-sizing:border-box} button.webl{white-space:nowrap;padding:0 10px;font-size:13.5px} @media(max-width:480px){header small{display:none}} .lk label{display:block;text-align:left;font-size:14px;font-weight:700;margin-top:12px} .lk label input,.lock .lk label input{display:block;width:100%;margin:6px 0 0;text-align:left;font-size:17px;letter-spacing:0;height:50px} .lk .btn{margin-top:16px} .lk h3{font-size:18px}
+.lock .lk h3{justify-content:center} .lkn{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px} .lkn button{border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 4px;cursor:pointer} .lk[hidden],#qMoi[hidden]{display:none} button.webl{border:0;background:none;font:inherit;cursor:pointer;min-height:44px}
 .lock{max-width:360px;margin:12vh auto 0;text-align:center}
 .lock input{text-align:center;font-size:22px;letter-spacing:6px;margin:14px 0 10px}
 .row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:.5px solid var(--sep)}
@@ -234,7 +236,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
 <div class="wrap">
   <header>
     <svg class="logo" viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14A383"/><stop offset="1" stop-color="#064E3F"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><path d="M7 19 20 8.5 33 19" fill="none" stroke="#F5C451" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.5 19v12M17 19v12M11.5 25H17M23 19v12M28.5 19v12M23 25h5.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
-    <div style="flex:1"><b>Đăng tin</b><small>Hoàng Hiệp Realty · chỉ dành cho anh Hiệp</small></div><a class="webl" href="./">Xem web →</a>
+    <div style="flex:1"><b>Đăng tin</b><small>Hoàng Hiệp Realty · chỉ dành cho anh Hiệp</small></div><button type="button" class="webl" id="tkMo" hidden>Tài khoản</button><a class="webl" href="./">Xem web →</a>
   </header>
 
   <div class="card" id="installTip" hidden style="background:var(--accent-soft)">
@@ -244,13 +246,44 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
 
   <!-- KHOÁ PIN -->
   <div class="lock" id="lockView">
-    <h3 style="justify-content:center;font-size:18px">Nhập mã PIN</h3>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Mã PIN">
-    <button class="btn" id="unlock">Mở</button>
-    <div class="msg err" id="lockMsg"></div>
+    <form id="lkVao" class="lk" hidden>
+      <h3>Đăng nhập</h3>
+      <label>Số điện thoại<input id="vSdt" type="tel" inputmode="tel" autocomplete="username"></label>
+      <label>Mật khẩu<input id="vMk" type="password" autocomplete="current-password"></label>
+      <button class="btn">Đăng nhập</button>
+      <p class="lkn"><button type="button" data-lk="quen">Quên mật khẩu?</button><button type="button" data-lk="pin">Vào bằng mã PIN</button></p>
+    </form>
+    <form id="lkQuen" class="lk" hidden>
+      <h3>Quên mật khẩu</h3>
+      <label>Số điện thoại đã đăng ký<input id="qSdt" type="tel" inputmode="tel" autocomplete="username"></label>
+      <button type="button" class="genbtn" id="qGui">Gửi mã về email</button>
+      <div id="qMoi" hidden>
+        <label>Mã 6 số trong email<input id="qMa" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+        <label>Mật khẩu mới (từ 8 ký tự)<input id="qMk" type="password" autocomplete="new-password"></label>
+        <button class="btn">Đổi mật khẩu</button>
+      </div>
+      <p class="lkn"><button type="button" data-lk="vao">← Về đăng nhập</button></p>
+    </form>
+    <div id="lkPin">
+      <h3 style="justify-content:center;font-size:18px">Nhập mã PIN</h3>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Mã PIN">
+      <button class="btn" id="unlock">Mở</button>
+      <p class="lkn" id="pinVe" hidden><button type="button" data-lk="vao">← Đăng nhập bằng số điện thoại</button></p>
+    </div>
+    <div class="msg err" id="lockMsg" role="alert"></div>
   </div>
 
   <div id="appView" hidden>
+    <form class="card lk" id="tkBox" hidden>
+      <h3 id="tkTen">Tạo đăng nhập bằng số điện thoại</h3>
+      <p class="hint" id="tkGoi">Tạo 1 lần. Sau đó mở trang này bằng số điện thoại và mật khẩu. Mã PIN vẫn dùng được khi cần.</p>
+      <label>Số điện thoại<input id="tSdt" type="tel" inputmode="tel" autocomplete="username"></label>
+      <label>Email nhận mã khi quên mật khẩu<input id="tMail" type="email" autocomplete="email"></label>
+      <label>Mật khẩu (từ 8 ký tự)<input id="tMk" type="password" autocomplete="new-password"></label>
+      <label>Gõ lại mật khẩu<input id="tMk2" type="password" autocomplete="new-password"></label>
+      <button class="btn">Lưu</button><div class="msg" id="tkMsg" role="alert"></div>
+      <p class="lkn"><button type="button" id="tkDong">Đóng</button><button type="button" id="tkRa">Đăng xuất máy này</button></p>
+    </form>
     <div class="tabs t3"><button class="on" data-view="new">Đăng bài</button><button data-view="kho">Duyệt kho<b id="khoBadge" hidden></b></button><button data-view="mine">Đã đăng</button></div>
 
     <!-- ĐĂNG BÀI -->
@@ -605,14 +638,52 @@ const TINH_VN = ["An Giang","Bắc Ninh","Cà Mau","Cao Bằng","Cần Thơ","Đ
 const FEATS = ["Ngõ ô tô","Ngõ 3 gác","Ngõ xe máy","Gara ô tô","Kinh doanh","Cửa hàng","Thời trang","Lô góc","Thang máy","Thuê ở","Liền kề","View Hồ - Công viên","Nhà hàng","Nhà nghỉ","Căn hộ","Căn hộ cao cấp","Căn hộ tập thể","Căn hộ dịch vụ","Dòng tiền","HOMESTAY","Penthouse","Shophouse","Condotel","Officetel","Resort","Kho xưởng"];
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const store = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
+const store = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
 const F = { cat:"Nhà phố", type:"", mode:"Cho thuê", d:"", legal:"", feats:[] };
-let PIN = "", IMGS = [];   // IMGS: [{src:dataURL}]
+let PIN = "", PHIEN = "", IMGS = [];   // IMGS: [{src:dataURL}]
 
 async function api(body){
-  const r = await fetch(SHEET_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({...body, pin:PIN})});
-  return r.json();
+  const j = await goi({...body, ...(PHIEN ? {phien:PHIEN} : {pin:PIN})});
+  if(j.hetPhien){ PHIEN = ""; store.del("hh_phien"); $("#appView").hidden = $("#bar").hidden = $("#tkMo").hidden = true; $("#lockView").hidden = false; hienLk("vao"); baoLk(j.error); }
+  return j;
 }
+const goi = async b => (await fetch(SHEET_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(b)})).json();
+const loiMang = e => e.message==="Failed to fetch" ? "Không kết nối được. Kiểm tra mạng." : e.message;
+
+/* ---------- đăng nhập bằng số điện thoại ---------- */
+const baoLk = (t, ok) => { $("#lockMsg").className = "msg" + (ok===true ? " ok" : ok==="cho" ? "" : " err"); $("#lockMsg").textContent = t||""; };
+const hienLk = k => { $("#lkVao").hidden = k!=="vao"; $("#lkQuen").hidden = k!=="quen"; $("#lkPin").hidden = k!=="pin"; baoLk(""); };
+const chuanSdt = s => String(s||"").replace(/[^\d+]/g,"").replace(/^(\+?84)(?=\d{9}$)/,"0").replace(/\D/g,"");
+// băm mật khẩu ngay trên máy: mật khẩu thật không rời khỏi trình duyệt
+async function bamMk(mk, sdt){
+  const E = new TextEncoder(), k = await crypto.subtle.importKey("raw", E.encode(mk.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  const b = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:E.encode("hoang-hiep-dang-tin|"+chuanSdt(sdt)), iterations:200000}, k, 256);
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function vaoTrang(){
+  $("#lockView").hidden = true; $("#appView").hidden = false; $("#bar").hidden = false;
+  api({action:"khoGetSettings"}).then(s=>{ if(s.ok){ badge(s.pending); cnBadge(s.capNhat); } }).catch(()=>{});
+  moMaTuLink();
+}
+function nhanPhien(t){ PHIEN = t; PIN = ""; store.set("hh_phien", t); store.set("hh_tk","1"); store.del("hh_pin"); $("#pin").value = ""; $("#tkMo").hidden = false; $$(".lk input[type=password]").forEach(i=>i.value=""); }
+const dangLam = async (f, bao, viec) => { const n = f.querySelector("button.btn"); if(n.disabled) return; n.disabled = true; try{ await viec(); }catch(e){ bao(loiMang(e)); } n.disabled = false; };
+$("#lkVao").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoLk, async () => {
+  const s = chuanSdt($("#vSdt").value), m = $("#vMk").value; if(!/^0\d{9}$/.test(s)) throw new Error("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0."); if(!m) throw new Error("Nhập mật khẩu.");
+  baoLk("Đang đăng nhập…","cho"); const j = await goi({action:"tkVao", sdt:s, mk:await bamMk(m, s)}); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); baoLk(""); vaoTrang(); }); };
+$("#qGui").onclick = async () => { const s = chuanSdt($("#qSdt").value), b = $("#qGui"); if(!/^0\d{9}$/.test(s)) return baoLk("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0.");
+  b.disabled = true; baoLk("Đang gửi…","cho"); try{ const j = await goi({action:"tkQuen", sdt:s}); if(!j.ok) throw new Error(j.error); $("#qMoi").hidden = false; baoLk("Nếu đúng số đã đăng ký, mã đã gửi về email. Không thấy thì xem mục Thư rác. Mã dùng trong 15 phút.", true); $("#qMa").focus(); }catch(e){ baoLk(loiMang(e)); } b.disabled = false; };
+$("#lkQuen").onsubmit = e => { e.preventDefault(); if($("#qMoi").hidden) return $("#qGui").click(); dangLam(e.target, baoLk, async () => {
+  const s = chuanSdt($("#qSdt").value), ma = $("#qMa").value.replace(/\D/g,""), m = $("#qMk").value; if(ma.length!==6) throw new Error("Mã gồm 6 chữ số, xem trong email."); if(m.length<8) throw new Error("Mật khẩu phải từ 8 ký tự.");
+  baoLk("Đang đổi…","cho"); const j = await goi({action:"tkDatLai", sdt:s, ma, mk:await bamMk(m, s)}); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); $("#qMoi").hidden = true; $("#qMa").value = ""; baoLk(""); vaoTrang(); }); };
+$("#lockView").addEventListener("click", e => { const b = e.target.closest("[data-lk]"); if(!b) return; if(b.dataset.lk==="quen" && !$("#qSdt").value) $("#qSdt").value = $("#vSdt").value; if(b.dataset.lk==="pin") $("#pinVe").hidden = false; hienLk(b.dataset.lk); });
+const baoTk = (t, ok) => { $("#tkMsg").className = "msg" + (ok===true ? " ok" : ok==="cho" ? "" : " err"); $("#tkMsg").textContent = t||""; };
+const moTk = () => { const co = !!PHIEN; $("#tkTen").textContent = co ? "Đổi mật khẩu, số điện thoại" : "Tạo đăng nhập bằng số điện thoại"; $("#tkGoi").hidden = co; $("#tkRa").hidden = !co; if(!$("#tSdt").value) $("#tSdt").value = store.get("hh_sdt")||""; baoTk(""); $("#tkBox").hidden = false; };
+$("#tkMo").onclick = () => { if($("#tkBox").hidden){ moTk(); scrollTo(0,0); } else $("#tkBox").hidden = true; };
+$("#tkDong").onclick = () => { $("#tkBox").hidden = true; };
+$("#tkRa").onclick = async () => { try{ await api({action:"tkRa"}); }catch(e){} store.del("hh_phien"); location.reload(); };
+$("#tkBox").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoTk, async () => {
+  const s = chuanSdt($("#tSdt").value), mail = $("#tMail").value.trim(), m = $("#tMk").value; if(!/^0\d{9}$/.test(s)) throw new Error("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0."); if(!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i.test(mail)) throw new Error("Email chưa đúng."); if(m.length<8) throw new Error("Mật khẩu phải từ 8 ký tự."); if(m!==$("#tMk2").value) throw new Error("Hai lần gõ mật khẩu chưa giống nhau.");
+  baoTk("Đang lưu…","cho"); const j = await api({action:"tkTao", sdt:s, email:mail, mk:await bamMk(m, s)}); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); moTk(); baoTk("Đã lưu. Lần sau mở trang bằng số điện thoại và mật khẩu này.", true); }); };
 
 /* ---------- khoá PIN ---------- */
 async function unlock(p){
@@ -620,11 +691,10 @@ async function unlock(p){
   try{
     PIN = p; const j = await api({action:"check"});
     if(!j.ok) throw new Error(j.error||"Sai mã PIN.");
-    store.set("hh_pin", p);
-    $("#lockView").hidden = true; $("#appView").hidden = false; $("#bar").hidden = false;
-    api({action:"khoGetSettings"}).then(s=>{ if(s.ok){ badge(s.pending); cnBadge(s.capNhat); } }).catch(()=>{});
-    moMaTuLink();
-  }catch(e){ PIN=""; $("#lockMsg").className = "msg err"; $("#lockMsg").textContent = e.message==="Failed to fetch" ? "Không kết nối được. Kiểm tra mạng." : e.message; }
+    if(!store.get("hh_tk")) store.set("hh_pin", p);   // đã có tài khoản thì không nhớ mã PIN trên máy nữa
+    vaoTrang(); baoLk("");
+    goi({action:"tkCo"}).then(t=>{ if(t.ok && !PHIEN){ $("#tkMo").hidden = false; if(!t.co) moTk(); } }).catch(()=>{});   // Google đã có mã mới mà chưa tạo tài khoản: mời tạo
+  }catch(e){ PIN=""; baoLk(loiMang(e)); }
 }
 // mở app bằng link dang-tin.html#ma=CGNP1234 → tự tìm căn đó trong "Đã đăng"
 function moMaTuLink(){
@@ -632,12 +702,15 @@ function moMaTuLink(){
   showView("mine"); moMuc("bai"); $("#mineQ").value = m[1].toUpperCase(); loadMine(); loadStats();
   history.replaceState(null, "", location.pathname);
 }
-addEventListener("hashchange", ()=>{ if(PIN) moMaTuLink(); });
+addEventListener("hashchange", ()=>{ if(PIN||PHIEN) moMaTuLink(); });
 $("#unlock").onclick = () => unlock($("#pin").value.trim());
 $("#pin").addEventListener("keydown", e=>{ if(e.key==="Enter") unlock($("#pin").value.trim()); });
 const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 if(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !store.get("hh_tip")) $("#installTip").hidden = false;
-const saved = store.get("hh_pin"); if(saved){ $("#pin").value = saved; unlock(saved); }
+const saved = store.get("hh_pin"), phienCu = store.get("hh_phien"); $("#vSdt").value = store.get("hh_sdt")||"";
+if(phienCu){ PHIEN = phienCu; hienLk("vao"); baoLk("Đang mở…","cho"); api({action:"check"}).then(j=>{ if(j.ok){ $("#tkMo").hidden = false; baoLk(""); vaoTrang(); } else if(!j.hetPhien) baoLk(j.error); }).catch(e=>baoLk(loiMang(e)+" Tải lại trang để thử lại.")); }
+else if(store.get("hh_tk")) hienLk("vao");
+else { if(saved){ $("#pin").value = saved; unlock(saved); } goi({action:"tkCo"}).then(t=>{ if(t.ok && t.co && !PHIEN){ store.set("hh_tk","1"); store.del("hh_pin"); if($("#appView").hidden && !$("#pin").value) hienLk("vao"); } }).catch(()=>{}); }
 
 /* ---------- nút chọn ---------- */
 function chips(el, list, key, color, multi){
@@ -1178,7 +1251,7 @@ function hoi(tieuDe, noiDung){
 const canCapNhat = j => j && !j.ok && /unknown|không rõ|khong ro|action|lệnh/i.test(j.error||"") ? "Cần cập nhật Google Apps Script cho chức năng này." : (j && j.error) || "Lỗi.";
 
 /* ---------- cập nhật kho ---------- */
-const LOAI_CN = { dung_ban:["Dừng bán","#111827"], ha_gia:["Hạ giá","#65A30D"], gia:["Đổi giá","#2563EB"], trang_thai:["Hiện trạng","#C026D3"], thong_so:["Thông số","#0891B2"], mo_ban:["Bán lại","#16A34A"] };
+const LOAI_CN = { anh:["Đổi ảnh","#EA580C"], dung_ban:["Dừng bán","#111827"], ha_gia:["Hạ giá","#65A30D"], gia:["Đổi giá","#2563EB"], trang_thai:["Hiện trạng","#C026D3"], thong_so:["Thông số","#0891B2"], mo_ban:["Bán lại","#16A34A"] };
 function cnBadge(n){ $("#cnBadge").hidden = !n; $("#cnBadge").textContent = n > 99 ? "99+" : n; }
 function veCnMode(){
   const tu = KS && KS.cnAuto !== false;

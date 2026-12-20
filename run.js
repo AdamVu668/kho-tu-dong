@@ -430,7 +430,7 @@ function parse(d) {
     id: String(d._id), cat, catName, type, t, d: quan, area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null,
     lvl: '', rooms, cdt: '', duong: isCC || isTT ? pho : '', pho, price, giaKho, legal, st, feats,
     desc: dd.slice(0, 3).join(', ') || (c4 ? 'Nhà cấp 4' : ''), bai: VB.vietBai(info, noiDungSach, 0), info, noiDungGoc: noiDungSach.slice(0, 3000),
-    anh: imgs.slice(0, ANH_XET), ngay: ngayCua(d), ttGoc: noiDung,
+    anh: imgs.slice(0, ANH_XET), anhTat: imgs, ngay: ngayCua(d), ttGoc: noiDung,
     diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, isCC ? tenCC : '', quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '),
     goc: tieuDeGoc(d.title), sold: DUNG.test(st),
     sync: { area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null, legal, st, type, giaKho, price }
@@ -450,6 +450,45 @@ async function xuLyAnh(buf, sang = true) {
     .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true });
   if (sang) img = img.modulate({ brightness: 1.08, saturation: 1.08 }).linear([1.06, 1.0, 0.93], [4, 2, 0]).sharpen({ sigma: 1 });   // làm sáng và nét ảnh
   return img.jpeg({ quality: 70, mozjpeg: true, progressive: true }).toBuffer();
+}
+
+/* ---------- Đổi ảnh theo kho: kho đổi bộ ảnh của căn đã có thì lấy lại ảnh, lọc như căn mới ---------- */
+// dấu bộ ảnh: bỏ phần ?... và thứ tự, vì link có thể kèm chữ ký đổi liên tục
+const dauAnh = x => x.anhTat && x.anhTat.length ? require('crypto').createHash('sha1').update(x.anhTat.map(u => String(u).split('?')[0]).sort().join('\n')).digest('hex').slice(0, 16) + '.' + x.anhTat.length : '';
+async function vanAnh(buf) {   // vân ảnh 64 điểm: cùng một ảnh thì gần giống nhau dù đã thu nhỏ, làm sáng, nén lại
+  const d = await sharp(buf).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer(), v = [];
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) v.push(d[y * 9 + x] < d[y * 9 + x + 1] ? 1 : 0); return v;
+}
+const lech = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
+// ảnh đang trên web có còn trong bộ ảnh kho không. Ảnh "-sua-" là người dùng tự thêm, không tính. Trả về số ảnh không còn trên kho
+async function anhMat(tenWeb, goc, tai = taiAnh) {
+  const kho = []; for (const g of goc) kho.push(await vanAnh(await xuLyAnh(g, false)), await vanAnh(g));
+  let mat = 0;
+  for (const a of tenWeb) { if (/-sua-/.test(a.ten)) continue; const v = await vanAnh(await tai('https://lh3.googleusercontent.com/d/' + a.id + '=w600')); if (!kho.some(k => lech(k, v) <= 12)) mat++; }
+  return mat;
+}
+async function doiAnhTheoKho(ds, cfg) {
+  const tim = new Map(ds.filter(x => !x.sold && dauAnh(x)).map(x => [x.id, x])); if (!tim.size) return 0;
+  const r = await sheet({ action: 'khoAnhXem', items: [...tim.values()].map(x => ({ id: x.id, dau: dauAnh(x) })) });
+  if (!r.ok || !Array.isArray(r.ds)) { console.log('Đổi ảnh theo kho: Google chưa có mã mới, bỏ qua.'); return 0; }
+  let n = 0;
+  for (const y of r.ds) {
+    const x = tim.get(String(y.id)); if (!x) continue; const dau = dauAnh(x), gui = b => sheet({ action: 'khoAnhDoi', id: x.id, dau, ...b });
+    try {
+      const goc = []; for (const u of x.anhTat.slice(0, 30)) goc.push(await taiAnh(u));      // tải hụt 1 ảnh thì thôi, lượt sau làm lại
+      const mat = await anhMat(y.anh, goc), soCu = +String(y.cu).split('.')[1] || 0, them = !!y.cu && x.anhTat.length > soCu;
+      if (!mat && !them) { await gui({ viec: 'ghi' }); continue; }
+      if (y.tay) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' }); console.log('  ' + x.t + ': kho đổi ảnh, người dùng đã tự sửa → chỉ báo'); continue; }
+      const xet = goc.slice(0, ANH_XET), nhan = await aiLocAnh(xet);
+      if (!nhan) { console.log('  Chưa kiểm được ảnh, lượt sau làm tiếp.'); break; }
+      const chon = chonAnh(nhan); if (!chon.length) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh nhưng không có ảnh nào dùng được, web giữ ảnh cũ' }); continue; }
+      const images = [];
+      for (const i of chon.concat(xet.map((_, i) => i).filter(i => !chon.includes(i)))) { if (nhan[i].bo) continue;
+        images.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(xet[i], cfg.sang !== false)).toString('base64'), chon: chon.includes(i), nhan: `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` }); }
+      const k = await gui({ viec: 'doi', images }); if (k.ok && k.doi) { n++; console.log(`  ${x.t}: kho đổi ảnh → đã thay ${k.images} ảnh`); } else if (!k.ok) console.log('  ' + x.t + ': ' + k.error);
+    } catch (e) { console.log('  ' + x.t + ': chưa đổi được ảnh: ' + e.message); }
+  }
+  return n;
 }
 
 /* ---------- Chạy ---------- */
@@ -490,7 +529,9 @@ const chay = async () => {
     }
     console.log(`Tin có cập nhật gần đây: ${capNhat.length} tin.`);
     const dong = l => l.map(parse).filter(Boolean).filter(x => !cfg.districts || !cfg.districts.length || cfg.districts.includes(x.d));
+    const daDoc = [];
     const dongBo = async list => {
+      daDoc.push(...list);
       const s = await sheet({ action: 'khoSync', items: list.map(x => Object.assign({ id: x.id, sold: x.sold }, x.sync)) });
       if (!s.ok) throw new Error(s.error);
       kq.updated += s.capNhat || 0; kq.removed += s.go || 0; return s.moi || [];
@@ -572,12 +613,14 @@ const chay = async () => {
         { loai: x.type, tang: x.floors, gia: x.price, ten: x.t, anh: anh.filter(a => a.chon).length, chua: nhan ? 0 : anh.length });
       x.giu = canXem.length ? 1 : 0; if (x.giu) console.log(`  ⚠ Cần xem lại: ${canXem.length} mục`);
       if (x.giu && cfg.mode === 'auto' && !cfg.coGiu) { console.log('  Đang Tự động đăng mà Google Apps Script chưa biết giữ căn lại: CHƯA gửi căn này.'); continue; }
-      const { anh: _, sold, ttGoc, sync, pho: _ph, ...item } = x;
+      const { anh: _, anhTat: _t, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
       else if (!r.ok) console.log('  lỗi:', r.error);
     }
+    // căn mới vừa thêm cũng ghi dấu ảnh ở lượt này (bảng trống dấu → so → chỉ nhớ)
+    if (!DRY) try { const n = await doiAnhTheoKho(daDoc, cfg); if (n) console.log(`Đổi ảnh theo kho: ${n} căn`); } catch (e) { console.log('Đổi ảnh theo kho lỗi:', e.message); }
     console.log('Xong:', JSON.stringify(kq), `| AI dùng ${tokenDung.vao} token vào, ${tokenDung.ra} token ra (${AI_MODEL})`);
     if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' ? trangLui : undefined, luiHet: het });
   } catch (e) {
@@ -588,4 +631,4 @@ const chay = async () => {
 };
 if (require.main === module) chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { dauAnh, anhMat, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonAnh, sleep, MOI_TRANG, ANH_MAX });
