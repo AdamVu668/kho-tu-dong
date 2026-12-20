@@ -245,7 +245,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     if (x.cat !== 'nhapho') return { x: y, doi };
     const t = soTang(x, s); if (+t && +t !== +x.floors) { y.floors = t; doi.push('số tầng: ' + (x.floors || '?') + ' → ' + t); }
     // câu nói CHÍNH căn nhà là gì; "ra mặt phố", "cách mặt phố", "phù hợp xây CCMN" không tính
-    const NGOAI = /(?:ra|gần|cách|sát|cạnh|sau|đến|tới|kề|lên|thành|xây|làm|mở|hợp|khu)\s*(?:[\p{L}\d]+\s+){0,3}$/iu, la = (re) => [...s.matchAll(re)].some(m => !NGOAI.test(s.slice(Math.max(0, m.index - 40), m.index).split(/[\n.;:–]/).pop()));
+    const NGOAI = /(?:quanh|tập trung|ra|gần|cách|sát|cạnh|sau|đến|tới|kề|lên|thành|xây|làm|mở|hợp|khu)\s*(?:[\p{L}\d]+\s+){0,3}$/iu, la = (re) => [...s.matchAll(re)].some(m => !NGOAI.test(s.slice(Math.max(0, m.index - 40), m.index).split(/[\n.;:–]/).pop()));
     const matPho = la(/(?<!\p{L})(?:mặt phố|mặt đường|mp(?!\p{L}))/giu), NGO = /(?:nhất|đầu|trong|mặt|trước|cuối|thông) ngõ|(?<!\p{L})ngõ (?:ô tô|oto|rộng|thông|trước|nông|3 gác|ba gác|xe)/iu, trongNgo = NGO.test(s);   // "2 mặt ngõ" là mặt phụ của nhà mặt phố, không tính
     const nhieuPhong = /(?<!\d)([1-9]\d)\s*(?:phòng|p(?!\p{L})|căn)(?: hộ)?[^\n.]{0,25}(?:khép kín|khép|full|cho thuê)/iu.test(s) || /(?:tổng|gồm|chia)\s*(?:là\s*)?[1-9]\d\s*(?:phòng|căn)/iu.test(s) || /(?<!\d)(?:[5-9]|[1-9]\d)\s*căn hộ(?:\s+dịch vụ)?\s+(?:khép kín|full)/iu.test(s), ccmn = la(/(?<!\p{L})(?:ccmn|chung cư mini|chdv|căn hộ dịch vụ|tòa căn hộ|toà căn hộ)(?!\p{L})/giu);
     const deO = /nhà dân xây|gia đình|nhà cũ|bán đất|phòng thờ|p\.?\s?thờ|phòng ngủ|khách\s*(?:\+|,|và)\s*(?:phòng\s*)?bếp|(?<!\p{L})\d\s*(?:pn|ngủ)(?!\p{L})/iu.test(s), vp = la(/(?<!\p{L})(?:tòa|toà|building)(?: nhà)?[^\n.,]{0,15}văn phòng/giu);
