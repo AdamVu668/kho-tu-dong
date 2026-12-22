@@ -2,9 +2,10 @@ name: Soát ảnh căn cũ
 
 # Ban đêm, lúc máy lấy hàng nghỉ: xem lại toàn bộ ảnh kho của các căn đang có, chọn đủ 6 ảnh, dọn ảnh nhà cũ, bừa bộn. Xong hết thì tự thấy không còn căn nào.
 on:
-  schedule:
-    - cron: "12 18 * * *"     # 01:12 giờ Việt Nam (GitHub có thể chạy trễ)
-    - cron: "12 20 * * *"     # 03:12 giờ Việt Nam
+  # Lịch ban đêm: bật sau khi người dùng xem 3 căn đầu và đồng ý (bỏ dấu # ở 3 dòng dưới)
+  # schedule:
+  #   - cron: "12 18 * * *"     # 01:12 giờ Việt Nam (GitHub có thể chạy trễ)
+  #   - cron: "12 20 * * *"     # 03:12 giờ Việt Nam
   workflow_dispatch:
     inputs:
       so_can:

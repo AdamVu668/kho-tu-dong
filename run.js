@@ -534,7 +534,8 @@ const anhMat = async (...a) => (await timTrenKho(...a)).filter(i => i === -1).le
 const LUAT_ANH = 'L2-';
 // kq (không bắt buộc): lui = số căn cũ được xét lại trong lần gọi này; điền thêm xem, thay, het (AI hết lượt), hong (căn lỗi, đừng thử lại trong lượt này)
 async function doiAnhTheoKho(ds, cfg, kq = {}) {
-  kq.lui = kq.lui ?? 3; kq.xem = 0; kq.thay = kq.thay || 0; kq.hong = kq.hong || new Set();
+  kq.lui = kq.lui ?? (DON.coMa() ? 3 : 0);   // chưa có mã dọn ảnh thì khoan xét lại căn cũ, kẻo bị ghi là đã xong mà ảnh chưa dọn
+  kq.xem = 0; kq.thay = kq.thay || 0; kq.hong = kq.hong || new Set();
   const tim = new Map(ds.filter(x => !x.sold && dauAnh(x) && !kq.hong.has(x.id)).map(x => [x.id, x])); if (!tim.size) return 0;
   const r = await sheet({ action: 'khoAnhXem', items: [...tim.values()].map(x => ({ id: x.id, dau: LUAT_ANH + dauAnh(x) })) });
   if (!r.ok || !Array.isArray(r.ds)) { console.log('Đổi ảnh theo kho: Google chưa có mã mới, bỏ qua.'); return 0; }
@@ -544,9 +545,10 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
     kq.xem++;
     try {
       if (x.vuaLam) { await gui({ viec: 'ghi' }); continue; }                                 // căn vừa thêm ở lượt này: đã chọn theo luật mới
-      const lai = !String(y.cu).startsWith(LUAT_ANH), tuThem = y.anh.some(a => /-sua-/.test(a.ten)); if (lai && kq.lui <= 0) continue;
+      const lai = !String(y.cu).startsWith(LUAT_ANH), tuThem = y.anh.some(a => /-sua-/.test(a.ten));
       const goc = []; for (const u of x.anhTat.slice(0, ANH_XET)) goc.push(await taiAnh(u));      // tải hụt 1 ảnh thì thôi, lượt sau làm lại
       const cho = await timTrenKho(y.anh, goc), mat = cho.filter(i => i === -1).length, soCu = +String(y.cu).split('.')[1] || 0, them = !!y.cu && x.anhTat.length > soCu;
+      if (lai && !mat && !them && kq.lui <= 0) continue;
       if (!mat && !them && !lai) { await gui({ viec: 'ghi' }); continue; }
       if (tuThem || (y.tay && !lai)) { await gui(mat || them ? { viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' } : { viec: 'ghi' }); console.log('  ' + x.t + ': người dùng đã tự thêm / sửa ảnh → không thay'); continue; }
       if (lai) kq.lui--;
@@ -570,11 +572,12 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
 
 /* ---------- Soát ảnh căn cũ (workflow "Soát ảnh căn cũ", ban đêm): đọc cả kho tìm lại các căn đang có, xét lại ảnh theo luật mới ---------- */
 async function soatAnh(toiDa = 60) {
+  if (!DON.coMa()) throw new Error('Chưa dán CF_TOKEN và CF_ACCOUNT vào Settings → Secrets → Actions');
   const batDau = Date.now(), phut = () => (Date.now() - batDau) / 60e3, kho = await moKho(), ds = new Map(); let p = 1;
   for (; p <= 400 && phut() < 12; p++) { const l = await search(kho, p, 'created_desc'); for (const x of l.map(parse)) if (x) ds.set(x.id, x); if (!l.length) break; await sleep(600); }
   kho.close(); console.log(`Đã đọc ${p - 1} trang kho, ${ds.size} căn.`);
   const kq = { lui: toiDa, choDon: DON.coMa() };
-  console.log(DON.coMa() ? 'Có mã Cloudflare: dọn ảnh nhà cũ, bừa bộn.' : 'Chưa có CF_TOKEN / CF_ACCOUNT: chỉ chọn lại ảnh, không dọn.');
+
   while (phut() < 45 && kq.lui > 0 && !kq.het) { await doiAnhTheoKho([...ds.values()], {}, kq); if (!kq.xem) { console.log('Không còn căn nào phải soát.'); break; } }
   console.log(`Đã xét lại ${toiDa - kq.lui} căn, thay ảnh ${kq.thay} căn${kq.het ? ', dừng vì AI hết lượt, đêm sau làm tiếp' : ''}${kq.hong.size ? ', lỗi ' + kq.hong.size + ' căn' : ''}.`);
   return kq;
