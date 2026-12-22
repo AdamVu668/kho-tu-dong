@@ -32,22 +32,37 @@ const fmt = v => String(v).replace('.', ',');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Google Apps Script ---------- */
+// Mạng / Google / kho trục trặc một lúc thì tự làm lại, không bỏ cả lượt (trước đây 1 lần lỗi là dừng hết: 19/12, 21/12, 22/12)
+const CHO_LAI = [5000, 20000, 60000];
+async function lamLai(ten, viec, duocLam = () => true) {
+  for (let lan = 0; ; lan++) try { return await viec(lan); }
+    catch (e) { if (lan >= CHO_LAI.length || !duocLam(e)) throw e; console.log(`  ${ten} trục trặc (${e.message}), ${CHO_LAI[lan] / 1000} giây nữa thử lại lần ${lan + 1}.`); await sleep(CHO_LAI[lan]); }
+}
+// 2 lệnh ghi ảnh: quá giờ thì có thể Google vẫn đang ghi dở, gọi lại ngay dễ thành 2 dòng trùng → để lượt sau
+const LENH_GHI = ['khoAdd', 'khoAnhDoi'];
 async function sheet(body) {
   if (DRY && body.action !== 'khoConfig') return { ok: true, moi: null };
-  const r = await fetch(process.env.SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ ...body, key: process.env.KHO_KEY }), redirect: 'follow' });
-  const t = await r.text();
-  try { return JSON.parse(t); } catch (e) { throw new Error('Google Sheet trả về lỗi: ' + t.slice(0, 200)); }
+  const ghi = LENH_GHI.includes(body.action);
+  return lamLai('Google', async lan => {
+    let t; try {
+      const r = await fetch(process.env.SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...body, key: process.env.KHO_KEY }), redirect: 'follow', signal: AbortSignal.timeout(ghi || body.action === 'khoSync' ? 240e3 : 120e3) });
+      t = await r.text();
+    } catch (e) { const l = new Error(e.name === 'TimeoutError' ? 'Google không trả lời' : 'Mất kết nối tới Google'); l.dut = true; throw l; }
+    let j; try { j = JSON.parse(t); } catch (e) { throw new Error('Google Sheet trả về trang lỗi'); }
+    if (lan && j.dup) return { ...j, dup: false, images: j.images || '?', status: 'đã ghi từ lần gọi trước' };   // lần trước ghi xong rồi mới báo lỗi
+    return j;
+  }, e => !(ghi && e.dut));
 }
 
 /* ---------- Kho ---------- */
 async function login() {
   const r = await fetch(API + '/user/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Referer: ORIGIN + '/' },
-    body: JSON.stringify({ user_name: process.env.KNP_USER, password: sha3_512(process.env.KNP_PASS || '') }) });
+    body: JSON.stringify({ user_name: process.env.KNP_USER, password: sha3_512(process.env.KNP_PASS || '') }), signal: AbortSignal.timeout(30e3) });
   const j = await r.json().catch(() => ({}));
   const find = o => { if (o && typeof o === 'object') { if (typeof o.token === 'string') return o.token; for (const k in o) { const x = find(o[k]); if (x) return x; } } return null; };
   const tok = find(j);
-  if (!tok) throw new Error('Đăng nhập kho không thành công: ' + (j.message || r.status));
+  if (!tok) { const l = new Error('Đăng nhập kho không thành công: ' + (j.message || r.status)); l.tuChoi = r.status < 500 && r.status !== 429 && !!j.message; throw l; }   // kho từ chối (sai mật khẩu…): không thử dồn, kẻo bị khoá
   return tok;
 }
 function openWs(token) {
@@ -58,12 +73,18 @@ function openWs(token) {
       let j; try { j = JSON.parse(buf.toString()); } catch (e) { return; }
       for (const k of Object.keys(j)) if (wait[k]) { wait[k](j[k]); delete wait[k]; }
     });
-    ws.on('error', no);
+    const hong = [];
+    const dut = m => { const l = new Error(m); no(l); hong.splice(0).forEach(f => f(l)); };
+    ws.on('error', () => dut('Mất kết nối tới kho'));
+    ws.on('close', () => dut('Kho ngắt kết nối'));
+    setTimeout(() => { if (ws.readyState === 0) { dut('Kho không cho kết nối'); ws.terminate(); } }, 30e3).unref();
     const call = (cmd, data, ms = 30000) => new Promise((res, rej) => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
-      wait[cmd + '_' + id] = res;
+      if (ws.readyState !== 1) return rej(new Error('Kho ngắt kết nối'));
+      const hen = setTimeout(() => { delete wait[cmd + '_' + id]; rej(new Error('Kho không trả lời: ' + cmd)); }, ms);
+      wait[cmd + '_' + id] = v => { clearTimeout(hen); res(v); };
+      hong.push(l => { clearTimeout(hen); rej(l); });
       ws.send(JSON.stringify({ cmd_id: id, cmd, time: id, data }));
-      setTimeout(() => rej(new Error('Kho không trả lời: ' + cmd)), ms);
     });
     ws.on('open', async () => {
       try {
@@ -73,6 +94,11 @@ function openWs(token) {
       } catch (e) { no(e); }
     });
   });
+}
+// kho dùng cho máy chạy: đứt giữa chừng thì tự đăng nhập, nối lại rồi hỏi tiếp
+async function moKho() {
+  const noi = async () => openWs(await login()); let k = await lamLai('Kho', noi, e => !e.tuChoi);
+  return { call: (...a) => lamLai('Kho', async lan => { if (lan) { try { k.close(); } catch (e) {} k = await noi(); } return k.call(...a); }, e => !e.tuChoi), close: () => k.close() };
 }
 const search = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
   title: '', branch_id: 1, depart_id: 0, user_id: 0, city: 0, districts: [], streets: [], max_price: '', min_price: '', price_ranges: [],
@@ -459,7 +485,7 @@ function parse(d) {
 
 /* ---------- Ảnh: phóng 30%, sáng ấm, nén ---------- */
 async function taiAnh(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error('ảnh lỗi ' + r.status);
+  const r = await fetch(url, { signal: AbortSignal.timeout(60e3) }); if (!r.ok) throw new Error('ảnh lỗi ' + r.status);
   return sharp(Buffer.from(await r.arrayBuffer())).rotate().toBuffer();            // xoay đúng chiều trước
 }
 async function xuLyAnh(buf, sang = true) {
@@ -522,8 +548,7 @@ const chay = async () => {
     if (!DRY) { cfg = await sheet({ action: 'khoConfig', force: true, from: 'run' }); if (!cfg.ok) throw new Error(cfg.error); }
     else { cfg.max = +process.env.DRY_MAX || 3; cfg.kind = process.env.DRY_KIND || 'moi'; cfg.luiCon = 3; cfg.luiPage = +process.env.DRY_PAGE || 3; }
     kq.kind = cfg.kind || 'moi';
-    const token = await login();
-    const kho = await openWs(token);
+    const kho = await moKho();
     console.log('Đã kết nối kho.', kq.kind === 'lui' ? `Chưa đến giờ hẹn → đăng lùi bài cũ (tối đa ${cfg.luiCon} căn, từ trang ${cfg.luiPage}).` : 'Đến giờ hẹn → lấy bài mới nhất.');
     let all = [], ngayMoi = '', trangLui = cfg.luiPage || 1, het = false;
     if (kq.kind === 'moi') {
@@ -579,7 +604,9 @@ const chay = async () => {
     kho.close();
     console.log(`Căn mới cần đăng: ${lam.length}`);
     if (DRY) fs.mkdirSync('thu-nghiem', { recursive: true });
-    for (const x of lam) {
+    let loiCan = 0; const batDau = Date.now();
+    for (const x of lam) try {
+      if (Date.now() - batDau > 40 * 60e3) { console.log('Đã chạy 40 phút, các căn còn lại để lượt sau.'); if (kq.kind === 'lui') trangLui = cfg.luiPage || 1; break; }   // GitHub cắt ở 60 phút
       // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn 4-6 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
       const goc = [];
       for (const u of x.anh) { try { goc.push(await taiAnh(u)); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); } }
@@ -639,6 +666,9 @@ const chay = async () => {
       const r = await sheet({ action: 'khoAdd', item, images: anh });
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
       else if (!r.ok) console.log('  lỗi:', r.error);
+      loiCan = 0;
+    } catch (e) {   // một căn hỏng không làm dừng các căn khác; hỏng liền 3 căn là đường truyền hỏng thật
+      console.log(`  ${x.t}: bỏ qua, để lượt sau: ${e.message}`); if (++loiCan >= 3) throw e;
     }
     // căn mới vừa thêm cũng ghi dấu ảnh ở lượt này (bảng trống dấu → so → chỉ nhớ)
     if (!DRY) try { const n = await doiAnhTheoKho(daDoc, cfg); if (n) console.log(`Đổi ảnh theo kho: ${n} căn`); } catch (e) { console.log('Đổi ảnh theo kho lỗi:', e.message); }
@@ -646,10 +676,11 @@ const chay = async () => {
     if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' ? trangLui : undefined, luiHet: het });
   } catch (e) {
     console.error('LỖI:', e.message);
+    if (process.env.GITHUB_ACTIONS) console.log('::error::Lượt này dừng: ' + String(e.message).replace(/https?:\S+/g, '').replace(/[\r\n%]+/g, ' ').slice(0, 150) + '. Lượt sau tự chạy lại.');   // hiện lý do ngay trên thư báo của GitHub
     if (!DRY) try { await sheet({ action: 'khoDone', ...kq, error: e.message }); } catch (x) {}
     process.exit(1);
   }
 };
 if (require.main === module) chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { dauAnh, anhMat, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { sheet, moKho, chay, dauAnh, anhMat, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });

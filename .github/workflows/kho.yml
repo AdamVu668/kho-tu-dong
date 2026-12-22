@@ -28,9 +28,13 @@ jobs:
           KHO_KEY: ${{ secrets.KHO_KEY }}
           FORCE: ${{ github.event.inputs.force || 'false' }}
         run: |
-          R=$(curl -sL "$SHEET_URL" -H 'Content-Type: text/plain' \
-            --data "{\"action\":\"khoConfig\",\"key\":\"$KHO_KEY\",\"force\":$FORCE}")
-          echo "$R" | grep -q '"ok":true' || { echo "Lỗi cấu hình: $R"; exit 1; }
+          for i in 1 2 3 4; do      # Google thỉnh thoảng trục trặc: thử 4 lần rồi mới báo lỗi
+            R=$(curl -sL --max-time 60 "$SHEET_URL" -H 'Content-Type: text/plain' \
+              --data "{\"action\":\"khoConfig\",\"key\":\"$KHO_KEY\",\"force\":$FORCE}") || true
+            if echo "$R" | grep -q '"ok":true'; then break; fi
+            echo "Google chưa trả lời đúng (lần $i)"; if [ $i -lt 4 ]; then sleep $((i * 15)); fi
+          done
+          echo "$R" | grep -q '"ok":true' || { echo "::error::Google Trang tính không trả lời sau 4 lần. Lượt sau tự chạy lại."; echo "$R" | head -c 300; exit 1; }
           if echo "$R" | grep -q '"run":true'; then echo "run=1" >> $GITHUB_OUTPUT; echo "Đến giờ chạy"; else echo "Chưa đến giờ"; fi
       - uses: actions/checkout@v4
         if: steps.cfg.outputs.run == '1'
