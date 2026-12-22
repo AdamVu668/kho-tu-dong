@@ -240,6 +240,7 @@ async function main() {
     body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p>Tin này có thể đã bán. <a href="${url('nha-dat/')}">Xem các căn khác →</a></p></section>` }));
 
   for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f)));
+  fs.cpSync(path.join(ROOT, 'anh-minh-hoa'), path.join(OUT, 'anh-minh-hoa'), { recursive: true });   // ảnh minh họa AI cho tin dưới 3 ảnh
   fs.cpSync(path.join(ROOT, 'goc'), OUT, { recursive: true });   // trang Đăng tin + biểu tượng
   ghi('can.json', JSON.stringify(Object.fromEntries(ds.map(x => [x.id, x.slug]))));   // link kiểu cũ #can/MÃ -> trang của căn
   ghi('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${url('dang-tin.html')}\n${SITE ? `Sitemap: ${SITE}${url('sitemap.xml')}\n` : ''}`);

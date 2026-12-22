@@ -15,6 +15,14 @@ const zaloHref = s => 'https://zalo.me/' + String(s).replace(/\D/g, '');
 const co = (u, c) => /lh3\.googleusercontent\.com/.test(u) ? u.replace(/=[^/=]*$/, '') + '=' + c : u;
 const LOAI = [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể'], ['chothue', 'Cho thuê']], TEN_LOAI = Object.fromEntries(LOAI);
 const giaMoi = (t, x) => x.cat !== 'chothue' && x.price > 0 ? t.replace(/(Giá chào\s+)\d+(?:[.,]\d+)?(?=\s*tỷ)/giu, (m, d) => d + String(x.price).replace('.', ',')) : t;   // đổi giá: câu "Giá chào" theo ô Giá
+// Tin dưới 3 ảnh thật: bù ảnh minh họa AI cho đủ 3 (người dùng chốt 23/12), hợp loại nhà, luôn ghi rõ "Ảnh minh họa". Ảnh ở web/anh-minh-hoa; tấm đầu mỗi bộ dùng làm bìa khi tin không có ảnh thật
+const MINH_HOA = { nha: ['khach', 'ngu', 'bep'], canho: ['khach', 'ngu', 'khu'], tapthe: ['khach', 'ngu', 'cay'], ccmn: ['phong', 'ban', 'hanh'], vp: ['ban', 'hop', 'phong'],
+  matpho: ['khach', 'tret', 'ngu'], khachsan: ['phong', 'sanh', 'doi'], bietthu: ['khach', 'ngu', 'vuon'], dat: ['duong', 'cay', 'ho'] };
+function minhHoa(x, so = 3 - x.anh.length) {
+  if (so <= 0) return [];
+  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /văn phòng|kho xưởng/i.test(t) ? 'vp' : /khách sạn/i.test(t) ? 'khachsan' : /biệt thự|liền kề/i.test(t) ? 'bietthu' : /mặt phố/i.test(t) ? 'matpho' : /^đất/i.test(t) && !/cấp 4/i.test(x.t) ? 'dat' : 'nha';
+  return MINH_HOA[b].slice(0, so).map(k => url('anh-minh-hoa/' + b + '-' + k + '.jpg'));
+}
 function docPhong(x) {
   if (x.cat !== 'chungcu' && x.cat !== 'tapthe') return '';
   const s = slug([x.rooms, x.bai].join(' . ')), n = /(?:^|-)([1-6])-?(?:n(?=\d|-|$)|pn|phong-ngu|ngu)(?![a-z])/.exec(s), v = /(?:^|-|n)([1-6])-?(?:wc|vs|ve-sinh)(?![a-z])/.exec(s);
@@ -39,7 +47,7 @@ function the(x) {
   const nhan = x.type || x.catName || '';
   return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type) || 'loai-khac') : ''}" data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
-    ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '<span class="ph-icon" aria-hidden="true"></span>'}
+    ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="Ảnh minh họa" loading="lazy" decoding="async"><span class="mh">Ảnh minh họa</span>`}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}
   </a>
   <div class="card-body">
@@ -72,15 +80,16 @@ function thanTin(x, ds) {
   const bang = [['Loại hình', x.type || x.catName], ['Khu vực', x.d], ['Địa chỉ', x.diaChi], ['Diện tích', x.area && so(x.area) + ' m²'],
     ['Số tầng', x.floors], ['Mặt tiền', x.front && so(x.front) + ' m'], ['Phòng', x.rooms], ['Pháp lý', x.legal],
     ['Đơn giá', giaM2(x)], ['Ngày đăng', ngayTxt(x.ngay)]].filter(r => r[1]);
+  const hinh = x.anh.map(a => [a, co(a, 'w240'), 0]).concat(minhHoa(x).map(a => [a, a, 1]));
   const moTa = String(x.bai || x.desc || '').split(/\n+/).filter(Boolean);
 
   return `
 <section class="wrap detail">
   <nav class="crumb"><a href="${url('')}">Trang chủ</a> › <a href="${url('khu-vuc/' + slug(x.d) + '/')}">${esc(x.d)}</a> › ${esc(x.t)}</nav>
   <div class="gallery ph-${esc(x.cat)}" data-gallery>
-    ${x.anh.length ? `<img class="g-main" src="${esc(x.anh[0])}" alt="${esc(x.t)}" referrerpolicy="no-referrer">
-    ${x.anh.length > 1 ? `<div class="thumbs">${x.anh.map((a, i) => `<button type="button" data-src="${esc(a)}" aria-label="Ảnh ${i + 1}"><img src="${esc(co(a, 'w240'))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}`
-      : '<span class="ph-icon" aria-hidden="true"></span><p class="ph-note">Ảnh đang được cập nhật</p>'}
+    <img class="g-main" src="${esc(hinh[0][0])}" alt="${esc(hinh[0][2] ? 'Ảnh minh họa' : x.t)}" referrerpolicy="no-referrer"><span class="mh"${hinh[0][2] ? '' : ' hidden'}>Ảnh minh họa</span>
+    ${hinh.length > 1 ? `<div class="thumbs">${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ' data-mh="1"' : ''} aria-label="${mh ? 'Ảnh minh họa' : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
+    ${x.anh.length < 3 ? '<p class="mh-note">Ảnh có chữ “Ảnh minh họa” do AI tạo, không phải ảnh chụp căn này. Anh chị liên hệ để xem nhà thực tế.</p>' : ''}
   </div>
   <div class="detail-grid">
     <div>

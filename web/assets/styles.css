@@ -141,6 +141,12 @@ h3 { font-size: 1.08rem; }
 /* chi tiết */
 .detail { margin-block: 20px 56px; }
 .gallery { border-radius: 18px; overflow: hidden; min-height: 280px; display: grid; place-items: center; position: relative; }
+.mh { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.62); color: #fff; font-size: .76rem; padding: 2px 9px; border-radius: 6px; }
+.mh[hidden] { display: none; }
+.xem-bang .mh { left: 0; right: 0; bottom: 0; padding: 1px 0; border-radius: 0; font-size: 0; text-align: center; }
+.xem-bang .mh::after { content: "Minh họa"; font-size: .62rem; }
+.gallery .mh { top: 10px; bottom: auto; font-size: .86rem; }
+.mh-note { margin: 0; padding: 8px 12px; background: #fff; width: 100%; font-size: .86rem; color: #555; }
 .gallery .g-main { width: 100%; max-height: 560px; object-fit: cover; }
 .gallery .ph-icon { width: 96px; height: 96px; }
 .ph-note { position: absolute; bottom: 12px; margin: 0; color: var(--muted); font-size: .9rem; }

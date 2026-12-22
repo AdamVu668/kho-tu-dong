@@ -19,7 +19,9 @@ const WS_URL = 'wss://api.khonhapho.com/ws';
 const ORIGIN = 'https://khonhapho.com';
 const GIAM = 0.02;              // trừ 2%
 const ANH_MAX = 6;              // số ảnh mỗi căn
-const ANH_XET = 14;             // số ảnh tối đa đưa AI xem mỗi căn
+const ANH_XET = 30;             // số ảnh tối đa đưa AI xem mỗi căn (xem hết ảnh kho rồi mới chọn)
+const ANH_GUI = 14;             // số ảnh tối đa gửi về Google (ảnh chọn + ảnh dự phòng)
+const CAM_LECH = 5;             // vân ảnh lệch tới mức này coi là cùng một ảnh đã bị xoá
 const SO_TRANG = 10;            // số trang tối đa (tab Tin mới nhất)
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';  // rẻ nhất; muốn chính xác hơn: secret AI_MODEL = claude-sonnet-5-5
 const MOI_TRANG = 30;
@@ -109,6 +111,7 @@ const search = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
 const ngayCua = d => { const m = String(d.created_date || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
 /* ---------- AI lọc ảnh: bỏ ảnh mặt tiền nhà, số nhà, ảnh có người ---------- */
+const DON = require('./sua-anh-kho.js');   // dọn ảnh nhà cũ, bừa bộn
 const CHUAN = require('./chuan.js');   // luật soạn bài theo phân khúc + luật lọc ảnh, dùng chung với trang Đăng tin
 let ai = null;
 const tokenDung = { vao: 0, ra: 0 };
@@ -150,7 +153,7 @@ async function chonKy(nhan, buffers) {
   return r;
 }
 // ảnh bị cấm dù AI xếp vào loại phòng nào (VD phòng khách có người) cũng chuyển sang loại bị bỏ
-const loaiKho = k => ({ ...k, loai: !k.bo ? k.loai : /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to' });
+const loaiKho = k => ({ ...k, phong: k.loai, loai: !k.bo ? k.loai : /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to' });
 async function hoiClaude(system, content, max) {
   const haiku = /haiku/.test(AI_MODEL), messages = [{ role: 'user', content }];
   const res = haiku
@@ -178,32 +181,18 @@ async function soanBai(x) {
 const TEN_LOAI = { phong_khach: 'Phòng khách', phong_ngu: 'Phòng ngủ', bep: 'Bếp', wc: 'WC', cau_thang: 'Cầu thang', san_thuong: 'Sân thượng',
   thang_may: 'Thang máy', gara: 'Tầng 1', phong_trong: 'Phòng trống', khac_trong_nha: 'Trong nhà', mat_tien: 'Mặt tiền', ngoai_troi: 'Ngoài trời', canh_quan: 'Khu vực',
   nguoi: 'Có người', giay_to: 'Giấy tờ', kem: 'Ảnh kém' };
-const LOAI_BO = ['mat_tien', 'ngoai_troi', 'nguoi', 'giay_to', 'kem'];
-const UU_TIEN = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'];
-const DIEM_SAN = 5;          // dưới điểm này coi là xấu, chỉ lấy khi thiếu ảnh
-const DIEM_XAU = 4;          // dưới điểm này không bao giờ đăng (web tự thêm ảnh minh họa)
-function chonAnh(nhan, toiDa = ANH_MAX, toiThieu = 4) {
-  const ung = nhan.map((n, i) => ({ ...n, i }))
-    .filter(n => !LOAI_BO.includes(n.loai) && n.loai !== 'canh_quan');
-  const chon = [], dem = {};
-  const lay = n => { chon.push(n.i); dem[n.loai] = (dem[n.loai] || 0) + 1; };
-  // vòng 1: mỗi loại phòng 1 ảnh đẹp nhất, theo thứ tự ưu tiên
-  for (const l of UU_TIEN) {
-    const tot = ung.filter(n => n.loai === l && n.diem >= DIEM_SAN && !chon.includes(n.i)).sort((a, b) => b.diem - a.diem)[0];
-    if (tot && chon.length < toiDa) lay(tot);
+const chonAnh = (nhan, toiDa = ANH_MAX) => CHUAN.chonAnh(nhan, toiDa);   // luật chọn, bù ảnh và ảnh bìa nằm ở chuan.js, dùng chung với trang Đăng tin
+// ảnh đã từng bị xoá khỏi web (có người, mặt tiền, số nhà…): nhận ra bằng vân ảnh, AI cho qua cũng không lấy lại. Ảnh chụp trùng nhau thì giữ 1 tấm
+const ANH_CAM = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'anh-cam.json'), 'utf8')).map(h => [...h].flatMap(c => parseInt(c, 16).toString(2).padStart(4, '0').split('').map(Number))); } catch (e) { return []; } })();
+async function boAnhCam(nhan, buffers) {
+  const van = []; let cam = 0;
+  for (let i = 0; i < buffers.length; i++) {
+    const v = [await vanAnh(buffers[i]), await vanAnh(await xuLyAnh(buffers[i], false))]; van.push(v[0]); if (nhan[i].bo) continue;
+    if (ANH_CAM.some(c => v.some(a => lech(a, c) <= CAM_LECH))) { nhan[i].bo = 'Ảnh đã bị xoá trước đây'; nhan[i].loai = 'giay_to'; cam++; }
   }
-  // vòng 2: thêm ảnh đẹp còn lại (tối đa 2 ảnh mỗi loại), ví dụ phòng ngủ thứ hai
-  ung.filter(n => n.diem >= DIEM_SAN && !chon.includes(n.i)).sort((a, b) => b.diem - a.diem)
-    .forEach(n => { if (chon.length < toiDa && (dem[n.loai] || 0) < 2) lay(n); });
-  // vòng 3: vẫn thiếu thì lấy cả ảnh điểm thấp hơn
-  if (chon.length < toiThieu) ung.filter(n => !chon.includes(n.i) && n.diem >= DIEM_XAU).sort((a, b) => b.diem - a.diem)
-    .forEach(n => { if (chon.length < toiThieu) lay(n); });
-  // ảnh khu vực (phố, ngõ, công viên, toà cao tầng): chỉ thêm khi đã có ảnh trong nhà, tối đa 2, đứng cuối, không làm bìa
-  if (chon.length) nhan.map((n, i) => ({ ...n, i })).filter(n => n.loai === 'canh_quan' && !n.bo && n.diem >= DIEM_SAN).sort((a, b) => b.diem - a.diem).slice(0, 2)
-    .forEach(n => { if (chon.length < toiDa) lay(n); });
-  const hang = i => { const v = UU_TIEN.indexOf(nhan[i].loai); return v < 0 ? 99 : v; };
-  // sắp xếp ảnh đã chọn: phòng khách lên đầu làm bìa, rồi theo thứ tự ưu tiên
-  return chon.sort((a, b) => (hang(a) - hang(b)) || (nhan[b].diem - nhan[a].diem));
+  for (let i = 0; i < van.length; i++) for (let k = 0; k < van.length; k++) if (k !== i && !nhan[i].bo && !nhan[k].bo && nhan[k].loai !== 'kem' && lech(van[i], van[k]) <= 3 && (nhan[k].diem > nhan[i].diem || (nhan[k].diem === nhan[i].diem && k < i))) { nhan[i].loai = 'kem'; break; }
+  if (cam) console.log(`  Bỏ ${cam} ảnh đã từng bị xoá khỏi web.`);
+  return nhan;
 }
 
 /* ---------- Đọc & viết lại theo mẫu ---------- */
@@ -499,8 +488,30 @@ async function xuLyAnh(buf, sang = true) {
   let img = sharp(buf)
     .extract({ left: Math.round((W - cw) / 2), top: Math.round((H - ch) * 0.42), width: cw, height: ch })   // phóng 30%: cắt bớt mép ảnh
     .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true });
-  if (sang) img = img.modulate({ brightness: 1.08, saturation: 1.08 }).linear([1.06, 1.0, 0.93], [4, 2, 0]).sharpen({ sigma: 1 });   // làm sáng và nét ảnh
+  if (sang) {   // làm sáng vừa đủ theo ảnh: ảnh tối thì nâng nhiều, ảnh sáng sẵn thì chỉ làm ấm và nét, không tẩy trắng (người dùng chốt 23/12)
+    const tb = (await sharp(buf).greyscale().resize(64, 64, { fit: 'fill' }).raw().toBuffer()).reduce((a, b) => a + b, 0) / 4096, k = Math.max(0, Math.min(1, (150 - tb) / 70));
+    img = img.modulate({ brightness: 1 + .14 * k, saturation: 1.05 }).linear([1.03 + .02 * k, 1, .96], [2 * k, 1 * k, 0]).sharpen({ sigma: 1 });
+  }
   return img.jpeg({ quality: 70, mozjpeg: true, progressive: true }).toBuffer();
+}
+
+/* ---------- Dọn các ảnh sắp đăng; tin dưới 3 ảnh thì cứu thêm ảnh tốt chỉ vướng người bằng cách xoá người ---------- */
+async function donBo(nhan, goc, chon, cfg) {
+  if (!chon.length || !DON.coMa()) return { sua: new Map(), het: false };
+  const cuu = chon.length < 3 ? nhan.map((n, i) => ({ ...n, i })).filter(n => n.bo === 'Có người' && n.diem >= 5 && n.phong !== 'nguoi' && n.phong !== 'canh_quan').sort((a, b) => b.diem - a.diem).slice(0, 3 - chon.length) : [];
+  const ds = []; for (const i of chon.concat(cuu.map(c => c.i))) ds.push({ i, buf: await xuLyAnh(goc[i], false), nguoi: cuu.some(c => c.i === i) });
+  const r = await DON.donAnh(ds, CHUAN);
+  if (r.sua.size && r.hong) for (const i of r.hong) if (chon.length > 3 && chon.includes(i)) chon.splice(chon.indexOf(i), 1);   // các ảnh khác đã dọn mà tấm này vẫn cũ: để làm ảnh dự phòng
+  for (const c of cuu) if (r.sua.has(c.i)) { chon.push(c.i); nhan[c.i].bo = ''; nhan[c.i].loai = c.phong || 'khac_trong_nha'; }
+  return r;
+}
+// ảnh gửi về Google: ảnh chọn trước (đã dọn nếu có), rồi ảnh gốc của ảnh đã dọn và ảnh dự phòng
+async function goiAnh(nhan, goc, chon, sua, cfg, cuuNguoi) {
+  const ra = [], ten = i => TEN_LOAI[nhan[i].loai] || nhan[i].loai, day = b => 'data:image/jpeg;base64,' + b.toString('base64');
+  for (const i of chon) ra.push({ data: day(sua.get(i) || await xuLyAnh(goc[i], cfg.sang !== false)), chon: true, nhan: `${ten(i)} · ${sua.has(i) ? Math.max(7, nhan[i].diem) : nhan[i].diem}${sua.has(i) ? ' · đã dọn' : ''}` });
+  for (const i of chon) if (sua.has(i) && !cuuNguoi.has(i) && ra.length < ANH_GUI) ra.push({ data: day(await xuLyAnh(goc[i], cfg.sang !== false)), chon: false, nhan: `${ten(i)} · 4 · ảnh gốc` });
+  for (let i = 0; i < goc.length && ra.length < ANH_GUI; i++) if (!chon.includes(i) && !nhan[i].bo) ra.push({ data: day(await xuLyAnh(goc[i], cfg.sang !== false)), chon: false, nhan: nhan[i].chuaKy ? 'Chưa kiểm kỹ' : `${ten(i)} · ${nhan[i].diem}` });
+  return ra;
 }
 
 /* ---------- Đổi ảnh theo kho: kho đổi bộ ảnh của căn đã có thì lấy lại ảnh, lọc như căn mới ---------- */
@@ -511,36 +522,62 @@ async function vanAnh(buf) {   // vân ảnh 64 điểm: cùng một ảnh thì 
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) v.push(d[y * 9 + x] < d[y * 9 + x + 1] ? 1 : 0); return v;
 }
 const lech = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
-// ảnh đang trên web có còn trong bộ ảnh kho không. Ảnh "-sua-" là người dùng tự thêm, không tính. Trả về số ảnh không còn trên kho
-async function anhMat(tenWeb, goc, tai = taiAnh) {
-  const kho = []; for (const g of goc) kho.push(await vanAnh(await xuLyAnh(g, false)), await vanAnh(g));
-  let mat = 0;
-  for (const a of tenWeb) { if (/-sua-/.test(a.ten)) continue; const v = await vanAnh(await tai('https://lh3.googleusercontent.com/d/' + a.id + '=w600')); if (!kho.some(k => lech(k, v) <= 12)) mat++; }
-  return mat;
+// mỗi ảnh đang trên web ứng với ảnh kho số mấy (-1: kho không còn). Ảnh "-sua-" là người dùng tự thêm: null
+async function timTrenKho(tenWeb, goc, tai = taiAnh) {
+  const kho = []; for (const g of goc) kho.push([await vanAnh(await xuLyAnh(g, false)), await vanAnh(g)]);
+  const ra = [];
+  for (const a of tenWeb) { if (/-sua-/.test(a.ten)) { ra.push(null); continue; } const v = await vanAnh(await tai('https://lh3.googleusercontent.com/d/' + a.id + '=w600')); const d = kho.map(k => Math.min(...k.map(b => lech(b, v)))), m = Math.min(...d); ra.push(m <= 12 ? d.indexOf(m) : -1); }
+  return ra;
 }
-async function doiAnhTheoKho(ds, cfg) {
-  const tim = new Map(ds.filter(x => !x.sold && dauAnh(x)).map(x => [x.id, x])); if (!tim.size) return 0;
-  const r = await sheet({ action: 'khoAnhXem', items: [...tim.values()].map(x => ({ id: x.id, dau: dauAnh(x) })) });
+const anhMat = async (...a) => (await timTrenKho(...a)).filter(i => i === -1).length;
+// Đổi luật chọn ảnh thì tăng số này: mọi căn đang có sẽ được xét lại từ toàn bộ ảnh kho, đúng 1 lần
+const LUAT_ANH = 'L2-';
+// kq (không bắt buộc): lui = số căn cũ được xét lại trong lần gọi này; điền thêm xem, thay, het (AI hết lượt), hong (căn lỗi, đừng thử lại trong lượt này)
+async function doiAnhTheoKho(ds, cfg, kq = {}) {
+  kq.lui = kq.lui ?? 3; kq.xem = 0; kq.thay = kq.thay || 0; kq.hong = kq.hong || new Set();
+  const tim = new Map(ds.filter(x => !x.sold && dauAnh(x) && !kq.hong.has(x.id)).map(x => [x.id, x])); if (!tim.size) return 0;
+  const r = await sheet({ action: 'khoAnhXem', items: [...tim.values()].map(x => ({ id: x.id, dau: LUAT_ANH + dauAnh(x) })) });
   if (!r.ok || !Array.isArray(r.ds)) { console.log('Đổi ảnh theo kho: Google chưa có mã mới, bỏ qua.'); return 0; }
   let n = 0;
   for (const y of r.ds) {
-    const x = tim.get(String(y.id)); if (!x) continue; const dau = dauAnh(x), gui = b => sheet({ action: 'khoAnhDoi', id: x.id, dau, ...b });
+    const x = tim.get(String(y.id)); if (!x) continue; const dau = LUAT_ANH + dauAnh(x), gui = async b => { const k = await sheet({ action: 'khoAnhDoi', id: x.id, dau, ...b }); if (!k.ok) kq.hong.add(x.id); return k; };
+    kq.xem++;
     try {
-      const goc = []; for (const u of x.anhTat.slice(0, 30)) goc.push(await taiAnh(u));      // tải hụt 1 ảnh thì thôi, lượt sau làm lại
-      const mat = await anhMat(y.anh, goc), soCu = +String(y.cu).split('.')[1] || 0, them = !!y.cu && x.anhTat.length > soCu;
-      if (!mat && !them) { await gui({ viec: 'ghi' }); continue; }
-      if (y.tay) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' }); console.log('  ' + x.t + ': kho đổi ảnh, người dùng đã tự sửa → chỉ báo'); continue; }
-      const xet = goc.slice(0, ANH_XET), nhan = await aiLocAnh(xet);
-      if (!nhan) { console.log('  Chưa kiểm được ảnh, lượt sau làm tiếp.'); break; }
-      const ky = await chonKy(nhan, xet), chon = ky.chon; if (ky.loi) { console.log('  Chưa kiểm kỹ được ảnh, lượt sau làm tiếp.'); break; }
-      if (!chon.length) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh nhưng không có ảnh nào dùng được, web giữ ảnh cũ' }); continue; }
-      const images = [];
-      for (const i of chon.concat(xet.map((_, i) => i).filter(i => !chon.includes(i)))) { if (nhan[i].bo) continue;
-        images.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(xet[i], cfg.sang !== false)).toString('base64'), chon: chon.includes(i), nhan: `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` }); }
-      const k = await gui({ viec: 'doi', images }); if (k.ok && k.doi) { n++; console.log(`  ${x.t}: kho đổi ảnh → đã thay ${k.images} ảnh`); } else if (!k.ok) console.log('  ' + x.t + ': ' + k.error);
-    } catch (e) { console.log('  ' + x.t + ': chưa đổi được ảnh: ' + e.message); }
+      if (x.vuaLam) { await gui({ viec: 'ghi' }); continue; }                                 // căn vừa thêm ở lượt này: đã chọn theo luật mới
+      const lai = !String(y.cu).startsWith(LUAT_ANH), tuThem = y.anh.some(a => /-sua-/.test(a.ten)); if (lai && kq.lui <= 0) continue;
+      const goc = []; for (const u of x.anhTat.slice(0, ANH_XET)) goc.push(await taiAnh(u));      // tải hụt 1 ảnh thì thôi, lượt sau làm lại
+      const cho = await timTrenKho(y.anh, goc), mat = cho.filter(i => i === -1).length, soCu = +String(y.cu).split('.')[1] || 0, them = !!y.cu && x.anhTat.length > soCu;
+      if (!mat && !them && !lai) { await gui({ viec: 'ghi' }); continue; }
+      if (tuThem || (y.tay && !lai)) { await gui(mat || them ? { viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' } : { viec: 'ghi' }); console.log('  ' + x.t + ': người dùng đã tự thêm / sửa ảnh → không thay'); continue; }
+      if (lai) kq.lui--;
+      const nhan = await aiLocAnh(goc);
+      if (!nhan) { console.log('  Chưa kiểm được ảnh, lượt sau làm tiếp.'); kq.het = true; break; }
+      await boAnhCam(nhan, goc);
+      const ky = await chonKy(nhan, goc), chon = ky.chon; if (ky.loi) { console.log('  Chưa kiểm kỹ được ảnh, lượt sau làm tiếp.'); kq.het = true; break; }
+      if (!chon.length) { await gui({ viec: 'bao', nd: lai ? 'Soát lại ảnh: kho không có ảnh nào đạt, web giữ ảnh cũ. Anh xem lại ảnh căn này' : 'Kho đổi ảnh nhưng không có ảnh nào dùng được, web giữ ảnh cũ' }); continue; }
+      const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = await donBo(nhan, goc, chon, cfg);
+      if (lai && kq.choDon && (don.het || don.loi)) { console.log('  Hết lượt dọn ảnh, để lần sau làm tiếp.'); kq.het = true; break; }   // soát ban đêm: chờ có lượt, đừng ghi là đã xong
+      if (lai && !mat && !them && !don.sua.size) {   // xét lại căn cũ: ảnh đang đăng đều đạt mà bộ mới không nhiều hơn, bìa cũng vậy thì để yên
+        const loi = cho.some(i => i >= 0 && nhan[i].bo), biaCu = cho[0] >= 0 ? nhan[cho[0]] : null;
+        if (!loi && (chon.length < y.anh.length || (chon.length === y.anh.length && biaCu && chon[0] === cho[0]))) { await gui({ viec: 'ghi' }); continue; }
+      }
+      const images = await goiAnh(nhan, goc, chon, don.sua, cfg, coNguoi);
+      const k = await gui({ viec: 'doi', images }); if (k.ok && k.doi) { n++; kq.thay++; console.log(`  ${x.t}: ${lai ? `soát lại ${goc.length} ảnh kho, từ ${y.anh.length} thành` : 'kho đổi ảnh → đã thay'} ${k.images} ảnh, bìa ${TEN_LOAI[nhan[chon[0]].loai]}`); } else if (!k.ok) console.log('  ' + x.t + ': ' + k.error);
+    } catch (e) { kq.hong.add(x.id); console.log('  ' + x.t + ': chưa đổi được ảnh: ' + e.message); }
   }
   return n;
+}
+
+/* ---------- Soát ảnh căn cũ (workflow "Soát ảnh căn cũ", ban đêm): đọc cả kho tìm lại các căn đang có, xét lại ảnh theo luật mới ---------- */
+async function soatAnh(toiDa = 60) {
+  const batDau = Date.now(), phut = () => (Date.now() - batDau) / 60e3, kho = await moKho(), ds = new Map(); let p = 1;
+  for (; p <= 400 && phut() < 12; p++) { const l = await search(kho, p, 'created_desc'); for (const x of l.map(parse)) if (x) ds.set(x.id, x); if (!l.length) break; await sleep(600); }
+  kho.close(); console.log(`Đã đọc ${p - 1} trang kho, ${ds.size} căn.`);
+  const kq = { lui: toiDa, choDon: DON.coMa() };
+  console.log(DON.coMa() ? 'Có mã Cloudflare: dọn ảnh nhà cũ, bừa bộn.' : 'Chưa có CF_TOKEN / CF_ACCOUNT: chỉ chọn lại ảnh, không dọn.');
+  while (phut() < 45 && kq.lui > 0 && !kq.het) { await doiAnhTheoKho([...ds.values()], {}, kq); if (!kq.xem) { console.log('Không còn căn nào phải soát.'); break; } }
+  console.log(`Đã xét lại ${toiDa - kq.lui} căn, thay ảnh ${kq.thay} căn${kq.het ? ', dừng vì AI hết lượt, đêm sau làm tiếp' : ''}${kq.hong.size ? ', lỗi ' + kq.hong.size + ' căn' : ''}.`);
+  return kq;
 }
 
 /* ---------- Chạy ---------- */
@@ -615,7 +652,7 @@ const chay = async () => {
       // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn 4-6 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
       const goc = [];
       for (const u of x.anh) { try { goc.push(await taiAnh(u)); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); } }
-      const nhan = await aiLocAnh(goc);
+      const nhan = await aiLocAnh(goc); if (nhan) await boAnhCam(nhan, goc);
       const thuTu = nhan ? (await chonKy(nhan, goc)).chon : [];   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
       if (!nhan && goc.length) console.log('  CHƯA KIỂM được ảnh: không chọn ảnh nào, vào trang Đăng tin để tự chọn.');
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
@@ -649,17 +686,11 @@ const chay = async () => {
       else if (tin.toa !== x.info.toa) { x.t = 'Căn hộ ' + tin.t; x.info = { ...x.info, t: tin.t, toa: tin.toa }; }   // "T22" là tầng, không phải tên toà
       x.bai = await soanBai(x); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
       const anh = [];
-      const thuTuGui = thuTu.concat(goc.map((_, i) => i).filter(i => !thuTu.includes(i)));   // ảnh chọn trước, ảnh còn lại sau
-      for (const i of thuTuGui) {
-        if (nhan && nhan[i].bo) continue;          // ảnh có người, mặt tiền, lộ số nhà, giấy tờ: không gửi lên luôn
-        try {
-          const b = await xuLyAnh(goc[i], cfg.sang !== false);
-          const chonAnhNay = thuTu.includes(i);
-          const ghiChu = nhan && nhan[i].chuaKy ? 'Chưa kiểm kỹ' : nhan ? `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` : 'Chưa kiểm';
-          if (DRY) fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(anh.length + 1).padStart(2, '0')}-${chonAnhNay ? 'CHON' : 'khac'}-${(ghiChu || 'x').replace(/[^\w]+/g, '_')}.jpg`), b);
-          anh.push({ data: 'data:image/jpeg;base64,' + b.toString('base64'), chon: chonAnhNay, nhan: ghiChu });
-        } catch (e) { console.log('  bỏ 1 ảnh:', e.message); }
-      }
+      if (nhan) {
+        const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = await donBo(nhan, goc, thuTu, cfg);
+        anh.push(...await goiAnh(nhan, goc, thuTu, don.sua, cfg, coNguoi));
+      } else for (const b of goc.slice(0, ANH_GUI)) { try { anh.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(b, cfg.sang !== false)).toString('base64'), chon: false, nhan: 'Chưa kiểm' }); } catch (e) { console.log('  bỏ 1 ảnh:', e.message); } }
+      if (DRY) anh.forEach((a, n) => fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(n + 1).padStart(2, '0')}-${a.chon ? 'CHON' : 'khac'}-${a.nhan.replace(/[^\p{L}\d]+/gu, '_')}.jpg`), Buffer.from(a.data.split(',')[1], 'base64')));
       x.aiLoc = !!nhan;
       // ⚠ căn cần xem lại: bật Tự động đăng cũng không tự lên web, nằm ở Duyệt kho chờ người dùng
       const canXem = CHUAN.canXem({ cat: x.cat, d: x.d, area: x.area, front: (x.info || {}).front || x.front, goc: x.goc, giaKho: x.giaKho, legal: x.legal, st: x.st, goc2: x.noiDungGoc, doi: doiTheoBai, qh: CHUAN.nhacQH(x.noiDungGoc), soAnh: anh.length, nhan: nhan ? anh.map(a => a.nhan) : [] },
@@ -669,6 +700,7 @@ const chay = async () => {
       const { anh: _, anhTat: _t, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });
+      if (r.ok) x.vuaLam = !!nhan && !nhan.some(k => k.chuaKy);
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
       else if (!r.ok) console.log('  lỗi:', r.error);
       loiCan = 0;
@@ -686,6 +718,6 @@ const chay = async () => {
     process.exit(1);
   }
 };
-if (require.main === module) chay();
+if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { sheet, moKho, chay, dauAnh, anhMat, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });

@@ -54,4 +54,6 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AI_MODEL: ${{ secrets.AI_MODEL }}
+          CF_TOKEN: ${{ secrets.CF_TOKEN }}          # dọn ảnh nhà cũ, bừa bộn; chưa có thì bỏ qua
+          CF_ACCOUNT: ${{ secrets.CF_ACCOUNT }}
         run: node run.js

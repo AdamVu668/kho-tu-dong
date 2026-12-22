@@ -532,12 +532,12 @@ ${goc.slice(0, 3000)}`;
   }
   // ---------- 5. ẢNH: không người, không mặt tiền nhà, không lộ số nhà / giấy tờ ----------
   const LENH_ANH = `You check photos for a house-for-sale listing. Photos are numbered in order. For EACH photo return:
-- "nguoi": true if ANY real person is visible inside a home or building, even partly, far away, masked, reflected in a mirror, window or lift door, or only a hand / foot (selfies included). Also true outdoors if a person poses, is close to the camera or has a recognizable face. ONLY for outdoor public scenes (street, lane, park, courtyard): small passers-by or riders in the distance do not count. Paintings, statues and TV screens do not count.
+- "nguoi": true if ANY real person is visible inside a home or building, even partly, far away, masked, reflected in a mirror, window or lift door, or only a hand / foot (selfies included). Also true outdoors if a person poses, is close to the camera or has a recognizable face. ONLY for outdoor public scenes (street, lane, park, courtyard): small passers-by or riders in the distance do not count. People in framed photos or pictures on the wall, statues and TV screens do not count.
 - "mat_tien": true if one particular house can be seen clearly from outside: its front, gate, door, shutter, balcony side or outer wall is the subject, is close to the camera, or fills a large part of the photo. Also true if the house's own gate or front is clearly shown from its yard or entrance. False for photos taken from inside a room or terrace looking out. False for WIDE views ALONG a lane or street where houses only line the sides and none stands out, for wide views of a park, lake or skyline, and for a large high-rise apartment tower (about 12 floors or more).
 - "so_nha": true if a house or room number plate, or a phone number / advertising sticker, can be read or guessed. Also true if any shop, company or business sign, logo, banner or phone number is clearly readable, indoors or outdoors; tiny unreadable signs far away are fine. NOT counted: the name of an apartment complex or tower, any sign on a high-rise apartment tower, and anything in a building's lobby or reception hall.
 - "giay_to": true for documents, land certificates, maps, floor plans, screenshots.
 - "loai": one of phong_khach, phong_ngu, bep, wc, cau_thang, san_thuong, thang_may, gara, phong_trong, khac_trong_nha, mat_tien, canh_quan (outdoor surroundings: street, lane, park, lake, high-rise tower), nguoi, giay_to, kem
-- "diem": 1-10, how attractive the photo is for a listing (bright, tidy, sharp = high).
+- "diem": 1-10, how attractive the photo is for a listing. 7 or more ONLY if it is bright, sharp and tidy, good enough for a cover photo. 4 or less if it is dark, blurry, messy, tilted, badly cropped or shows nothing useful.
 If unsure about "nguoi" or "mat_tien", answer true.
 Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_to":false,"loai":"bep","diem":7}], exactly one object per photo, same order.`;
   const MODEL_XEM = ['gemini-flash-lite-latest', 'gemini-flash-latest'], LO = 6;
@@ -584,14 +584,18 @@ Return JSON only: {"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}`;
         xong.add(i); } }));
     }
   }
-  // chọn ảnh đẹp nhất trong số ĐẠT, mỗi loại phòng 1 tấm trước, phòng khách làm bìa; trả về vị trí
+  // Chọn ảnh trong số ĐẠT của TOÀN BỘ ảnh kho (người dùng chốt 23/12): mỗi loại phòng 1 tấm đẹp nhất trước, còn thiếu thì lấy tiếp ảnh đạt khác cho đủ 6. Ảnh lỗi không bao giờ lấy, thà ít ảnh.
+  // Ảnh bìa: ảnh ngoài đường chụp rộng → phòng khách → phòng ngủ, phải đẹp và sáng (điểm từ 7). Trả về vị trí, ảnh bìa đứng đầu
   function chonAnh(kq, toiDa = 6) {
-    const UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
-    const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && k.loai !== 'kem' && k.loai !== 'ngoai_troi' && k.diem >= 4).sort((a, b) => b.diem - a.diem), kv = u.filter(k => k.loai === 'canh_quan'), ra = [], dem = {};
-    for (const l of UT) { const t = u.find(k => k.loai === l); if (t && ra.length < toiDa) { ra.push(t); dem[l] = 1; } }
-    for (const k of u) if (k.loai !== 'canh_quan' && ra.length < toiDa && !ra.includes(k) && (dem[k.loai] || 0) < 2) { ra.push(k); dem[k.loai] = (dem[k.loai] || 0) + 1; }
-    if (ra.length) for (const k of kv.slice(0, 2)) if (ra.length < toiDa) ra.push(k);   // ảnh khu vực: chỉ thêm khi đã có ảnh trong nhà, còn chỗ, tối đa 2, không làm bìa
-    return ra.sort((a, b) => hang(a) - hang(b) || b.diem - a.diem).map(k => k.i);
+    const UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], BIA = ['canh_quan', 'phong_khach', 'phong_ngu'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
+    const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && !['kem', 'ngoai_troi', 'nguoi', 'mat_tien', 'giay_to'].includes(k.loai) && k.diem >= 4).sort((a, b) => b.diem - a.diem), dep = u.filter(k => k.diem >= 5), kv = dep.filter(k => k.loai === 'canh_quan'), ra = [];
+    const lay = (ds, han, toi = toiDa) => { for (const k of ds) if (ra.length < toi && !ra.includes(k) && ra.filter(x => x.loai === k.loai).length < han) ra.push(k); };
+    const nha = dep.filter(k => k.loai !== 'canh_quan');
+    lay(kv, 1); for (const l of UT) lay(nha.filter(k => k.loai === l), 1);
+    lay(nha, 2); lay(kv, 2); lay(nha, 99);              // thiếu thì bù bằng ảnh đạt khác, kể cả cùng loại phòng
+    lay(kv, 3, 3); lay(u.filter(k => k.loai !== 'canh_quan'), 99, 3);   // vẫn dưới 3 ảnh mới lấy thêm ảnh khu vực thứ 3, ảnh 4 điểm
+    let bia = null; for (const san of [7, 5]) for (const l of BIA) bia = bia || ra.find(k => k.loai === l && k.diem >= san && (l !== 'canh_quan' || san === 7)); bia = bia || ra.filter(k => k.loai !== 'canh_quan').sort((a, b) => b.diem - a.diem)[0] || ra[0];
+    return ra.sort((a, b) => (b === bia) - (a === bia) || hang(a) - hang(b) || b.diem - a.diem).map(k => k.i);
   }
   // ⚠ những điều người duyệt phải tự kiểm. Căn có mục nào ở đây thì dù bật Tự động đăng cũng KHÔNG tự lên web (người dùng chốt 20/12)
   // x: thông tin căn (doi: máy đã sửa gì, qh: câu dính quy hoạch, nhan: nhãn từng ảnh); n: giá trị đang hiện (loai, tang, gia, ten, anh, chua)
@@ -621,7 +625,7 @@ Return JSON only: {"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}`;
     if (tho.length < 60) L.push('Bài kho quá ngắn hoặc không có, bài đăng sẽ ít thông tin.');
     return L;
   }
-  return { canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, locKy, lyDoBo, LENH_ANH };
+  return { hoiGemini, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, locKy, lyDoBo, LENH_ANH };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;
