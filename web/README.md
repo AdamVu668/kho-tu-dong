@@ -25,3 +25,6 @@ Link kiểu `#can/MÃ` tự chuyển sang trang của căn. Ảnh Google phải 
 ## Tên miền riêng
 
 Repo → Settings → Pages → Custom domain. Sau đó đặt biến `BASE_PATH` = `/` và `SITE_URL` = `https://ten-mien` (Settings → Secrets and variables → Actions → Variables).
+
+## Web cập nhật chậm
+Lịch dựng web đặt mỗi giờ, nhưng GitHub hay bỏ lượt: đo ngày 20-22/12/2026 chỉ chạy 2-4 lần/ngày. Cần lên ngay (đổi giá, gỡ ảnh) thì vào GitHub > Actions > "Đăng website" > Run workflow, hoặc đẩy một thay đổi bất kỳ trong thư mục web.
