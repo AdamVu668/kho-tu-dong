@@ -108,7 +108,7 @@ const search = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
 /* ---------- Ngày đăng của bài trên kho ("30/11/2026 15:48:24") ---------- */
 const ngayCua = d => { const m = String(d.created_date || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
-/* ---------- AI lọc ảnh: bỏ ảnh mặt tiền, ảnh ngoài ngõ/phố, ảnh có người ---------- */
+/* ---------- AI lọc ảnh: bỏ ảnh mặt tiền nhà, số nhà, ảnh có người ---------- */
 const CHUAN = require('./chuan.js');   // luật soạn bài theo phân khúc + luật lọc ảnh, dùng chung với trang Đăng tin
 let ai = null;
 const tokenDung = { vao: 0, ra: 0 };
@@ -145,7 +145,7 @@ async function chonKy(nhan, buffers) {
     } catch (e) { loi = e; if (!lan) await sleep(20000); }
     kyLoi++; throw loi || new Error('AI hết lượt');
   });
-  if (r.bo) console.log(`  Lượt kiểm 2: loại thêm ${r.bo} ảnh có người / ngoài đường.`);
+  if (r.bo) console.log(`  Lượt kiểm 2: loại thêm ${r.bo} ảnh có người / mặt tiền / số nhà.`);
   if (r.loi) console.log('  Lượt kiểm 2 chưa xem được hết ảnh:', r.loi);
   return r;
 }
@@ -176,14 +176,15 @@ async function soanBai(x) {
 
 /* ---------- Chọn 4-6 ảnh đẹp, ưu tiên đủ loại phòng ---------- */
 const TEN_LOAI = { phong_khach: 'Phòng khách', phong_ngu: 'Phòng ngủ', bep: 'Bếp', wc: 'WC', cau_thang: 'Cầu thang', san_thuong: 'Sân thượng',
-  thang_may: 'Thang máy', gara: 'Tầng 1', phong_trong: 'Phòng trống', khac_trong_nha: 'Trong nhà', mat_tien: 'Mặt tiền', ngoai_troi: 'Ngoài trời',
+  thang_may: 'Thang máy', gara: 'Tầng 1', phong_trong: 'Phòng trống', khac_trong_nha: 'Trong nhà', mat_tien: 'Mặt tiền', ngoai_troi: 'Ngoài trời', canh_quan: 'Khu vực',
   nguoi: 'Có người', giay_to: 'Giấy tờ', kem: 'Ảnh kém' };
 const LOAI_BO = ['mat_tien', 'ngoai_troi', 'nguoi', 'giay_to', 'kem'];
 const UU_TIEN = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'];
 const DIEM_SAN = 5;          // dưới điểm này coi là xấu, chỉ lấy khi thiếu ảnh
 const DIEM_XAU = 4;          // dưới điểm này không bao giờ đăng (web tự thêm ảnh minh họa)
 function chonAnh(nhan, toiDa = ANH_MAX, toiThieu = 4) {
-  const ung = nhan.map((n, i) => ({ ...n, i })).filter(n => !LOAI_BO.includes(n.loai));
+  const ung = nhan.map((n, i) => ({ ...n, i }))
+    .filter(n => !LOAI_BO.includes(n.loai) && n.loai !== 'canh_quan');
   const chon = [], dem = {};
   const lay = n => { chon.push(n.i); dem[n.loai] = (dem[n.loai] || 0) + 1; };
   // vòng 1: mỗi loại phòng 1 ảnh đẹp nhất, theo thứ tự ưu tiên
@@ -197,8 +198,12 @@ function chonAnh(nhan, toiDa = ANH_MAX, toiThieu = 4) {
   // vòng 3: vẫn thiếu thì lấy cả ảnh điểm thấp hơn
   if (chon.length < toiThieu) ung.filter(n => !chon.includes(n.i) && n.diem >= DIEM_XAU).sort((a, b) => b.diem - a.diem)
     .forEach(n => { if (chon.length < toiThieu) lay(n); });
+  // ảnh khu vực (phố, ngõ, công viên, toà cao tầng): chỉ thêm khi đã có ảnh trong nhà, tối đa 2, đứng cuối, không làm bìa
+  if (chon.length) nhan.map((n, i) => ({ ...n, i })).filter(n => n.loai === 'canh_quan' && !n.bo && n.diem >= DIEM_SAN).sort((a, b) => b.diem - a.diem).slice(0, 2)
+    .forEach(n => { if (chon.length < toiDa) lay(n); });
+  const hang = i => { const v = UU_TIEN.indexOf(nhan[i].loai); return v < 0 ? 99 : v; };
   // sắp xếp ảnh đã chọn: phòng khách lên đầu làm bìa, rồi theo thứ tự ưu tiên
-  return chon.sort((a, b) => (UU_TIEN.indexOf(nhan[a].loai) - UU_TIEN.indexOf(nhan[b].loai)) || (nhan[b].diem - nhan[a].diem));
+  return chon.sort((a, b) => (hang(a) - hang(b)) || (nhan[b].diem - nhan[a].diem));
 }
 
 /* ---------- Đọc & viết lại theo mẫu ---------- */

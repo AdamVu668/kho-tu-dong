@@ -1041,7 +1041,10 @@ function drawSel(card){
   card.querySelector(".selN").textContent = `Đã chọn ${s.length} ảnh` + (s.length>6 ? " (nên 4–6)" : "");
 }
 const CAM = /^(Có người|Ảnh ngoài đường|Mặt tiền|Lộ số|Giấy tờ)/, KQ = {};   // KQ: id ảnh → {bo, loai, diem}
-const kqAnh = (x, id) => KQ[id] || ((x.nhan||{})[id] && !/^Chưa/.test(x.nhan[id]) ? (KQ[id] = {bo: CAM.test(x.nhan[id]) ? x.nhan[id].split(" ·")[0] : "", diem:5}) : null);
+// nhãn máy lấy kho ghi ("Bếp · 7") → loại phòng, điểm, để bấm "Kiểm và chọn ảnh" xếp đúng. "Ngoài trời" là nhãn cũ của ảnh khu vực
+const LOAI_NHAN = {"Phòng khách":"phong_khach","Phòng ngủ":"phong_ngu","Bếp":"bep","WC":"wc","Cầu thang":"cau_thang","Sân thượng":"san_thuong","Thang máy":"thang_may","Tầng 1":"gara","Phòng trống":"phong_trong","Trong nhà":"khac_trong_nha","Khu vực":"canh_quan","Ngoài trời":"canh_quan","Ảnh kém":"kem"};
+const docNhan = t => { const [a,b] = String(t).split(" · "); return {bo: CAM.test(t) ? a : "", loai: LOAI_NHAN[a]||"khac_trong_nha", diem: +b||5}; };
+const kqAnh = (x, id) => KQ[id] || ((x.nhan||{})[id] && !/^Chưa/.test(x.nhan[id]) ? (KQ[id] = docNhan(x.nhan[id])) : null);
 function veKq(card, loi){
   const ids = [...card.querySelectorAll(".gi")].map(g=>g.dataset.img), p = card.querySelector(".kq"), s = SEL[card.dataset.id]||[];
   card.querySelectorAll(".gi").forEach(g=>{ const k = KQ[g.dataset.img]; g.classList.toggle("cam", !!(k&&k.bo)); if(k&&k.bo){ let l = g.querySelector(".lbl"); if(!l){ l = document.createElement("span"); l.className = "lbl"; g.append(l); } l.textContent = "✕ " + k.bo; } });
@@ -1104,7 +1107,7 @@ function pendCard(x){
     <p class="kq" role="status"></p>
     <div class="toggles tayBox" hidden><label class="tg"><input type="checkbox" class="tay">Tôi đã xem từng ảnh: không có người, không có mặt tiền nhà</label></div>
     <div class="pa"><button type="button" class="genbtn" data-kanh>🔎 Kiểm và chọn ảnh</button></div>
-    <p class="hint" style="margin:6px 0 0">Ảnh có số là ảnh sẽ đăng. Ảnh có người, ảnh mặt tiền nhà bị chặn, không chọn được. Dưới 3 ảnh thì web tự thêm ảnh minh họa, có ghi rõ "Ảnh minh họa". Chạm ảnh để chọn / bỏ, bấm ★ để đặt làm ảnh bìa. Số sau tên phòng là điểm đẹp AI chấm (1–10).</p>
+    <p class="hint" style="margin:6px 0 0">Ảnh có số là ảnh sẽ đăng. Ảnh có người, mặt tiền nhà, số nhà bị chặn, không chọn được. Ảnh chụp rộng dọc ngõ, phố, công viên, toà cao tầng thì dùng được (tối đa 2 ảnh, xếp cuối); nhìn rõ một nhà, cổng, cửa hay biển thì bỏ. Dưới 3 ảnh thì web tự thêm ảnh minh họa, có ghi rõ "Ảnh minh họa". Chạm ảnh để chọn / bỏ, bấm ★ để đặt làm ảnh bìa. Số sau tên phòng là điểm đẹp AI chấm (1–10).</p>
     <p class="kinfo">📍 Trên kho: <b>${esc(x.diaChi||x.goc||"")}</b> · mã ${esc(x.ma||"")} · <a href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a></p>
     <div class="meta"><b>${esc(x.d)}</b> · ${esc(x.area)} m²${x.floors?` · ${esc(x.floors)} tầng`:""}${x.front?` · MT ${esc(x.front)} m`:""}${x.legal?` · ${esc(x.legal)}`:""}${x.st?` · ${esc(x.st)}`:""} · giá kho ${String(x.giaKho).replace(".",",")} tỷ</div>
     ${x.goc2?`<details class="tho"><summary class="lnk">Xem bài thô của kho để đối chiếu</summary><pre>${esc(x.goc2)}</pre></details>`:""}

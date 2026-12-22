@@ -532,16 +532,16 @@ ${goc.slice(0, 3000)}`;
   }
   // ---------- 5. ẢNH: không người, không mặt tiền nhà, không lộ số nhà / giấy tờ ----------
   const LENH_ANH = `You check photos for a house-for-sale listing. Photos are numbered in order. For EACH photo return:
-- "nguoi": true if ANY real person is visible, even partly, far away, masked, reflected in a mirror or window, or only a hand / foot (selfies included). Paintings, statues and TV screens do not count.
-- "mat_tien": true if the photo is taken from OUTSIDE looking at the front or elevation of a house or building: its gate, front door, shutter, balcony side or outer wall seen from the street or alley. Photos taken from inside a room, terrace or yard looking out are false. A lane, street or yard where no single house front is the subject is false.
-- "so_nha": true if a house-number plate, or a phone number / advertising sticker, can be read or guessed.
+- "nguoi": true if ANY real person is visible inside a home or building, even partly, far away, masked, reflected in a mirror, window or lift door, or only a hand / foot (selfies included). Also true outdoors if a person poses, is close to the camera or has a recognizable face. ONLY for outdoor public scenes (street, lane, park, courtyard): small passers-by or riders in the distance do not count. Paintings, statues and TV screens do not count.
+- "mat_tien": true if one particular house can be seen clearly from outside: its front, gate, door, shutter, balcony side or outer wall is the subject, is close to the camera, or fills a large part of the photo. False for photos taken from inside a room, terrace or yard looking out. False for WIDE views ALONG a lane or street where houses only line the sides and none stands out, for wide views of a park, lake or skyline, and for a large high-rise apartment tower (about 12 floors or more).
+- "so_nha": true if a house or room number plate, or a phone number / advertising sticker, can be read or guessed. For OUTDOOR photos also true if any sign, signboard, banner or shop name is clearly readable (tower names too). Tiny unreadable signs far away are fine.
 - "giay_to": true for documents, land certificates, maps, floor plans, screenshots.
-- "loai": one of phong_khach, phong_ngu, bep, wc, cau_thang, san_thuong, thang_may, gara, phong_trong, khac_trong_nha, mat_tien, ngoai_troi, nguoi, giay_to, kem
+- "loai": one of phong_khach, phong_ngu, bep, wc, cau_thang, san_thuong, thang_may, gara, phong_trong, khac_trong_nha, mat_tien, canh_quan (outdoor surroundings: street, lane, park, lake, high-rise tower), nguoi, giay_to, kem
 - "diem": 1-10, how attractive the photo is for a listing (bright, tidy, sharp = high).
 If unsure about "nguoi" or "mat_tien", answer true.
 Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_to":false,"loai":"bep","diem":7}], exactly one object per photo, same order.`;
   const MODEL_XEM = ['gemini-flash-lite-latest', 'gemini-flash-latest'], LO = 6;
-  const lyDoBo = (k) => k.nguoi || k.loai === 'nguoi' ? 'Có người' : k.mat_tien || k.loai === 'mat_tien' ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / SĐT' : k.giay_to || k.loai === 'giay_to' ? 'Giấy tờ' : '';
+  const lyDoBo = (k) => k.nguoi || k.loai === 'nguoi' ? 'Có người' : k.mat_tien || k.loai === 'mat_tien' ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / biển / SĐT' : k.giay_to || k.loai === 'giay_to' ? 'Giấy tờ' : '';
   function docKetQua(chu, n) {   // trả lời thiếu / sai dạng thì coi như CHƯA kiểm, không cho qua
     let a; try { a = JSON.parse(String(chu).replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '')); } catch { return null; }
     if (!Array.isArray(a)) a = a && (a.anh || a.photos); if (!Array.isArray(a) || a.length !== n) return null;
@@ -558,17 +558,18 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     }
     return ra;
   }
-  // ---------- LƯỢT KIỂM THỨ HAI (người dùng chốt 22/12): ảnh sắp đăng được xem LẠI TỪNG TẤM ở cỡ lớn, chỉ tìm người và cảnh ngoài đường ----------
+  // ---------- LƯỢT KIỂM THỨ HAI (người dùng chốt 22/12): ảnh sắp đăng được xem LẠI TỪNG TẤM ở cỡ lớn, tìm người, mặt tiền nhà, số nhà. Từ 23/12 ảnh phố, ngõ, công viên, toà cao tầng được dùng (loại canh_quan) nếu chụp RỘNG; nhìn rõ 1 nhà, cổng, cửa, mặt tiền, số nhà, biển thì bỏ ----------
   const LENH_KY = `Look at this ONE photo very carefully, corner by corner: doorways, windows, stairs, mirrors, glass, the far background, the photo edges.
 - "thay": in a few words, every human trace you can find and where. Empty string if none.
-- "nguoi": true if any real person is in the photo, even tiny, far away, from behind, half hidden, blurred, reflected, or only a hand, finger, arm, leg or foot (often at the edge, from the photographer). People inside framed pictures, paintings, statues, dolls and TV screens do not count.
-- "ngoai_duong": true if the photo was taken outside the property: street, alley, sidewalk, car park, public yard, or the outside of a house. Photos taken from inside a room, or on the home's own terrace, balcony, rooftop or walled yard are false, even if other houses can be seen.
+- "nguoi": if the photo was taken inside a home or building, true if any real person is in it, even tiny, far away, from behind, half hidden, blurred, reflected, or only a hand, finger, arm, leg or foot (often at the edge, from the photographer). If it is an outdoor public scene (street, lane, park, courtyard, high-rise towers), true only if a person poses, is close to the camera, has a recognizable face, or is the photographer; small passers-by and riders in the distance are false. People inside framed pictures, paintings, statues, dolls and TV screens do not count.
+- "mat_tien": true if one particular house can be seen clearly from outside: its front, gate, door, shutter or outer wall is the subject, is close to the camera, or fills a large part of the photo. False for photos taken inside or on the home's own terrace, balcony, rooftop or walled yard. False for WIDE views ALONG a lane or street where houses only line the sides and none stands out, for wide views of a park, lake or skyline, and for large high-rise apartment towers (about 12 floors or more).
+- "so_nha": true if a house number plate or an apartment / room number can be read. For OUTDOOR photos also true if any sign, signboard, banner, shop name, tower name or phone number is clearly readable; tiny unreadable signs far away are fine.
 If unsure, answer true.
-Return JSON only: {"thay":"","nguoi":false,"ngoai_duong":false}`;
+Return JSON only: {"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}`;
   function docKy(chu) {   // trả lời thiếu / sai dạng = CHƯA kiểm
     let k; try { k = JSON.parse(String(chu).replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '')); } catch { return null; }
     if (Array.isArray(k)) k = k.length === 1 ? k[0] : null;
-    return !k || typeof k.nguoi !== 'boolean' || typeof k.ngoai_duong !== 'boolean' ? null : { bo: k.nguoi ? 'Có người' : k.ngoai_duong ? 'Ảnh ngoài đường' : '' };
+    return !k || typeof k.nguoi !== 'boolean' || typeof k.mat_tien !== 'boolean' || typeof k.so_nha !== 'boolean' ? null : { bo: k.nguoi ? 'Có người' : k.mat_tien ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / biển' : '' };
   }
   async function xemKy(d, key, goi = fetch) { return hoiGemini(key, [{ inline_data: { mime_type: 'image/jpeg', data: d } }, { text: LENH_KY }], 0, goi, docKy); }
   // chọn ảnh rồi xem kỹ từng ảnh được chọn; ảnh nào hỏng thì loại, chọn ảnh khác thay và xem tiếp.
@@ -578,7 +579,7 @@ Return JSON only: {"thay":"","nguoi":false,"ngoai_duong":false}`;
     for (;;) {
       const ra = chon(kq), can = ra.filter(i => !xong.has(i)); if (!can.length) return { chon: ra, bo, loi };
       let v = 0; await Promise.all([0, 1, 2].map(async () => { while (v < can.length) { const i = can[v++];
-        try { const k = await soi(i); if (!k || typeof k.bo !== 'string') throw new Error('trả lời sai dạng'); if (k.bo) { kq[i].bo = k.bo; kq[i].loai = /người/.test(k.bo) ? 'nguoi' : 'ngoai_troi'; bo++; } }
+        try { const k = await soi(i); if (!k || typeof k.bo !== 'string') throw new Error('trả lời sai dạng'); if (k.bo) { kq[i].bo = k.bo; kq[i].loai = /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to'; bo++; } }
         catch (e) { loi = e.message; kq[i].chuaKy = kq[i].loai; kq[i].loai = 'ngoai_troi'; }
         xong.add(i); } }));
     }
@@ -586,9 +587,10 @@ Return JSON only: {"thay":"","nguoi":false,"ngoai_duong":false}`;
   // chọn ảnh đẹp nhất trong số ĐẠT, mỗi loại phòng 1 tấm trước, phòng khách làm bìa; trả về vị trí
   function chonAnh(kq, toiDa = 6) {
     const UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
-    const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && k.loai !== 'kem' && k.loai !== 'ngoai_troi' && k.diem >= 4).sort((a, b) => b.diem - a.diem), ra = [], dem = {};
+    const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && k.loai !== 'kem' && k.loai !== 'ngoai_troi' && k.diem >= 4).sort((a, b) => b.diem - a.diem), kv = u.filter(k => k.loai === 'canh_quan'), ra = [], dem = {};
     for (const l of UT) { const t = u.find(k => k.loai === l); if (t && ra.length < toiDa) { ra.push(t); dem[l] = 1; } }
-    for (const k of u) if (ra.length < toiDa && !ra.includes(k) && (dem[k.loai] || 0) < 2) { ra.push(k); dem[k.loai] = (dem[k.loai] || 0) + 1; }
+    for (const k of u) if (k.loai !== 'canh_quan' && ra.length < toiDa && !ra.includes(k) && (dem[k.loai] || 0) < 2) { ra.push(k); dem[k.loai] = (dem[k.loai] || 0) + 1; }
+    if (ra.length) for (const k of kv.slice(0, 2)) if (ra.length < toiDa) ra.push(k);   // ảnh khu vực: chỉ thêm khi đã có ảnh trong nhà, còn chỗ, tối đa 2, không làm bìa
     return ra.sort((a, b) => hang(a) - hang(b) || b.diem - a.diem).map(k => k.i);
   }
   // ⚠ những điều người duyệt phải tự kiểm. Căn có mục nào ở đây thì dù bật Tự động đăng cũng KHÔNG tự lên web (người dùng chốt 20/12)
@@ -613,7 +615,7 @@ Return JSON only: {"thay":"","nguoi":false,"ngoai_duong":false}`;
     if (pho && q && (!ten || ten === q)) L.push(`Tiêu đề chỉ có tên quận, chưa thấy tên đường. Nếu đúng là đường ${x.d} thì bỏ qua.`);
     if (/dừng|đã bán|đã chốt|đặt cọc/i.test(x.st || '')) L.push(`Kho ghi hiện trạng: ${x.st}.`);
     if (!x.soAnh) L.push('Kho không có ảnh nào dùng được. Để vậy thì web hiện ảnh minh họa.');
-    else if (!n.anh) L.push(nhan.length && nhan.every((k) => /^(?:Ngoài trời|Mặt tiền|Có người|Giấy tờ|Lộ số)/.test(k)) ? 'Chưa chọn ảnh nào: kho chỉ có ảnh ngoài trời nên máy không tự chọn. Tự chọn ảnh dùng được, hoặc để vậy thì web hiện ảnh minh họa.' : 'Chưa chọn ảnh nào. Để vậy thì web hiện ảnh minh họa.');
+    else if (!n.anh) L.push(nhan.length && nhan.every((k) => /^(?:Ngoài trời|Khu vực|Mặt tiền|Có người|Giấy tờ|Lộ số)/.test(k)) ? 'Chưa chọn ảnh nào: kho chỉ có ảnh ngoài trời nên máy không tự chọn. Tự chọn ảnh dùng được, hoặc để vậy thì web hiện ảnh minh họa.' : 'Chưa chọn ảnh nào. Để vậy thì web hiện ảnh minh họa.');
     else if (n.anh < 3) L.push(`Mới chọn ${n.anh} ảnh. Dưới 3 ảnh thì web thêm ảnh minh họa.`);
     if (n.chua) L.push(`${n.chua} ảnh đang chọn chưa lọc. Bấm “🔎 Kiểm và chọn ảnh”.`);
     if (tho.length < 60) L.push('Bài kho quá ngắn hoặc không có, bài đăng sẽ ít thông tin.');
