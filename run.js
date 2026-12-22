@@ -531,7 +531,7 @@ async function timTrenKho(tenWeb, goc, tai = taiAnh) {
 }
 const anhMat = async (...a) => (await timTrenKho(...a)).filter(i => i === -1).length;
 // Đổi luật chọn ảnh thì tăng số này: mọi căn đang có sẽ được xét lại từ toàn bộ ảnh kho, đúng 1 lần
-const LUAT_ANH = 'L2-';
+const LUAT_ANH = 'L3-';
 // kq (không bắt buộc): lui = số căn cũ được xét lại trong lần gọi này; điền thêm xem, thay, het (AI hết lượt), hong (căn lỗi, đừng thử lại trong lượt này)
 async function doiAnhTheoKho(ds, cfg, kq = {}) {
   kq.lui = kq.lui ?? (DON.coMa() ? 3 : 0);   // chưa có mã dọn ảnh thì khoan xét lại căn cũ, kẻo bị ghi là đã xong mà ảnh chưa dọn
