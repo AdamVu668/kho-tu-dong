@@ -104,6 +104,25 @@ async function aiLocAnh(buffers) {
   if (process.env.GEMINI_API_KEY) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); } catch (e) { console.log('  Gemini lỗi khi xem ảnh:', e.message); }
   return null;
 }
+// Lượt kiểm thứ hai: ảnh sắp chọn được xem lại từng tấm ở cỡ lớn. Lỗi liền 4 lần (hết lượt miễn phí) thì thôi hỏi trong lần chạy này; ảnh chưa xem kỹ KHÔNG được chọn.
+let kyLoi = 0;
+async function chonKy(nhan, buffers) {
+  const r = await CHUAN.locKy(nhan, chonAnh, async i => {
+    if (kyLoi >= 4) throw new Error('AI hết lượt');
+    const d = (await sharp(buffers[i]).rotate().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
+    let loi;
+    for (let lan = 0; lan < 2 && kyLoi < 4; lan++) try {
+      let k = null;
+      if (process.env.GEMINI_API_KEY) k = await CHUAN.xemKy(d, process.env.GEMINI_API_KEY);
+      else if (process.env.ANTHROPIC_API_KEY) { ai = ai || new Anthropic(); k = CHUAN.docKy(await hoiClaude(CHUAN.LENH_KY, [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } }, { type: 'text', text: 'Return JSON only.' }], 400)); }
+      if (!k) throw new Error('AI không trả lời'); kyLoi = 0; return k;
+    } catch (e) { loi = e; if (!lan) await sleep(20000); }
+    kyLoi++; throw loi || new Error('AI hết lượt');
+  });
+  if (r.bo) console.log(`  Lượt kiểm 2: loại thêm ${r.bo} ảnh có người / ngoài đường.`);
+  if (r.loi) console.log('  Lượt kiểm 2 chưa xem được hết ảnh:', r.loi);
+  return r;
+}
 // ảnh bị cấm dù AI xếp vào loại phòng nào (VD phòng khách có người) cũng chuyển sang loại bị bỏ
 const loaiKho = k => ({ ...k, loai: !k.bo ? k.loai : /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to' });
 async function hoiClaude(system, content, max) {
@@ -482,7 +501,8 @@ async function doiAnhTheoKho(ds, cfg) {
       if (y.tay) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' }); console.log('  ' + x.t + ': kho đổi ảnh, người dùng đã tự sửa → chỉ báo'); continue; }
       const xet = goc.slice(0, ANH_XET), nhan = await aiLocAnh(xet);
       if (!nhan) { console.log('  Chưa kiểm được ảnh, lượt sau làm tiếp.'); break; }
-      const chon = chonAnh(nhan); if (!chon.length) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh nhưng không có ảnh nào dùng được, web giữ ảnh cũ' }); continue; }
+      const ky = await chonKy(nhan, xet), chon = ky.chon; if (ky.loi) { console.log('  Chưa kiểm kỹ được ảnh, lượt sau làm tiếp.'); break; }
+      if (!chon.length) { await gui({ viec: 'bao', nd: 'Kho đổi ảnh nhưng không có ảnh nào dùng được, web giữ ảnh cũ' }); continue; }
       const images = [];
       for (const i of chon.concat(xet.map((_, i) => i).filter(i => !chon.includes(i)))) { if (nhan[i].bo) continue;
         images.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(xet[i], cfg.sang !== false)).toString('base64'), chon: chon.includes(i), nhan: `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` }); }
@@ -564,7 +584,7 @@ const chay = async () => {
       const goc = [];
       for (const u of x.anh) { try { goc.push(await taiAnh(u)); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); } }
       const nhan = await aiLocAnh(goc);
-      const thuTu = nhan ? chonAnh(nhan) : [];   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
+      const thuTu = nhan ? (await chonKy(nhan, goc)).chon : [];   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
       if (!nhan && goc.length) console.log('  CHƯA KIỂM được ảnh: không chọn ảnh nào, vào trang Đăng tin để tự chọn.');
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
       if (thuTu.length < 3) console.log(`  ${x.t}: chỉ có ${thuTu.length} ảnh đẹp, web sẽ thêm ảnh minh họa`);
@@ -603,7 +623,7 @@ const chay = async () => {
         try {
           const b = await xuLyAnh(goc[i], cfg.sang !== false);
           const chonAnhNay = thuTu.includes(i);
-          const ghiChu = nhan ? `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` : 'Chưa kiểm';
+          const ghiChu = nhan && nhan[i].chuaKy ? 'Chưa kiểm kỹ' : nhan ? `${TEN_LOAI[nhan[i].loai] || nhan[i].loai} · ${nhan[i].diem}` : 'Chưa kiểm';
           if (DRY) fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(anh.length + 1).padStart(2, '0')}-${chonAnhNay ? 'CHON' : 'khac'}-${(ghiChu || 'x').replace(/[^\w]+/g, '_')}.jpg`), b);
           anh.push({ data: 'data:image/jpeg;base64,' + b.toString('base64'), chon: chonAnhNay, nhan: ghiChu });
         } catch (e) { console.log('  bỏ 1 ảnh:', e.message); }
@@ -632,4 +652,4 @@ const chay = async () => {
 };
 if (require.main === module) chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { dauAnh, anhMat, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { dauAnh, anhMat, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });

@@ -558,6 +558,31 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     }
     return ra;
   }
+  // ---------- LƯỢT KIỂM THỨ HAI (người dùng chốt 22/12): ảnh sắp đăng được xem LẠI TỪNG TẤM ở cỡ lớn, chỉ tìm người và cảnh ngoài đường ----------
+  const LENH_KY = `Look at this ONE photo very carefully, corner by corner: doorways, windows, stairs, mirrors, glass, the far background, the photo edges.
+- "thay": in a few words, every human trace you can find and where. Empty string if none.
+- "nguoi": true if any real person is in the photo, even tiny, far away, from behind, half hidden, blurred, reflected, or only a hand, finger, arm, leg or foot (often at the edge, from the photographer). People inside framed pictures, paintings, statues, dolls and TV screens do not count.
+- "ngoai_duong": true if the photo was taken outside the property: street, alley, sidewalk, car park, public yard, or the outside of a house. Photos taken from inside a room, or on the home's own terrace, balcony, rooftop or walled yard are false, even if other houses can be seen.
+If unsure, answer true.
+Return JSON only: {"thay":"","nguoi":false,"ngoai_duong":false}`;
+  function docKy(chu) {   // trả lời thiếu / sai dạng = CHƯA kiểm
+    let k; try { k = JSON.parse(String(chu).replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '')); } catch { return null; }
+    if (Array.isArray(k)) k = k.length === 1 ? k[0] : null;
+    return !k || typeof k.nguoi !== 'boolean' || typeof k.ngoai_duong !== 'boolean' ? null : { bo: k.nguoi ? 'Có người' : k.ngoai_duong ? 'Ảnh ngoài đường' : '' };
+  }
+  async function xemKy(d, key, goi = fetch) { return hoiGemini(key, [{ inline_data: { mime_type: 'image/jpeg', data: d } }, { text: LENH_KY }], 0, goi, docKy); }
+  // chọn ảnh rồi xem kỹ từng ảnh được chọn; ảnh nào hỏng thì loại, chọn ảnh khác thay và xem tiếp.
+  // kq: kết quả lượt 1 (được sửa tại chỗ); chon(kq) → vị trí; soi(i) → {bo}, ném lỗi nếu chưa kiểm được (ảnh đó KHÔNG được chọn, ghi chuaKy)
+  async function locKy(kq, chon, soi) {
+    let loi = '', bo = 0; const xong = new Set();
+    for (;;) {
+      const ra = chon(kq), can = ra.filter(i => !xong.has(i)); if (!can.length) return { chon: ra, bo, loi };
+      let v = 0; await Promise.all([0, 1, 2].map(async () => { while (v < can.length) { const i = can[v++];
+        try { const k = await soi(i); if (!k || typeof k.bo !== 'string') throw new Error('trả lời sai dạng'); if (k.bo) { kq[i].bo = k.bo; kq[i].loai = /người/.test(k.bo) ? 'nguoi' : 'ngoai_troi'; bo++; } }
+        catch (e) { loi = e.message; kq[i].chuaKy = kq[i].loai; kq[i].loai = 'ngoai_troi'; }
+        xong.add(i); } }));
+    }
+  }
   // chọn ảnh đẹp nhất trong số ĐẠT, mỗi loại phòng 1 tấm trước, phòng khách làm bìa; trả về vị trí
   function chonAnh(kq, toiDa = 6) {
     const UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
@@ -594,7 +619,7 @@ Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_t
     if (tho.length < 60) L.push('Bài kho quá ngắn hoặc không có, bài đăng sẽ ít thông tin.');
     return L;
   }
-  return { canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, lyDoBo, LENH_ANH };
+  return { canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, locKy, lyDoBo, LENH_ANH };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;
