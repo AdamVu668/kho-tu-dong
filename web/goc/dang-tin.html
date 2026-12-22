@@ -1079,7 +1079,7 @@ $("#pendList").addEventListener("input", e => { const card = e.target.closest(".
   if(e.target.matches(".ktg,.kp,.kt")) veXem(card);
 });
 // ảnh dự phòng có người đã bỏ: Google không có lệnh bỏ khỏi danh sách, ảnh ở Thùng rác vẫn còn hiện → ẩn ở đây (dấu của id, không ghi id)
-const ANH_BO = new Set(["zalbde","1cyy49o","17yle7n","673b9u"]);
+const ANH_BO = new Set(["zalbde","1cyy49o","17yle7n","673b9u","iicfxy","ueubli","ay4s2n"]);
 const dauId = id => { let n = 2166136261; for(const c of id) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return (n>>>0).toString(36); };
 function pendCard(x){
   x.imgs = x.imgs.filter(i=>!ANH_BO.has(dauId(i))); x.more = (x.more||[]).filter(i=>!ANH_BO.has(dauId(i)));
