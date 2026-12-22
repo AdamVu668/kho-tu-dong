@@ -1150,7 +1150,7 @@ $("#pendList").onclick = async e => {
   const ok = e.target.closest("[data-ok]"), rej = e.target.closest("[data-rej]"); if(!ok && !rej) return;
   if(ok){
     const s = SEL[card.dataset.id]||[];
-    if(s.some(i=>!KQ[i]) && !card.querySelector(".tay").checked){ ok.disabled = true; ok.textContent = "Đang kiểm ảnh…"; await kiemCard(card, false); ok.disabled = false; ok.textContent = "Đăng lên web";
+    if(s.some(i=>!KQ[i] || !KQ[i].ky) && !card.querySelector(".tay").checked){   /* ảnh máy lấy từ trước chỉ qua lượt 1: xem kỹ lại rồi mới cho đăng */  ok.disabled = true; ok.textContent = "Đang kiểm ảnh…"; await kiemCard(card, false); ok.disabled = false; ok.textContent = "Đăng lên web";
       if(SEL[card.dataset.id].some(i=>!KQ[i])){ card.querySelector(".kq").scrollIntoView({block:"center"}); return; } }
     const G = KG[card.dataset.id], kt0 = card.querySelector(".kt"), kb0 = card.querySelector(".kb"), kd0 = card.querySelector(".kd"), S = CHUAN.sachBai(kb0.value, {cat:G.info.cat, feats:G.info.feats, tho:G.src}), st = boLap(CHUAN.sachTen(kt0.value, G.info.cat)), sd = boLap(CHUAN.sachMoTa(kd0.value, G.info.cat));
     const doi = S.bo.length || st!==boLap(kt0.value.trim()) || sd!==boLap(kd0.value.trim()); kb0.value = S.bai; if(st) kt0.value = st; kd0.value = sd;
