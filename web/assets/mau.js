@@ -32,10 +32,19 @@ function anhPho(x) {
   const p = Object.keys(PHO).find(k => String(x.t || '').normalize('NFC').endsWith(' ' + k)); if (!p || (x.d && PHO[p][0] !== x.d)) return [];
   const L = PHO[p].slice(1).filter(([, id]) => id !== x.id && !(x.trung || []).includes(id)); return L.length ? [url('anh-tuyen-pho/' + L[String(x.id).charCodeAt(String(x.id).length - 1) % L.length][0] + '.jpg')] : [];
 }
-const nhanMH = (a) => /anh-tuyen-pho/.test(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
+// 🏬 ẢNH MẶT PHỐ dựng theo bản đồ (người dùng duyệt 23/12): CHỈ nhà mặt phố, mỗi phố 1 ảnh dùng chung, xếp sau ảnh thật, nhãn "Ảnh minh họa". Nhà trong ngõ không dùng.
+// Phố nào ảnh thật của tin đã chụp rõ (PHO) thì không cần. Thêm phố: cong-cu/web-hoang-hiep/anh-tuyen-pho/ban-do (dung-anh.js, xem ảnh, rồi xuat-ai.js)
+const MAT_PHO = { 'Chùa Láng|Đống Đa': 'mp-chua-lang', 'Hào Nam|Đống Đa': 'mp-hao-nam-pho', 'Xã Đàn|Đống Đa': 'mp-xa-dan', 'Sơn Tây|Ba Đình': 'mp-son-tay' };
+function anhMatPho(x) {
+  if (x.type !== 'Mặt phố') return [];
+  const k = Object.keys(MAT_PHO).find(k => { const [p, q] = k.split('|'); return q === x.d && new RegExp('mặt phố ' + p + '$', 'iu').test(String(x.t || '').normalize('NFC')); });
+  return k ? [url('anh-tuyen-pho/' + MAT_PHO[k] + '.jpg')] : [];
+}
+const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-)/.test(a);
+const nhanMH = (a) => laAnhPho(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
-  if (so <= 0) return [];
-  const duong = anhPho(x); if (duong.length) return [...duong, ...nhaTuongTu(x, so - 1)];
+  const mp = anhMatPho(x); if (so <= 0) return mp;   // đủ ảnh thật thì vẫn thêm 1 ảnh phố ở cuối
+  const duong = anhPho(x).concat(mp).slice(0, 1); if (duong.length) return [...duong, ...nhaTuongTu(x, so - 1)];
   return nhaTuongTu(x, so);
 }
 function nhaTuongTu(x, so) {
@@ -128,7 +137,7 @@ function thanTin(x, ds) {
   <div class="gallery ph-${esc(x.cat)}" data-gallery>
     <img class="g-main" src="${esc(hinh[0][0])}" alt="${esc(hinh[0][2] ? nhanMH(hinh[0][0]) : x.t)}" referrerpolicy="no-referrer"><span class="mh"${hinh[0][2] ? '' : ' hidden'}>${nhanMH(hinh[0][0])}</span>
     ${hinh.length > 1 ? `<div class="thumbs">${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ` data-mh="${nhanMH(a)}"` : ''} aria-label="${mh ? nhanMH(a) : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
-    ${x.anh.length < 3 ? `<p class="mh-note">${hinh.some(h => /anh-tuyen-pho/.test(h[0])) ? 'Ảnh tuyến phố minh họa là ảnh thật chụp ở phố này, không phải ngõ của căn nhà. ' : ''}${hinh.some(h => h[2] && !/anh-tuyen-pho/.test(h[0])) ? 'Ảnh có chữ “Ảnh minh họa” là ảnh nhà tương tự, không phải ảnh chụp căn này. ' : ''} Anh chị liên hệ để xem nhà thực tế.</p>` : ''}
+    ${hinh.some(h => h[2]) ? `<p class="mh-note">${hinh.some(h => laAnhPho(h[0])) ? 'Ảnh tuyến phố minh họa là ảnh thật chụp ở phố này, không phải ngõ của căn nhà. ' : ''}${hinh.some(h => h[2] && !laAnhPho(h[0])) ? 'Ảnh có chữ “Ảnh minh họa” chỉ để tham khảo, không phải ảnh chụp căn này. ' : ''}${hinh.some(h => /mp-son-tay/.test(h[0])) ? 'Ảnh phố Sơn Tây đã chỉnh sửa từ ảnh của Phan Minh Tuấn, <a href="https://commons.wikimedia.org/wiki/File:Ph%E1%BB%91_S%C6%A1n_T%C3%A2y,_H%C3%A0_N%E1%BB%99i_001.JPG" rel="nofollow noopener" target="_blank">Wikimedia Commons</a>, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>. ' : ''} Anh chị liên hệ để xem nhà thực tế.</p>` : ''}
   </div>
   <div class="detail-grid">
     <div>
