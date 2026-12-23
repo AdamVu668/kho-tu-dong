@@ -1,0 +1,21 @@
+name: Thử gộp kiểm ảnh
+
+# Chỉ chạy khi bấm tay: so cách xem 6 ảnh một lần với xem từng tấm bằng Gemini thật. Chỉ đọc kho, không ghi gì lên web.
+on: { workflow_dispatch: {} }
+concurrency: { group: kho, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: package.json }
+      - run: npm install --no-audit --no-fund
+      - name: So hai cách
+        env:
+          KNP_USER: ${{ secrets.KNP_USER }}
+          KNP_PASS: ${{ secrets.KNP_PASS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node thu-gop.js

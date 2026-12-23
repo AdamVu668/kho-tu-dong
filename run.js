@@ -136,26 +136,29 @@ async function aiLocAnh(buffers) {
   }
   if (process.env.GEMINI_API_KEY) for (let lan = 0; lan < 2; lan++) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); }
     catch (e) {
-      console.log('  Gemini lỗi khi xem ảnh:', e.message); if (!laHet(e)) break;
+      console.log('  Gemini lỗi khi xem ảnh:', e.message); ghiHan(e); if (!laHet(e)) break;
       if (lan) hetAI = true; else await sleep(65000);      // có thể chỉ hết lượt của phút này: đợi hơn 1 phút hỏi lại, vẫn hết mới coi là hết lượt ngày
     }
   return null;
 }
 // Lượt kiểm thứ hai: ảnh sắp chọn được xem lại từng tấm ở cỡ lớn. Lỗi liền 4 lần (hết lượt miễn phí) thì thôi hỏi trong lần chạy này; ảnh chưa xem kỹ KHÔNG được chọn.
 let kyLoi = 0;
+const GOP_KY = process.env.GOP_KY === '1';      // xem kỹ 6 ảnh một lần: chỉ bật khi thu-gop.js với AI thật cho thấy không sót hơn xem từng tấm
+let daGhiHan = false; const ghiHan = e => { if (!daGhiHan && e && e.han && e.han.length) { daGhiHan = true; console.log('  Hạn mức Google báo: ' + e.han.join('; ')); } };
+const cho1280 = async b => (await sharp(b).rotate().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
 async function chonKy(nhan, buffers) {
   const r = await CHUAN.locKy(nhan, chonAnh, async i => {
     if (kyLoi >= 4) throw new Error('AI hết lượt');
-    const d = (await sharp(buffers[i]).rotate().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
+    const d = await cho1280(buffers[i]);
     let loi;
     for (let lan = 0; lan < 2 && kyLoi < 4; lan++) try {
       let k = null;
       if (process.env.GEMINI_API_KEY) k = await CHUAN.xemKy(d, process.env.GEMINI_API_KEY);
       else if (process.env.ANTHROPIC_API_KEY) { ai = ai || new Anthropic(); k = CHUAN.docKy(await hoiClaude(CHUAN.LENH_KY, [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } }, { type: 'text', text: 'Return JSON only.' }], 400)); }
       if (!k) throw new Error('AI không trả lời'); kyLoi = 0; return k;
-    } catch (e) { loi = e; if (!lan) await sleep(20000); }
+    } catch (e) { loi = e; ghiHan(e); if (!lan) await sleep(20000); }
     kyLoi++; throw loi || new Error('AI hết lượt');
-  });
+  }, GOP_KY && process.env.GEMINI_API_KEY && kyLoi < 4 ? async lo => CHUAN.xemKyLo(await Promise.all(lo.map(i => cho1280(buffers[i]))), process.env.GEMINI_API_KEY) : null);
   if (r.bo) console.log(`  Lượt kiểm 2: loại thêm ${r.bo} ảnh có người / mặt tiền / số nhà.`);
   if (r.loi) console.log('  Lượt kiểm 2 chưa xem được hết ảnh:', r.loi);
   return r;

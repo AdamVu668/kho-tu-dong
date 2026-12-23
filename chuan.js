@@ -520,15 +520,20 @@ ${goc.slice(0, 3000)}`;
   }
   async function hoiGemini(key, parts, nhiet, goi, doc) {
     if (!key) throw Object.assign(new Error('Chưa có mã Gemini'), { thieuMa: true });
-    let loi = ''; for (const m of MODEL_XEM.concat(MODEL_XEM[0])) {
+    let loi = ''; const han = []; for (const m of MODEL_XEM.concat(MODEL_XEM[0])) {
       let r, j; try {
         r = await goi('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(45000), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: nhiet, responseMimeType: 'application/json' } }) }); j = await r.json();
       } catch (e) { loi = e.name === 'TimeoutError' ? 'Google trả lời quá lâu' : 'không kết nối được Google'; continue; }
       if (r.status === 401 || r.status === 403 || (r.status === 400 && /api[_ ]?key/i.test(JSON.stringify(j)))) throw Object.assign(new Error('Mã Gemini không đúng'), { thieuMa: true });
-      if (!r.ok) { loi = r.status === 429 ? 'mã Gemini hết lượt miễn phí, đợi 1 phút' : 'Google báo lỗi ' + r.status; continue; }
+      if (!r.ok) { loi = r.status === 429 ? 'mã Gemini hết lượt miễn phí, đợi 1 phút' : 'Google báo lỗi ' + r.status; if (r.status === 429) han.push(...docHan(j, m)); continue; }
       let k = null; try { k = doc(((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join('')); } catch {} if (k) return k; loi = 'Google trả lời sai dạng';
     }
-    throw new Error(loi);
+    throw Object.assign(new Error(loi), { han: [...new Set(han)] });
+  }
+  // Google báo đang chạm hạn mức nào: "gemini-…: 500 lượt/ngày" (chỉ để ghi nhật ký)
+  function docHan(j, m) {
+    const v = ((((j || {}).error || {}).details || []).find(d => /QuotaFailure/.test(d['@type'])) || {}).violations || [];
+    return v.map(x => `${(x.quotaDimensions || {}).model || m}: ${x.quotaValue || '?'} ${/token/i.test(x.quotaMetric || x.quotaId) ? 'token' : 'lượt'}/${/PerDay/i.test(x.quotaId) ? 'ngày' : 'phút'}`);
   }
   // ---------- 5. ẢNH: không người, không mặt tiền nhà, không lộ số nhà / giấy tờ ----------
   const LENH_ANH = `You check photos for a house-for-sale listing. Photos are numbered in order. For EACH photo return:
@@ -571,15 +576,28 @@ Return JSON only: {"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}`;
     if (Array.isArray(k)) k = k.length === 1 ? k[0] : null;
     return !k || typeof k.nguoi !== 'boolean' || typeof k.mat_tien !== 'boolean' || typeof k.so_nha !== 'boolean' ? null : { bo: k.nguoi ? 'Có người' : k.mat_tien ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / biển' : '' };
   }
+  // xem kỹ nhiều ảnh trong 1 lần hỏi, đỡ tốn lượt AI; thiếu / lệch 1 tấm là coi như chưa kiểm cả lô (người dùng đồng ý thử 23/12)
+  const LENH_KY_LO = LENH_KY.replace('Look at this ONE photo very carefully, corner by corner:', 'You get several photos, numbered in order. Judge EACH photo on its own, never from the others. Look at every single photo very carefully, corner by corner:')
+    .replace(/Return JSON only:.*$/, 'Return JSON only, exactly one object per photo, same order: [{"so":1,"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}]');
+  function docKyLo(chu, n) {
+    let a; try { a = JSON.parse(String(chu).replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '')); } catch { return null; }
+    if (!Array.isArray(a) || a.length !== n || a.some((k, i) => !k || +k.so !== i + 1)) return null;
+    const r = a.map(k => docKy(JSON.stringify(k))); return r.every(Boolean) ? r : null;
+  }
+  async function xemKyLo(ds, key, goi = fetch) {
+    return hoiGemini(key, ds.flatMap((d, i) => [{ text: `Photo ${i + 1}:` }, { inline_data: { mime_type: 'image/jpeg', data: d } }]).concat({ text: LENH_KY_LO }), 0, goi, (t) => docKyLo(t, ds.length));
+  }
   async function xemKy(d, key, goi = fetch) { return hoiGemini(key, [{ inline_data: { mime_type: 'image/jpeg', data: d } }, { text: LENH_KY }], 0, goi, docKy); }
   // chọn ảnh rồi xem kỹ từng ảnh được chọn; ảnh nào hỏng thì loại, chọn ảnh khác thay và xem tiếp.
   // kq: kết quả lượt 1 (được sửa tại chỗ); chon(kq) → vị trí; soi(i) → {bo}, ném lỗi nếu chưa kiểm được (ảnh đó KHÔNG được chọn, ghi chuaKy)
-  async function locKy(kq, chon, soi) {
+  // soiLo (không bắt buộc): xem cả lô [vị trí] → [{bo}]; lô hỏng thì xem lại từng tấm bằng soi
+  async function locKy(kq, chon, soi, soiLo) {
     let loi = '', bo = 0; const xong = new Set();
     for (;;) {
       const ra = chon(kq), can = ra.filter(i => !xong.has(i)); if (!can.length) return { chon: ra, bo, loi };
+      const san = new Map(); if (soiLo && can.length > 1) for (let i = 0; i < can.length; i += LO) { const lo = can.slice(i, i + LO); try { const k = await soiLo(lo); if (Array.isArray(k) && k.length === lo.length) lo.forEach((x, j) => san.set(x, k[j])); } catch (e) {} }
       let v = 0; await Promise.all([0, 1, 2].map(async () => { while (v < can.length) { const i = can[v++];
-        try { const k = await soi(i); if (!k || typeof k.bo !== 'string') throw new Error('trả lời sai dạng'); if (k.bo) { kq[i].bo = k.bo; kq[i].loai = /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to'; bo++; } }
+        try { const k = san.get(i) || await soi(i); if (!k || typeof k.bo !== 'string') throw new Error('trả lời sai dạng'); if (k.bo) { kq[i].bo = k.bo; kq[i].loai = /người/.test(k.bo) ? 'nguoi' : /Mặt tiền/.test(k.bo) ? 'mat_tien' : 'giay_to'; bo++; } }
         catch (e) { loi = e.message; kq[i].chuaKy = kq[i].loai; kq[i].loai = 'ngoai_troi'; }
         xong.add(i); } }));
     }
@@ -625,7 +643,7 @@ Return JSON only: {"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}`;
     if (tho.length < 60) L.push('Bài kho quá ngắn hoặc không có, bài đăng sẽ ít thông tin.');
     return L;
   }
-  return { hoiGemini, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, locKy, lyDoBo, LENH_ANH };
+  return { hoiGemini, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;
