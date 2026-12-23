@@ -1,0 +1,37 @@
+name: Kiểm mã AI
+
+# Mỗi sáng khoảng 8 giờ: mã nào hỏng / hết hạn thì mục đó báo đỏ, GitHub gửi thư cho chủ kho (7 ngày nhắc 1 lần tới khi thay mã). Không tạo ảnh, không ghi gì lên web.
+on:
+  schedule:
+    - cron: "53 0 * * *"
+  workflow_dispatch: {}
+permissions: { contents: read, actions: read }
+jobs:
+  kiem:
+    name: Mã ${{ matrix.ma.ten }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        ma:
+          - { id: cf, ten: Cloudflare }
+          - { id: gx, ten: Google Express }
+          - { id: hf, ten: Hugging Face }
+          - { id: gemini, ten: Gemini }
+          - { id: groq, ten: Groq }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Hỏi thử 1 câu
+        env:
+          CHI: ${{ matrix.ma.id }}
+          GH_TOKEN: ${{ github.token }}
+          CF_TOKEN: ${{ matrix.ma.id == 'cf' && secrets.CF_TOKEN || '' }}
+          CF_ACCOUNT: ${{ matrix.ma.id == 'cf' && secrets.CF_ACCOUNT || '' }}
+          GX_KEY: ${{ matrix.ma.id == 'gx' && secrets.GX_KEY || '' }}
+          HF_TOKEN: ${{ matrix.ma.id == 'hf' && secrets.HF_TOKEN || '' }}
+          GEMINI_API_KEY: ${{ matrix.ma.id == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+          GROQ_KEY: ${{ matrix.ma.id == 'groq' && secrets.GROQ_KEY || '' }}
+        run: node kiem-ma-ai.js
