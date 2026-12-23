@@ -59,4 +59,5 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CF_ACCOUNT }}
           GX_KEY: ${{ secrets.GX_KEY }}              # dự phòng khi Cloudflare hết lượt; chưa có thì bỏ qua
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CLOUDINARY_URL: ${{ secrets.CLOUDINARY_URL }}      # nguồn cuối, chỉ xoá đồ thừa
         run: node run.js
