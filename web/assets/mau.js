@@ -15,19 +15,25 @@ const zaloHref = s => 'https://zalo.me/' + String(s).replace(/\D/g, '');
 const co = (u, c) => /lh3\.googleusercontent\.com/.test(u) ? u.replace(/=[^/=]*$/, '') + '=' + c : u;
 const LOAI = [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể'], ['chothue', 'Cho thuê']], TEN_LOAI = Object.fromEntries(LOAI);
 const giaMoi = (t, x) => x.cat !== 'chothue' && x.price > 0 ? t.replace(/(Giá chào\s+)\d+(?:[.,]\d+)?(?=\s*tỷ)/giu, (m, d) => d + String(x.price).replace('.', ',')) : t;   // đổi giá: câu "Giá chào" theo ô Giá
-// Tin dưới 3 ảnh thật: bù ảnh minh họa AI cho đủ 3 (người dùng chốt 23/12), hợp loại nhà, luôn ghi rõ "Ảnh minh họa". Ảnh ở web/anh-minh-hoa; tấm đầu mỗi bộ dùng làm bìa khi tin không có ảnh thật
-// {r} = dáng nhà theo dài x rộng (người dùng chốt 23/12): dài = diện tích ÷ mặt tiền; vuong (sâu dưới 1,8 lần mặt tiền), vua, dai (từ 3,2 lần). Bán đất CHỈ dùng ảnh lô đất, không lấy ảnh nhà
-const MINH_HOA = { nha: ['nha-{r}-khach', 'nha-{r}-ngu', 'nha-{r}-bep'], matpho: ['matpho-{r}-tret', 'nha-{r}-khach', 'nha-{r}-ngu'], dat: ['dat-{r}-truoc', 'dat-{r}-cheo', 'dat-{r}-cao'],
-  canho: ['canho-khach', 'canho-ngu', 'canho-khu'], tapthe: ['tapthe-khach', 'tapthe-ngu', 'tapthe-cay'], ccmn: ['ccmn-phong', 'ccmn-ban', 'ccmn-hanh'], vp: ['vp-ban', 'vp-hop', 'vp-phong'],
-  khachsan: ['khachsan-phong', 'khachsan-sanh', 'khachsan-doi'], bietthu: ['bietthu-khach', 'bietthu-ngu', 'bietthu-vuon'] };
-// AI dựng lại từ chính ảnh bị loại của căn đó (giữ hình dáng, bố cục; bỏ người, biển, số nhà): dùng trước bộ chung. Số = số tấm can-<mã>-<n>.jpg
-const RIENG = { DDNP8557: 2, DDNP9026: 1, DDNP4016: 1, DDNP1256: 1 };
-const dang = x => { const r = x.front && x.area ? x.area / x.front / x.front : 2.5; return r < 1.8 ? 'vuong' : r < 3.2 ? 'vua' : 'dai'; };
+// Tin dưới 3 ảnh thật: bù cho đủ 3 bằng ẢNH THẬT, mới, đẹp, gọn của nhà tương tự trong kho (người dùng chốt 23/12, thay cho ảnh AI), luôn ghi rõ "Ảnh minh họa". Ảnh ở web/anh-minh-hoa
+// mỗi bộ: [diện tích, giá, mã căn cho ảnh, tên ảnh]. Bán đất CHỈ dùng ảnh lô đất, không lấy ảnh nhà
+const MAU = {
+  nha: [[19, 4.2, 'DDNP2914', 'nha-01 nha-02 nha-03'], [14.3, 2.6, 'DDNP1450', 'nha-04 nha-05'], [23, 6.7, 'DDNP8933', 'nha-06 nha-07 nha-08'], [38, 10.1, 'DDNP3686', 'nha-09 nha-10 nha-11'], [35, 12.7, 'CGNP2460', 'nha-12 nha-13 nha-14'], [38, 8.5, 'BTLNP9691', 'nha-15 nha-16 nha-17'], [35.5, 9.1, 'BTLNP3925', 'nha-18 nha-19'], [53, 9.7, 'DDNP3682', 'nha-20 nha-21 nha-22'], [43, 8.5, 'THNP6906', 'nha-23 nha-24 nha-25'], [46, 24.1, 'DDNP9201', 'nha-26 nha-27 nha-28'], [47, 10.1, 'CGNP8699', 'nha-29 nha-30 nha-31'], [43, 13.8, 'TXNP1324', 'nha-32 nha-33'], [45, 13.3, 'BDNP3418', 'nha-34 nha-35 nha-36'], [48, 14.7, 'DDNP9740', 'nha-37 nha-38 nha-39'], [88, 43.2, 'BDNP7793', 'nha-40 nha-41 nha-42'], [50, 21.6, 'DDNP8017', 'nha-43 nha-44 nha-45']],
+  matpho: [[107, 60.7, 'TXNP7221 CGNP7327 DDNP9263', 'matpho-46 matpho-47 matpho-48'], [109, 63.7, 'DDNP4195 DDNP8017', 'matpho-49 nha-44 nha-43'], [45, 13.3, 'BDNP3418', 'nha-34 nha-35 nha-36'], [71, 28.5, 'DDNP1157', 'matpho-50 matpho-51 matpho-52']],
+  ccmn: [[47, 13.7, 'DDNP4552', 'ccmn-53 ccmn-54 ccmn-55'], [48, 8.8, 'BTLNP6633', 'ccmn-56 ccmn-57'], [115, 34.3, 'DDNP9095', 'ccmn-58 ccmn-59 ccmn-60'], [52.7, 13.3, 'DDNP4867', 'ccmn-61 ccmn-62 ccmn-63'], [95, 34.8, 'DDNP8811', 'ccmn-64 ccmn-65 ccmn-66']],
+  canho: [[57, 3.4, 'LBCC8953', 'canho-67 canho-68 canho-69'], [62, 5.3, 'HDCC3196', 'canho-70 canho-71 canho-72'], [86.3, 4.5, 'NTLCC3483', 'canho-73 canho-74'], [68, 6.2, 'CGCC7082', 'canho-75 canho-76 canho-77'], [96, 10, 'BTLCC5930', 'canho-78 canho-79'], [68, 5.7, 'TXCC8984', 'canho-80 canho-81']],
+  tapthe: [[60, 3.9, 'DDTT4722', 'tapthe-82 tapthe-83 tapthe-84']],
+  khachsan: [[180, 34.3, 'HKNP1697', 'khachsan-85 khachsan-86 khachsan-87']],
+  dat: [[75, 9.4, 'HDNP9086 DDNP7447', 'dat-88 dat-89 dat-90']] };
 function minhHoa(x, so = 3 - x.anh.length) {
   if (so <= 0) return [];
-  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /văn phòng|kho xưởng/i.test(t) ? 'vp' : /khách sạn/i.test(t) ? 'khachsan' : /biệt thự|liền kề/i.test(t) ? 'bietthu' : /mặt phố/i.test(t) ? 'matpho' : /^đất/i.test(t) && /^(đất|nhà cấp 4)(?!\p{L})/iu.test(x.t) ? 'dat' : 'nha';
-  const rieng = Array.from({ length: RIENG[x.id] || 0 }, (_, i) => 'can-' + x.id + '-' + (i + 1));
-  return rieng.concat(MINH_HOA[b].map(k => k.replace('{r}', dang(x)))).slice(0, so).map(k => url('anh-minh-hoa/' + k + '.jpg'));
+  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /khách sạn/i.test(t) ? 'khachsan' : /mặt phố|văn phòng|kho xưởng/i.test(t) ? 'matpho' : /^đất/i.test(t) && /^(đất|nhà cấp 4)(?!\p{L})/iu.test(x.t) ? 'dat' : 'nha';
+  // gần diện tích và giá nhất đứng trước; 3 bộ gần nhất thì chọn theo mã căn để các tin không trùng ảnh nhau
+  const lech = (a, m) => a > 0 && m > 0 ? Math.abs(Math.log(a / m)) : .3, cua = m => m[2].split(' ').some(k => k === x.id || (x.trung || []).includes(k));
+  const L = MAU[b].filter(m => b === 'dat' || !cua(m)).sort((p, q) => lech(x.area, p[0]) + lech(x.price, p[1]) / 2 - lech(x.area, q[0]) - lech(x.price, q[1]) / 2);
+  const n = Math.min(3, L.length), i = n ? [...String(x.id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) % n : 0;
+  let anh = [...L.slice(i, i + 1), ...L.slice(0, i), ...L.slice(i + 1)].flatMap(m => m[3].split(' ')); if (b === 'dat' && cua(MAU.dat[0])) anh = anh.slice(x.id === 'DDNP7447' ? 0 : 2);
+  return [...new Set(anh)].slice(0, so).map(k => url('anh-minh-hoa/' + k + '.jpg'));
 }
 function docPhong(x) {
   if (x.cat !== 'chungcu' && x.cat !== 'tapthe') return '';
