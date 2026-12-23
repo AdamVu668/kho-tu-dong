@@ -23,6 +23,8 @@ const ANH_XET = 30;             // số ảnh tối đa đưa AI xem mỗi căn 
 const ANH_GUI = 14;             // số ảnh tối đa gửi về Google (ảnh chọn + ảnh dự phòng)
 const CAM_LECH = 5;             // vân ảnh lệch tới mức này coi là cùng một ảnh đã bị xoá
 const SO_TRANG = 10;            // số trang tối đa (tab Tin mới nhất)
+const NGAY_LAI = 2;             // đọc lại thêm 2 ngày trước: căn bị để lại vì AI hết lượt vẫn được làm tiếp
+const LUI_MAX = 3;              // mỗi lượt xen giữa chỉ lấy tối đa 3 căn cũ, để dành lượt AI cho căn mới (người dùng chốt 23/12)
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';  // rẻ nhất; muốn chính xác hơn: secret AI_MODEL = claude-sonnet-5-5
 const MOI_TRANG = 30;
 const DRY = process.env.DRY_RUN === '1';
@@ -116,8 +118,10 @@ const CHUAN = require('./chuan.js');   // luật soạn bài theo phân khúc + 
 let ai = null;
 const tokenDung = { vao: 0, ra: 0 };
 // Claude trước (nếu có khoá), lỗi thì sang Gemini miễn phí. Cả hai không kiểm được → trả null: KHÔNG ảnh nào được chọn đăng.
+let hetAI = false;      // Gemini hết lượt miễn phí trong lần chạy này: căn chưa làm thì để lại lượt sau, không đẩy sang Duyệt kho
+const laHet = e => /hết lượt/.test(String(e && e.message || e || ''));
 async function aiLocAnh(buffers) {
-  if (!buffers.length) return null;
+  if (!buffers.length || hetAI) return null;
   const nho = [];
   for (const b of buffers) nho.push((await sharp(b).rotate().resize({ width: 640, height: 640, fit: 'inside' }).jpeg({ quality: 72 }).toBuffer()).toString('base64'));
   if (process.env.ANTHROPIC_API_KEY) {
@@ -130,7 +134,11 @@ async function aiLocAnh(buffers) {
       console.log('  AI trả lời ảnh sai dạng, hỏi lại.');
     } catch (e) { console.log('  Claude lỗi khi xem ảnh:', e.status || '', e.message); if (e.status && e.status !== 429 && e.status < 500) break; await sleep(4000); }
   }
-  if (process.env.GEMINI_API_KEY) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); } catch (e) { console.log('  Gemini lỗi khi xem ảnh:', e.message); }
+  if (process.env.GEMINI_API_KEY) for (let lan = 0; lan < 2; lan++) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); }
+    catch (e) {
+      console.log('  Gemini lỗi khi xem ảnh:', e.message); if (!laHet(e)) break;
+      if (lan) hetAI = true; else await sleep(65000);      // có thể chỉ hết lượt của phút này: đợi hơn 1 phút hỏi lại, vẫn hết mới coi là hết lượt ngày
+    }
   return null;
 }
 // Lượt kiểm thứ hai: ảnh sắp chọn được xem lại từng tấm ở cỡ lớn. Lỗi liền 4 lần (hết lượt miễn phí) thì thôi hỏi trong lần chạy này; ảnh chưa xem kỹ KHÔNG được chọn.
@@ -540,7 +548,8 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
   const r = await sheet({ action: 'khoAnhXem', items: [...tim.values()].map(x => ({ id: x.id, dau: LUAT_ANH + dauAnh(x) })) });
   if (!r.ok || !Array.isArray(r.ds)) { console.log('Đổi ảnh theo kho: Google chưa có mã mới, bỏ qua.'); return 0; }
   let n = 0;
-  for (const y of r.ds) {
+  const vua = y => (tim.get(String(y.id)) || {}).vuaLam ? 0 : 1;      // căn vừa thêm ghi dấu trước, phòng khi AI hết lượt giữa chừng
+  for (const y of r.ds.sort((a, b) => vua(a) - vua(b))) {
     const x = tim.get(String(y.id)); if (!x) continue; const dau = LUAT_ANH + dauAnh(x), gui = async b => { const k = await sheet({ action: 'khoAnhDoi', id: x.id, dau, ...b }); if (!k.ok) kq.hong.add(x.id); return k; };
     kq.xem++;
     try {
@@ -586,28 +595,34 @@ async function soatAnh(toiDa = 60) {
 /* ---------- Chạy ---------- */
 // "dd/MM/yyyy HH:mm:ss" hoặc "dd/MM/yyyy, HH:mm:ss" → mốc thời gian
 const thoiGian = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2})?:?(\d{2})?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], (+m[4] || 0) - 7, +m[5] || 0) : 0; };
+// lượt Cloudflare tính lại lúc 7 giờ sáng: từ 20 giờ tới trước 7 giờ mới dùng phần còn thừa cho căn cũ
+const gioThua = (d = new Date()) => { const g = (d.getUTCHours() + 7) % 24; return g >= 20 || g < 7; };
+// lượt Gemini tính lại lúc nửa đêm giờ Mỹ (15 giờ Việt Nam, mùa hè 14 giờ): chỉ 3 tiếng cuối trước đó mới dùng phần còn thừa để lấy căn cũ
+const gioLui = (d = new Date()) => +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(d) >= 21;
 const chay = async () => {
   const kq = { added: 0, updated: 0, removed: 0, skipped: 0 };
   let cfg = { max: 15, districts: [], kind: 'moi' };
   try {
     if (!DRY) { cfg = await sheet({ action: 'khoConfig', force: true, from: 'run' }); if (!cfg.ok) throw new Error(cfg.error); }
     else { cfg.max = +process.env.DRY_MAX || 3; cfg.kind = process.env.DRY_KIND || 'moi'; cfg.luiCon = 3; cfg.luiPage = +process.env.DRY_PAGE || 3; }
-    kq.kind = cfg.kind || 'moi';
+    kq.kind = cfg.kind || 'moi'; const lui = kq.kind === 'lui';
+    if (lui && !DRY) cfg.luiCon = gioLui() ? Math.min(cfg.luiCon || LUI_MAX, LUI_MAX) : 0;      // 0: lượt này chỉ cập nhật giá, hiện trạng
     const kho = await moKho();
     console.log('Đã kết nối kho.', kq.kind === 'lui' ? `Chưa đến giờ hẹn → đăng lùi bài cũ (tối đa ${cfg.luiCon} căn, từ trang ${cfg.luiPage}).` : 'Đến giờ hẹn → lấy bài mới nhất.');
     let all = [], ngayMoi = '', trangLui = cfg.luiPage || 1, het = false;
     if (kq.kind === 'moi') {
-      // Tab "Tin mới nhất": lấy hết bài của NGÀY MỚI NHẤT trên kho (bài đầu tiên thuộc ngày nào thì lấy cả ngày đó)
+      // Tab "Tin mới nhất": lấy hết bài của ngày mới nhất trên kho và NGAY_LAI ngày trước đó (căn đã có thì Google tự bỏ qua), mới nhất đứng đầu
+      let tu = '';
       for (let p = 1; p <= SO_TRANG; p++) {
         const l = await search(kho, p, 'created_desc');
         if (!l.length) break;
-        if (!ngayMoi) ngayMoi = ngayCua(l[0]);
-        const cungNgay = l.filter(x => ngayCua(x) === ngayMoi);
+        if (!ngayMoi) { ngayMoi = ngayCua(l[0]); tu = ngayMoi && new Date(Date.parse(ngayMoi) - NGAY_LAI * 864e5).toISOString().slice(0, 10); }
+        const cungNgay = l.filter(x => ngayCua(x) >= tu);
         all = all.concat(cungNgay);
         if (cungNgay.length < l.length || l.length < MOI_TRANG) break;
         await sleep(800);
       }
-      console.log(`Tab Tin mới nhất: ngày ${ngayMoi.split('-').reverse().join('/')} có ${all.length} bài.`);
+      console.log(`Tab Tin mới nhất: từ ${tu.split('-').reverse().join('/')} tới ${ngayMoi.split('-').reverse().join('/')} có ${all.length} bài.`);
     }
     // Tin có cập nhật gần đây (đổi giá, đổi hiện trạng, đã bán...): đọc tới khi gặp tin cũ hơn lần đồng bộ trước (tối đa 10 trang)
     let capNhat = [];
@@ -656,7 +671,11 @@ const chay = async () => {
       const goc = [];
       for (const u of x.anh) { try { goc.push(await taiAnh(u)); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); } }
       const nhan = await aiLocAnh(goc); if (nhan) await boAnhCam(nhan, goc);
-      const thuTu = nhan ? (await chonKy(nhan, goc)).chon : [];   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
+      const ky = nhan && !hetAI ? await chonKy(nhan, goc) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
+      if (hetAI && goc.length) {   // hết lượt thật: dừng ở đây, căn này và các căn sau để nguyên trên kho, lượt sau lấy lại
+        console.log(`Gemini hết lượt miễn phí: để lại ${lam.length - lam.indexOf(x)} căn, có lượt thì máy tự làm tiếp.`); if (lui) trangLui = cfg.luiPage || 1; break;
+      }
+      const thuTu = ky.chon;   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
       if (!nhan && goc.length) console.log('  CHƯA KIỂM được ảnh: không chọn ảnh nào, vào trang Đăng tin để tự chọn.');
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
       if (thuTu.length < 3) console.log(`  ${x.t}: chỉ có ${thuTu.length} ảnh đẹp, web sẽ thêm ảnh minh họa`);
@@ -688,9 +707,10 @@ const chay = async () => {
       else if (x.cat !== 'chungcu') x.t = CHUAN.sachTen(x.t, x.cat) || x.t;
       else if (tin.toa !== x.info.toa) { x.t = 'Căn hộ ' + tin.t; x.info = { ...x.info, t: tin.t, toa: tin.toa }; }   // "T22" là tầng, không phải tên toà
       x.bai = await soanBai(x); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
-      const anh = [];
+      const anh = []; let chuaDon = false;
       if (nhan) {
-        const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = await donBo(nhan, goc, thuTu, cfg);
+        const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = lui && !gioThua() ? { sua: new Map(), het: DON.coMa() } : await donBo(nhan, goc, thuTu, cfg);
+        chuaDon = !!don.het;      // Cloudflare hết lượt, hoặc căn cũ lấy ban ngày: lên web bằng ảnh gốc đã lọc, đêm "Soát ảnh căn cũ" dọn sau
         anh.push(...await goiAnh(nhan, goc, thuTu, don.sua, cfg, coNguoi));
       } else for (const b of goc.slice(0, ANH_GUI)) { try { anh.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(b, cfg.sang !== false)).toString('base64'), chon: false, nhan: 'Chưa kiểm' }); } catch (e) { console.log('  bỏ 1 ảnh:', e.message); } }
       if (DRY) anh.forEach((a, n) => fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(n + 1).padStart(2, '0')}-${a.chon ? 'CHON' : 'khac'}-${a.nhan.replace(/[^\p{L}\d]+/gu, '_')}.jpg`), Buffer.from(a.data.split(',')[1], 'base64')));
@@ -703,7 +723,7 @@ const chay = async () => {
       const { anh: _, anhTat: _t, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });
-      if (r.ok) x.vuaLam = !!nhan && !nhan.some(k => k.chuaKy);
+      if (r.ok) { x.vuaLam = !!nhan && !chuaDon && !nhan.some(k => k.chuaKy); x.choDem = chuaDon; }
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
       else if (!r.ok) console.log('  lỗi:', r.error);
       loiCan = 0;
@@ -711,7 +731,8 @@ const chay = async () => {
       console.log(`  ${x.t}: bỏ qua, để lượt sau: ${e.message}`); if (++loiCan >= 3) throw e;
     }
     // căn mới vừa thêm cũng ghi dấu ảnh ở lượt này (bảng trống dấu → so → chỉ nhớ)
-    if (!DRY) try { const n = await doiAnhTheoKho(daDoc, cfg); if (n) console.log(`Đổi ảnh theo kho: ${n} căn`); } catch (e) { console.log('Đổi ảnh theo kho lỗi:', e.message); }
+    // căn cũ đổi luật ảnh thì để máy soát ban đêm làm (lui: 0), ban ngày dành lượt AI cho căn mới
+    if (!DRY) try { const n = await doiAnhTheoKho(daDoc.filter(x => !x.choDem), cfg, { lui: 0 }); if (n) console.log(`Đổi ảnh theo kho: ${n} căn`); } catch (e) { console.log('Đổi ảnh theo kho lỗi:', e.message); }
     console.log('Xong:', JSON.stringify(kq), `| AI dùng ${tokenDung.vao} token vào, ${tokenDung.ra} token ra (${AI_MODEL})`);
     if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' ? trangLui : undefined, luiHet: het });
   } catch (e) {
@@ -723,4 +744,4 @@ const chay = async () => {
 };
 if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { gioThua, gioLui, datLaiAI: () => { hetAI = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
