@@ -51,10 +51,8 @@ jobs:
           KNP_PASS: ${{ secrets.KNP_PASS }}
           SHEET_URL: ${{ secrets.SHEET_URL }}
           KHO_KEY: ${{ secrets.KHO_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_KEY: ${{ secrets.GROQ_KEY }}              # viết bài, để dành lượt Gemini cho lọc ảnh; chưa có thì Gemini viết như cũ
-          AI_MODEL: ${{ secrets.AI_MODEL }}
           CF_TOKEN: ${{ secrets.CF_TOKEN }}          # dọn ảnh nhà cũ, bừa bộn; chưa có thì bỏ qua
           CF_ACCOUNT: ${{ secrets.CF_ACCOUNT }}
           GX_KEY: ${{ secrets.GX_KEY }}              # dự phòng khi Cloudflare hết lượt; chưa có thì bỏ qua
