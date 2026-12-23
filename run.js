@@ -182,7 +182,7 @@ async function chonKy(nhan, buffers) {
     if (k.bo) { const l = await xem(b); if (l.bo) return k; cuu++; if ((l.vung || []).length) { const c = await goLo(b, l.vung); if (c) { buffers[i] = c; return { bo: '' }; } return k; } }
     buffers[i] = b; return { bo: '' };
   };
-  const soi = async i => { if (!daSoi.has(i)) daSoi.set(i, await xuLyLo(i, await xem(buffers[i]))); return daSoi.get(i); };
+  const soi = async i => { if (!daSoi.has(i)) { const k = await xem(buffers[i]), r = await xuLyLo(i, k); daSoi.set(i, k.tho ? { ...r, tho: true } : r); } return daSoi.get(i); };
   const soiLo = GOP_KY && process.env.GEMINI_API_KEY && kyLoi < 4 ? async lo => { const cu = lo.every(i => daSoi.has(i)) ? lo.map(i => daSoi.get(i)) : await CHUAN.xemKyLo(await Promise.all(lo.map(i => cho1280(buffers[i]))), process.env.GEMINI_API_KEY); const ra = []; for (let j = 0; j < lo.length; j++) { if (!daSoi.has(lo[j])) daSoi.set(lo[j], await xuLyLo(lo[j], cu[j])); ra.push(daSoi.get(lo[j])); } return ra; } : null;
   let r = await CHUAN.locKy(nhan, chonAnh, soi, soiLo);
   // còn ít ảnh: thử cứu tối đa 3 tấm bị loại ngay từ lượt 1 vì lộ số nhà, biển, người… (ảnh đã từng bị xoá thì không)
@@ -825,7 +825,7 @@ const chay = async () => {
       const tin = CHUAN.sachTin({ ...x.info, kho: 1, duong: x.duong });
       if (x.cat === 'tapthe') { x.t = tin.t; x.info = { ...x.info, t: tin.t, duAn: tin.duAn, toa: '' }; }
       else if (x.cat !== 'chungcu') x.t = CHUAN.sachTen(x.t, x.cat) || x.t;
-      else if (tin.toa !== x.info.toa) { x.t = 'Căn hộ ' + tin.t; x.info = { ...x.info, t: tin.t, toa: tin.toa }; }   // "T22" là tầng, không phải tên toà
+      else if (tin.toa !== x.info.toa) { x.t = 'Căn hộ ' + tin.t.replace(/^(căn hộ|chung cư)\s*/i, ''); x.info = { ...x.info, t: tin.t, toa: tin.toa }; }   // "T22" là tầng, không phải tên toà
       x.bai = await soanBai(x); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
       const anh = []; let chuaDon = false;
       if (nhan) {
