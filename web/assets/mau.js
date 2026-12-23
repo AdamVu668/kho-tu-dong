@@ -16,12 +16,18 @@ const co = (u, c) => /lh3\.googleusercontent\.com/.test(u) ? u.replace(/=[^/=]*$
 const LOAI = [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể'], ['chothue', 'Cho thuê']], TEN_LOAI = Object.fromEntries(LOAI);
 const giaMoi = (t, x) => x.cat !== 'chothue' && x.price > 0 ? t.replace(/(Giá chào\s+)\d+(?:[.,]\d+)?(?=\s*tỷ)/giu, (m, d) => d + String(x.price).replace('.', ',')) : t;   // đổi giá: câu "Giá chào" theo ô Giá
 // Tin dưới 3 ảnh thật: bù ảnh minh họa AI cho đủ 3 (người dùng chốt 23/12), hợp loại nhà, luôn ghi rõ "Ảnh minh họa". Ảnh ở web/anh-minh-hoa; tấm đầu mỗi bộ dùng làm bìa khi tin không có ảnh thật
-const MINH_HOA = { nha: ['khach', 'ngu', 'bep'], canho: ['khach', 'ngu', 'khu'], tapthe: ['khach', 'ngu', 'cay'], ccmn: ['phong', 'ban', 'hanh'], vp: ['ban', 'hop', 'phong'],
-  matpho: ['khach', 'tret', 'ngu'], khachsan: ['phong', 'sanh', 'doi'], bietthu: ['khach', 'ngu', 'vuon'], dat: ['duong', 'cay', 'ho'] };
+// {r} = dáng nhà theo dài x rộng (người dùng chốt 23/12): dài = diện tích ÷ mặt tiền; vuong (sâu dưới 1,8 lần mặt tiền), vua, dai (từ 3,2 lần). Bán đất CHỈ dùng ảnh lô đất, không lấy ảnh nhà
+const MINH_HOA = { nha: ['nha-{r}-khach', 'nha-{r}-ngu', 'nha-{r}-bep'], matpho: ['matpho-{r}-tret', 'nha-{r}-khach', 'nha-{r}-ngu'], dat: ['dat-{r}-truoc', 'dat-{r}-cheo', 'dat-{r}-cao'],
+  canho: ['canho-khach', 'canho-ngu', 'canho-khu'], tapthe: ['tapthe-khach', 'tapthe-ngu', 'tapthe-cay'], ccmn: ['ccmn-phong', 'ccmn-ban', 'ccmn-hanh'], vp: ['vp-ban', 'vp-hop', 'vp-phong'],
+  khachsan: ['khachsan-phong', 'khachsan-sanh', 'khachsan-doi'], bietthu: ['bietthu-khach', 'bietthu-ngu', 'bietthu-vuon'] };
+// AI dựng lại từ chính ảnh bị loại của căn đó (giữ hình dáng, bố cục; bỏ người, biển, số nhà): dùng trước bộ chung. Số = số tấm can-<mã>-<n>.jpg
+const RIENG = { DDNP8557: 2, DDNP9026: 1, DDNP4016: 1, DDNP1256: 1 };
+const dang = x => { const r = x.front && x.area ? x.area / x.front / x.front : 2.5; return r < 1.8 ? 'vuong' : r < 3.2 ? 'vua' : 'dai'; };
 function minhHoa(x, so = 3 - x.anh.length) {
   if (so <= 0) return [];
-  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /văn phòng|kho xưởng/i.test(t) ? 'vp' : /khách sạn/i.test(t) ? 'khachsan' : /biệt thự|liền kề/i.test(t) ? 'bietthu' : /mặt phố/i.test(t) ? 'matpho' : /^đất/i.test(t) && !/cấp 4/i.test(x.t) ? 'dat' : 'nha';
-  return MINH_HOA[b].slice(0, so).map(k => url('anh-minh-hoa/' + b + '-' + k + '.jpg'));
+  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /văn phòng|kho xưởng/i.test(t) ? 'vp' : /khách sạn/i.test(t) ? 'khachsan' : /biệt thự|liền kề/i.test(t) ? 'bietthu' : /mặt phố/i.test(t) ? 'matpho' : /^đất/i.test(t) && /^(đất|nhà cấp 4)(?!\p{L})/iu.test(x.t) ? 'dat' : 'nha';
+  const rieng = Array.from({ length: RIENG[x.id] || 0 }, (_, i) => 'can-' + x.id + '-' + (i + 1));
+  return rieng.concat(MINH_HOA[b].map(k => k.replace('{r}', dang(x)))).slice(0, so).map(k => url('anh-minh-hoa/' + k + '.jpg'));
 }
 function docPhong(x) {
   if (x.cat !== 'chungcu' && x.cat !== 'tapthe') return '';

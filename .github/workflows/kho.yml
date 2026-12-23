@@ -56,4 +56,6 @@ jobs:
           AI_MODEL: ${{ secrets.AI_MODEL }}
           CF_TOKEN: ${{ secrets.CF_TOKEN }}          # dọn ảnh nhà cũ, bừa bộn; chưa có thì bỏ qua
           CF_ACCOUNT: ${{ secrets.CF_ACCOUNT }}
+          GX_KEY: ${{ secrets.GX_KEY }}              # dự phòng khi Cloudflare hết lượt; chưa có thì bỏ qua
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: node run.js

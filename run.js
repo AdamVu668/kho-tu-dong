@@ -647,7 +647,7 @@ async function thieuAnh(ds) {
   } catch (e) { console.log('Chưa đọc được danh sách căn thiếu ảnh:', e.message); return []; }
 }
 async function soatAnh(toiDa = 60) {
-  if (!DON.coMa()) throw new Error('Chưa dán CF_TOKEN và CF_ACCOUNT vào Settings → Secrets → Actions');
+  if (!DON.coMa()) throw new Error('Chưa dán mã sửa ảnh (CF_TOKEN và CF_ACCOUNT, hoặc GX_KEY, HF_TOKEN) vào Settings → Secrets → Actions');
   const batDau = Date.now(), phut = () => (Date.now() - batDau) / 60e3, kho = await moKho(), ds = new Map(); let p = 1;
   for (; p <= 400 && phut() < 12; p++) { const l = await search(kho, p, 'created_desc'); for (const x of l.map(parse)) if (x) ds.set(x.id, x); if (!l.length) break; await sleep(600); }
   kho.close(); console.log(`Đã đọc ${p - 1} trang kho, ${ds.size} căn.`);

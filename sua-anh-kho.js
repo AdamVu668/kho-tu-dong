@@ -4,7 +4,11 @@
    Chưa có CF_TOKEN / CF_ACCOUNT (secret trên GitHub) thì bỏ qua, ảnh đi như cũ. */
 const sharp = require('sharp');
 const CF = 'https://api.cloudflare.com/client/v4/accounts/', MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
-const coMa = () => !!(process.env.CF_TOKEN && process.env.CF_ACCOUNT && process.env.GEMINI_API_KEY);
+// Thứ tự nguồn (người dùng chốt 23/12): Cloudflare (nhanh, hơn 90 lượt/ngày) → Google Express (GX_KEY, giới hạn theo phút) → Hugging Face (HF_TOKEN, 8 lượt/ngày). Thiếu mã nào thì bỏ qua nguồn đó
+const coCF = () => !!(process.env.CF_TOKEN && process.env.CF_ACCOUNT), coGX = () => !!process.env.GX_KEY, coHF = () => !!process.env.HF_TOKEN;
+const coMa = () => !!((coCF() || coGX() || coHF()) && process.env.GEMINI_API_KEY);
+const GX = 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-image:generateContent', HF = 'https://black-forest-labs-flux-2-klein-4b.hf.space';
+const HET = {}; let gxLoi = 0, gxCho = 20e3;
 const BUA_SUA = 3;      // phòng mới, đẹp: bừa từ mức này (0-10) mới nhờ AI dọn đồ; gọn rồi thì chỉ làm sáng ấm ở run.js
 let het = false, daGoi = 0;      // hết lượt miễn phí thì thôi hỏi trong lần chạy này
 
@@ -46,6 +50,43 @@ Return JSON only: {"cua":false,"mat":false,"them":false,"vatlieu":false,"meo":fa
 const O_SO = ['cua', 'mat', 'them', 'vatlieu', 'meo', 'nguoi', 'trang'];
 const docSo = chu => { let k = JSON.parse(String(chu).replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '')); if (Array.isArray(k)) k = k[0]; if (!k || O_SO.some(o => typeof k[o] !== 'boolean')) return null; return { hong: O_SO.filter(o => k[o]), loi: String(k.loi || '') }; };
 
+const vuaCo = async (b, m) => { if (b.length < 1000) throw new Error('nguồn sửa ảnh không trả về ảnh'); return sharp(b).resize(m.width, m.height, { fit: 'cover' }).jpeg({ quality: 80, mozjpeg: true, progressive: true }).toBuffer(); };
+const hetNguon = (id, chu) => { HET[id] = true; return new Error(chu); };
+async function goiGX(buf, lenh) {
+  const m = await sharp(buf).metadata(), du = (await sharp(buf).resize(1280, 1280, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer()).toString('base64');
+  for (let lan = 0; ; lan++) {
+    let r, j; daGoi++;
+    try { r = await fetch(GX, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GX_KEY.trim() }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: du } }, { text: lenh }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: '1K' } } }), signal: AbortSignal.timeout(90e3) }); j = await r.json().catch(() => ({})); }
+    catch (e) { throw new Error('Google không trả lời'); }
+    if (r.ok) { gxLoi = 0; const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought && p.inlineData && p.inlineData.data).pop(); if (!a) throw new Error('Google không trả về ảnh'); return vuaCo(Buffer.from(a.inlineData.data, 'base64'), m); }
+    if ([401, 403].includes(r.status) || /api key/i.test(((j.error || {}).message) || '')) throw hetNguon('gx', 'Mã Google Express không đúng hoặc đã hết 90 ngày');
+    if (r.status !== 429) throw new Error('Google báo lỗi ' + r.status);
+    if (lan || ++gxLoi >= 3) { if (gxLoi >= 3) throw hetNguon('gx', 'Google hết lượt lúc này'); throw new Error('Google đang giới hạn theo phút'); }   // 3 ảnh liền hết lượt thì thôi, kẻo cả lượt chạy chỉ ngồi chờ
+    await new Promise(k => setTimeout(k, gxCho));
+  }
+}
+async function goiHF(buf, lenh) {
+  const m = await sharp(buf).metadata(), H = { Authorization: 'Bearer ' + process.env.HF_TOKEN.trim() }, q = Math.min(1, 1024 / Math.max(m.width, m.height)), co = v => Math.max(256, Math.round(v * q / 16) * 16);
+  const goi = async (u, o = {}, ms = 60e3) => { const r = await fetch(u, { ...o, headers: { ...H, ...(o.headers || {}) }, signal: AbortSignal.timeout(ms) }); if ([401, 403].includes(r.status)) throw hetNguon('hf', 'Mã Hugging Face không đúng'); if (!r.ok) throw new Error('Hugging Face đang bận ' + r.status); return r; };
+  daGoi++;
+  const ham = ((await (await goi(HF + '/config')).json()).dependencies || []).find(d => d.api_name === 'infer'); if (!ham) throw hetNguon('hf', 'Hugging Face đã đổi trang sửa ảnh');
+  const f = new FormData(); f.append('files', new Blob([buf], { type: 'image/jpeg' }), 'anh.jpg'); const tep = (await (await goi(HF + '/gradio_api/upload', { method: 'POST', body: f })).json())[0], phien = Math.random().toString(36).slice(2, 13);
+  await goi(HF + '/gradio_api/queue/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn_index: ham.id, session_hash: phien, data: [lenh, [{ image: { path: tep, meta: { _type: 'gradio.FileData' } }, caption: null }], 'Distilled (4 steps)', 0, true, co(m.width), co(m.height), 4, 1, false] }) });
+  const dong = (await (await goi(HF + '/gradio_api/queue/data?session_hash=' + phien, {}, 120e3)).text()).split('\n').filter(l => /"process_completed"/.test(l)).pop(); let o = {}; try { o = JSON.parse(dong.replace(/^data: */, '')); } catch {}
+  if (!o.success) { if (/quota|runs limit|exceeded/i.test(JSON.stringify(o.output || ''))) throw hetNguon('hf', 'Hugging Face hết lượt miễn phí hôm nay'); throw new Error('Hugging Face chưa sửa được ảnh này'); }
+  const url = (/"url": ?"([^"]+)"/.exec(JSON.stringify(o.output)) || [])[1]; if (!url || new URL(url).origin !== HF) throw new Error('Hugging Face không trả về ảnh');
+  return vuaCo(Buffer.from(await (await goi(url)).arrayBuffer()), m);
+}
+// Thử lần lượt từng nguồn; mọi nguồn đều hết lượt thì mới coi là hết (run.js để căn đó đêm sau dọn tiếp)
+async function goiAnhAI(buf, lenh) {
+  let cuoi = null;
+  for (const [id, co, goi] of [['cf', coCF, goiCF], ['gx', coGX, goiGX], ['hf', coHF, goiHF]]) {
+    if (!co() || HET[id]) continue;
+    try { return await goi(buf, lenh); } catch (e) { cuoi = e; }
+  }
+  het = [['cf', coCF], ['gx', coGX], ['hf', coHF]].every(([id, co]) => !co() || HET[id]);
+  throw cuoi || new Error('Các nguồn sửa ảnh đều hết lượt');
+}
 async function goiCF(buf, lenh) {
   const m = await sharp(buf).metadata(), q = 1024 / Math.max(m.width, m.height), co = v => String(Math.max(256, Math.round(v * q / 16) * 16));
   const vao = await sharp(buf).resize(511, 511, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 95 }).toBuffer();   // Cloudflare chỉ nhận ảnh vào dưới 512 điểm
@@ -56,8 +97,8 @@ async function goiCF(buf, lenh) {
     catch (e) { if (lan) throw new Error('Cloudflare không trả lời'); continue; }
     const b = Buffer.from((j.result || {}).image || '', 'base64'); if (r.ok && b.length > 1000) return sharp(b).resize(m.width, m.height, { fit: 'inside' }).sharpen({ sigma: .7 }).jpeg({ quality: 80, mozjpeg: true, progressive: true }).toBuffer();
     const e = (j.errors || [])[0] || {};
-    if (e.code === 3036 || /daily free allocation/i.test(e.message || '')) { het = true; throw new Error('Cloudflare hết lượt miễn phí hôm nay'); }
-    if ([401, 403, 404].includes(r.status)) { het = true; throw new Error('Mã Cloudflare trên GitHub chưa đúng hoặc thiếu quyền Workers AI'); }
+    if (e.code === 3036 || /daily free allocation/i.test(e.message || '')) throw hetNguon('cf', 'Cloudflare hết lượt miễn phí hôm nay');
+    if ([401, 403, 404].includes(r.status)) throw hetNguon('cf', 'Mã Cloudflare trên GitHub chưa đúng hoặc thiếu quyền Workers AI');
     if (lan) throw new Error('Cloudflare báo lỗi ' + r.status);
     await new Promise(k => setTimeout(k, 4000));
   }
@@ -75,7 +116,7 @@ async function donAnh(anh, CHUAN, { log = console.log } = {}) {
   for (const x of can) {
     let tranh = '';
     for (let lan = 0; lan < 2 && !het; lan++) try {
-      const b = await goiCF(x.buf, lenhDon(x.k, x.nguoi, tranh)), s = await CHUAN.hoiGemini(key, [{ text: 'Photo 1:' }, await nho(x.buf), { text: 'Photo 2:' }, await nho(b), { text: LENH_SO }], 0, fetch, docSo);
+      const b = await goiAnhAI(x.buf, lenhDon(x.k, x.nguoi, tranh)), s = await CHUAN.hoiGemini(key, [{ text: 'Photo 1:' }, await nho(x.buf), { text: 'Photo 2:' }, await nho(b), { text: LENH_SO }], 0, fetch, docSo);
       if (s.hong.length) { tranh = s.loi; bo++; continue; }
       if (x.nguoi) { const k = await CHUAN.xemKy((await nho(b, 1280)).inline_data.data, key); if (!k || k.bo) { tranh = 'any person'; bo++; continue; } }
       sua.set(x.i, b); break;
@@ -86,4 +127,4 @@ async function donAnh(anh, CHUAN, { log = console.log } = {}) {
   if (can.length) log(`  Dọn ảnh: cần ${can.length}, dùng được ${sua.size}, bỏ ${bo} bản AI làm lệch.`);
   return { sua, hong, het };      // hong: ảnh cũ mà AI dọn không đạt, run.js bỏ bớt để bài không lẫn ảnh mới ảnh cũ
 }
-module.exports = { donAnh, coMa, lenhDon, docTa, docSo, LENH_TA, LENH_SO, daGoi: () => daGoi, datLai: () => { het = false; daGoi = 0; } };
+module.exports = { donAnh, coMa, lenhDon, docTa, docSo, LENH_TA, LENH_SO, daGoi: () => daGoi, datLai: (cho = 20e3) => { het = false; daGoi = 0; gxLoi = 0; gxCho = cho; for (const k in HET) delete HET[k]; }, goiAnhAI, HET };
