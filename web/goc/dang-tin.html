@@ -217,6 +217,9 @@ dialog.dl textarea,dialog.dl input[type=password],dialog.dl input[type=text],dia
 .row .ttl b{flex:1;min-width:0}
 .row .okho{flex:none;color:var(--blue);font-weight:800;font-size:13.5px;text-decoration:none;padding:2px 0 6px 10px;white-space:nowrap}
 .row .acts2 .lk{color:var(--blue)}
+#mineList .row{cursor:pointer}
+.row a.mo{color:inherit;text-decoration:none;flex:none}
+.row a.mo img{display:block}
 .tops .tp input{width:20px;height:20px;flex:none;accent-color:var(--red)}
 .topbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 0;font-size:13.5px}
 .topbar button{border:0;border-radius:999px;padding:7px 12px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;background:var(--fill);color:var(--text)}
@@ -1400,14 +1403,16 @@ $$(".tabs button").forEach(b=>b.onclick = () => {
 });
 let mineT = null;
 $("#mineQ").addEventListener("input", ()=>{ clearTimeout(mineT); mineT = setTimeout(loadMine, 450); });
+// bấm ảnh, tên bài: mở bài trên web để xem; bài đang ẩn không có trên web nên mở ra ở phần Sửa (người dùng nhắc 23/12)
+const moBai = (x, ruot) => x.ma && !x.hidden ? `<a class="mo" href="${WEB}#can/${encodeURIComponent(x.ma)}" target="_blank" rel="noopener">${ruot}</a>` : ruot;
 async function loadMine(){
   $("#mineList").innerHTML = `<p class="hint">Đang tải…</p>`;
   try{
     const j = await api({action:"mine", q:$("#mineQ").value.trim()}); if(!j.ok) throw new Error(j.error);
     $("#mineN").textContent = j.total ? `(${j.total})` : ""; MINE = j.items;
     $("#mineList").innerHTML = j.items.length ? j.items.map(x=>`<div class="row ${x.hidden?"off":""}" data-src="${x.src}" data-id="${esc(x.id)}">
-      ${x.img?`<img src="https://lh3.googleusercontent.com/d/${x.img}=w200" alt="">`:`<img alt="">`}
-      <div class="tx"><div class="ttl"><b>${esc(x.t)}</b>${x.src==="kho"?`<a class="okho" href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a>`:""}</div>${QT[x.ma]?`<span class="qt">👁 ${QT[x.ma].xem} xem · 📞 ${QT[x.ma].goi} gọi · Zalo ${QT[x.ma].zalo} (${STAT_DAYS===1?"hôm nay":STAT_DAYS+" ngày"})</span>`:""}<small>${esc(x.ma)} · ${esc(x.d)} · ${x.price===""?"Thỏa thuận":String(x.price).replace(".",",")}${x.hidden?" · đang ẩn":""}</small>
+      ${moBai(x, x.img?`<img src="https://lh3.googleusercontent.com/d/${x.img}=w200" alt="">`:`<img alt="">`)}
+      <div class="tx"><div class="ttl"><b>${moBai(x, esc(x.t))}</b>${x.src==="kho"?`<a class="okho" href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a>`:""}</div>${QT[x.ma]?`<span class="qt">👁 ${QT[x.ma].xem} xem · 📞 ${QT[x.ma].goi} gọi · Zalo ${QT[x.ma].zalo} (${STAT_DAYS===1?"hôm nay":STAT_DAYS+" ngày"})</span>`:""}<small>${esc(x.ma)} · ${esc(x.d)} · ${x.price===""?"Thỏa thuận":String(x.price).replace(".",",")}${x.hidden?" · đang ẩn":""}</small>
         ${x.src==="kho"&&(x.goc||x.diaChi)?`<span class="kinfo">${esc(gocTy(x.goc||x.diaChi))}</span>`:""}</div>
       <div class="acts2">${x.ma?`<button data-act="link" class="lk" data-ma="${esc(x.ma)}">🔗 Link</button>`:""}<button data-act="edit">Sửa</button><button data-act="hide" data-h="${x.hidden?0:1}">${x.hidden?"Hiện":"Ẩn"}</button><button data-act="del" class="del">Xoá</button></div></div>`).join("")
       + (j.total > j.items.length ? `<p class="hint">Đang hiện ${j.items.length}/${j.total} bài mới nhất. Gõ vào ô tìm để thấy bài cũ hơn.</p>` : "")
@@ -1415,7 +1420,8 @@ async function loadMine(){
   }catch(e){ $("#mineList").innerHTML = `<p class="msg err">${e.message||"Không tải được."}</p>`; }
 }
 $("#mineList").onclick = async e => {
-  const b = e.target.closest("[data-act]"); if(!b) return;
+  const b = e.target.closest("[data-act]");
+  if(!b){ const r = e.target.closest(".row"); if(!r || e.target.closest("a,.acts2")) return; const a = r.querySelector("a.mo"); return a ? a.click() : editPost(r.dataset.src, r.dataset.id); }
   const row = b.closest(".row"), src = row.dataset.src, id = row.dataset.id, act = b.dataset.act;
   if(act==="edit") return editPost(src, id);
   if(act==="link"){ if(await copyText(WEB + "#can/" + b.dataset.ma)){ b.textContent = "Đã copy ✓"; setTimeout(()=>b.textContent="🔗 Link", 2000); } return; }
