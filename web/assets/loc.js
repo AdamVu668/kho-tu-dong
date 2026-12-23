@@ -129,7 +129,21 @@
     const TT = { toa: 'tien phong thang goc oto mat phodi thue mt nt hau', pho: 'goc tien mat mt viahe thang ham kd view thue oto nt hau', nha: 'oto goc phodi mat gara thang mt view tien hau ongay nt kd thue', can: 'goc rooms view mat nt ongay bancong tien' }[loai].split(' ');
     return TT.map(k => ra[k]).filter(Boolean);
   }
+  const NHAN_OTO = /^\P{L}*ngõ (?:ô tô|oto)(?:\s*,\s*xe vào nhà thuận tiện)?\s*\.?\s*$/iu, XA_OTO = /(?:ra|cách|gần|sát|mặt|bước|đường|tới|đến|lý thuyết)[^.\n]{0,30}$/iu;
+  function laBaGac(nguon) {
+    const s = String(nguon || '').normalize('NFC').split('\n').filter((l, i) => !NHAN_OTO.test(l) && !/^\P{L}*(?:bán\s+)?nhà ngõ (?:ô tô|oto)/iu.test(l)).join('\n');
+    if (!/(?:3|ba) gác\s+(?:\p{L}+\s+){0,2}(?:đỗ|đậu|tránh|vào|đi)(?!\p{L})|(?<!\p{L})ngõ[^.\n]{0,40}(?:3|ba) gác/iu.test(s)) return false;
+    return ![...s.matchAll(/(?:ô tô|oto)\s+(?:\p{L}+\s+){0,1}(?:đỗ|đậu|vào|tránh|dừng)(?!\p{L})|(?<!\p{L})ngõ (?:ô tô|oto)(?!\p{L})/giu)].some(m => !XA_OTO.test(s.slice(Math.max(0, m.index - 45), m.index)));
+  }
+  function theoNgo(bai, nguon) {
+    if (!bai || !/ngõ (?:ô tô|oto)/iu.test(bai) || !laBaGac(nguon || bai)) return bai;
+    const H = (m, t) => m === m.toUpperCase() ? t.toUpperCase() : /^\p{Lu}/u.test(m) ? t[0].toUpperCase() + t.slice(1) : t;
+    let L = String(bai).normalize('NFC').split('\n').map(l => l.replace(/nhà ngõ (?:ô tô|oto)(?!\p{L})/giu, m => H(m, 'nhà riêng')));
+    const coGac = L.some(l => /(?:3|ba) gác/iu.test(l));
+    return L.filter(l => !(coGac && NHAN_OTO.test(l))).map(l => l.replace(/ngõ (?:ô tô|oto)(?!\p{L})/giu, (m, i) => XA_OTO.test(l.slice(0, i)) ? m : H(m, 'ngõ xe 3 gác')).replace(/(ngõ xe 3 gác),? (?:xe|ô tô) (?:vào|đỗ|đậu|tránh)[^.,;\n]*/giu, '$1')).join('\n');
+  }
   function khuon(bai, x) {
+    bai = theoNgo(bai);
     const L = chuanChu(bai).split('\n').map(l => l.trim()).filter(Boolean); if (L.length < 3) return L.length ? dauCong(L.join('\n')) : ''; x = x || {};
     if (/^\+ (?:Diện tích|Giá)/mu.test(L.join('\n')) && /^\+ Giá/mu.test(L.join('\n')) && /^\+ Pháp lý/u.test(L[L.length - 1])) return dauCong(L.join('\n'));
     const boD = (l) => l.replace(/^\+\s*/, ''), iG = L.findIndex((l, i) => i && /(?:^|\.\s+|\+\s)Giá (?:chào|thuê|:|bán)[^\n]*$/u.test(l) && l.length < 220); if (iG < 0 || !/^(?:Bán|Cho thuê|Sang nhượng)/iu.test(L[0])) return dauCong(L.join('\n'));
@@ -150,7 +164,7 @@
     return bo ? ra.replace(/\n{3,}/g, '\n\n').trim() : ra;
   }
   const laNoiBo = (dong) => sachDong(String(dong || '').normalize('NFC'), false) === null;
-  const api = { sach, boIcon, dauCong, chuanChu, khuon, diemManh, quyUoc, laNoiBo, laTapThe, boTenKhu };
+  const api = { sach, boIcon, dauCong, chuanChu, khuon, diemManh, theoNgo, laBaGac, quyUoc, laNoiBo, laTapThe, boTenKhu };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.LocBai = api;
 })(typeof window === 'object' ? window : this);
 (() => {
@@ -164,7 +178,7 @@ const TANG = /,?\s*(?:ở\s*)?(?<!\p{L})(?:tầng|lầu)\s*(?:số\s*)?(?:\d+(?:
 const lap = s => { let t; do { t = s; s = s.replace(/(^|[^\p{L}\p{N}])((?:[\p{L}\p{N}]+[ \t]+){0,2}[\p{L}\p{N}]+)[ \t]+\2(?![\p{L}\p{N}])/giu, '$1$2'); } while (s !== t); return s; };
 const hoa = s => s.replace(/^([^\p{L}\d]*)(\p{Ll})/u, (_, a, c) => a + c.toUpperCase());
 window.LOC_TIN = {
-  khuon: L.khuon, chuanChu: L.chuanChu,
+  khuon: L.khuon, theoNgo: L.theoNgo, laBaGac: L.laBaGac, chuanChu: L.chuanChu,
   ten(t, cat) {
     t = lap(String(t || '').normalize('NFC').trim());
     if (cat === 'tapthe') { t = L.boTenKhu(t, true).replace(/^(?:căn hộ\s+)?tập thể\s*/iu, '').trim(); return ('Tập thể ' + t).trim(); }
