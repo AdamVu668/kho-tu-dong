@@ -71,6 +71,7 @@ function tuBang(ds) {
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim();
+    x.t = BO.tenPho(x.t); if (x.cat === 'nhapho') x.t = BO.loGocTen(x.t, x.bai);   // tên phố đúng, có lô góc thì lên tiêu đề (24/12)
     if (x.cat === 'nhapho' && BO.laBaGac(x.bai)) { x.t = BO.theoNgo(x.t, x.bai); x.bai = BO.theoNgo(x.bai); x.feats = x.feats.map(f => f === 'Ngõ ô tô' ? 'Ngõ 3 gác' : f).filter((f, i, a) => a.indexOf(f) === i); }   // ngõ theo bài tả, không theo ô kho
     const duong = x.t.replace(/^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|trong ngõ|ngõ|phố|liền kề)|to[àa](?: nhà)?(?: ccmn| văn phòng)?|tòa(?: nhà)?(?: ccmn| văn phòng)?|căn hộ(?: chung cư| tập thể)?|chung cư(?: mini)?|ccmn|khách sạn|tập thể|biệt thự|liền kề|đất|nhà)\s+(?=\p{Lu}|\d)/iu, '').replace(/^(?:cấp 4|lô góc|mặt phố)\s+/iu, '').replace(/^(?:căn hộ )?(?:chung cư|tập thể|cấp 4)$/iu, '');
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
@@ -149,7 +150,7 @@ function thanTin(x, ds) {
       <table class="facts">${bang.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
       ${x.feats && x.feats.length ? `<ul class="chips">${x.feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       <h2>Mô tả</h2>
-      <div class="desc">${moTa.map((l, i) => `<p>${esc(i ? '+ ' + l.replace(/^[\s+•*–-]+/, '') : l)}</p>`).join('')}</div>
+      <div class="desc">${moTa.map((l, i) => `<p>${esc(i ? (/^-\s*(?:tầng|tum|hầm|trệt|sân thượng)/iu.test(l) ? '- ' : '+ ') + l.replace(/^[\s+•*–-]+/, '') : l)}</p>`).join('')}</div>
       <h2>Vị trí</h2>
       <div class="map"><iframe title="Bản đồ ${esc(x.t)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
         src="https://maps.google.com/maps?q=${encodeURIComponent((x.diaChi || x.d) + ', Hà Nội')}&z=15&output=embed"></iframe></div>
