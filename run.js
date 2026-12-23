@@ -152,9 +152,9 @@ const GOP_KY = process.env.GOP_KY === '1';      // xem kỹ 6 ảnh một lần:
 let daGhiHan = false; const ghiHan = e => { if (!daGhiHan && e && e.han && e.han.length) { daGhiHan = true; console.log('  Hạn mức Google báo: ' + e.han.join('; ')); } };
 const cho1280 = async b => (await sharp(b).rotate().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
 async function chonKy(nhan, buffers) {
-  const r = await CHUAN.locKy(nhan, chonAnh, async i => {
+  const xem = async buf => {
     if (kyLoi >= 4) throw new Error('AI hết lượt');
-    const d = await cho1280(buffers[i]);
+    const d = await cho1280(buf);
     let loi;
     for (let lan = 0; lan < 2 && kyLoi < 4; lan++) try {
       let k = null;
@@ -163,7 +163,24 @@ async function chonKy(nhan, buffers) {
       if (!k) throw new Error('AI không trả lời'); kyLoi = 0; return k;
     } catch (e) { loi = e; ghiHan(e); if (!lan) await sleep(20000); }
     kyLoi++; throw loi || new Error('AI hết lượt');
-  }, GOP_KY && process.env.GEMINI_API_KEY && kyLoi < 4 ? async lo => CHUAN.xemKyLo(await Promise.all(lo.map(i => cho1280(buffers[i]))), process.env.GEMINI_API_KEY) : null);
+  };
+  // tấm nào lộ gì mà cắt / làm mờ được thì xử lý rồi XEM LẠI; lần xem lại phải sạch mới dùng. Chỉ có biển số xe thì làm mờ là đủ
+  const daSoi = new Map(); let cuu = 0;
+  const xuLyLo = async (i, k) => {
+    const b = (k.vung || []).length ? await goLo(buffers[i], k.vung) : null; if (!b) return k;
+    if (k.bo) { const l = await xem(b); if (l.bo) return k; cuu++; if ((l.vung || []).length) { const c = await goLo(b, l.vung); if (c) { buffers[i] = c; return { bo: '' }; } return k; } }
+    buffers[i] = b; return { bo: '' };
+  };
+  const soi = async i => { if (!daSoi.has(i)) daSoi.set(i, await xuLyLo(i, await xem(buffers[i]))); return daSoi.get(i); };
+  const soiLo = GOP_KY && process.env.GEMINI_API_KEY && kyLoi < 4 ? async lo => { const cu = lo.every(i => daSoi.has(i)) ? lo.map(i => daSoi.get(i)) : await CHUAN.xemKyLo(await Promise.all(lo.map(i => cho1280(buffers[i]))), process.env.GEMINI_API_KEY); const ra = []; for (let j = 0; j < lo.length; j++) { if (!daSoi.has(lo[j])) daSoi.set(lo[j], await xuLyLo(lo[j], cu[j])); ra.push(daSoi.get(lo[j])); } return ra; } : null;
+  let r = await CHUAN.locKy(nhan, chonAnh, soi, soiLo);
+  // còn ít ảnh: thử cứu tối đa 3 tấm bị loại ngay từ lượt 1 vì lộ số nhà, biển, người… (ảnh đã từng bị xoá thì không)
+  if (!r.loi && r.chon.length < 4) {
+    const thu = nhan.map((n, i) => ({ n, i })).filter(({ n, i }) => !daSoi.has(i) && /^(Lộ số nhà|Có người|Mặt tiền)/.test(n.bo || '') && n.phong && !['nguoi', 'mat_tien', 'giay_to', 'kem'].includes(n.phong) && n.diem >= 5).sort((a, b) => /^Lộ/.test(b.n.bo) - /^Lộ/.test(a.n.bo) || b.n.diem - a.n.diem).slice(0, 3);
+    let duoc = 0; for (const { n, i } of thu) try { const k = await soi(i); if (!k.bo) { n.bo = ''; n.loai = n.phong; duoc++; } } catch (e) { break; }      // hết lượt lúc cứu thêm thì dùng các ảnh đã đạt
+    if (duoc) r = { ...await CHUAN.locKy(nhan, chonAnh, soi), bo: r.bo };
+  }
+  if (cuu) console.log(`  Cắt gọn / làm mờ chỗ lộ: cứu được ${cuu} ảnh.`);
   if (r.bo) console.log(`  Lượt kiểm 2: loại thêm ${r.bo} ảnh có người / mặt tiền / số nhà.`);
   if (r.loi) console.log('  Lượt kiểm 2 chưa xem được hết ảnh:', r.loi);
   return r;
@@ -498,9 +515,33 @@ async function taiAnh(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(60e3) }); if (!r.ok) throw new Error('ảnh lỗi ' + r.status);
   return sharp(Buffer.from(await r.arrayBuffer())).rotate().toBuffer();            // xoay đúng chiều trước
 }
+// ---------- Ảnh lộ số nhà, SĐT, biển, biển số xe, người ở mép…: cắt gọn cho mất chỗ đó, không cắt được thì làm mờ, để vẫn dùng được ảnh (người dùng chốt 23/12) ----------
+const daCat = new WeakSet();      // ảnh đã cắt gọn: xuLyAnh không phóng thêm 30% nữa
+const KHUNG = { left: .5 - .5 / 1.3, top: (1 - 1 / 1.3) * .42, w: 1 / 1.3, h: 1 / 1.3 };      // phần còn lại sau khi phóng 30%
+// các cách cắt: bớt 1 bên ngang và / hoặc 1 bên dọc, mỗi nấc 5%, còn ít nhất nửa ảnh
+const CACH_CAT = (() => { const ra = [], n = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]; for (const a of n) for (const tr of a ? [0, 1] : [0]) for (const b of n) for (const tn of b ? [0, 1] : [0]) { const w = 1 - a / 100, h = 1 - b / 100; if ((a || b) && w * h >= .5) ra.push({ left: tr ? a / 100 : 0, top: tn ? b / 100 : 0, w, h }); } return ra.sort((x, y) => y.w * y.h - x.w * x.h); })();
+const cham = (k, o) => o.x1 > k.left && o.x0 < k.left + k.w && o.y1 > k.top && o.y0 < k.top + k.h;
+// trả về ảnh đã xử lý, hoặc null nếu không cứu được
+async function goLo(buf, vung) {
+  const o = (vung || []).map(v => { const [y0, x0, y1, x1] = v.hop.map(n => n / 1000), dx = Math.max(.008, (x1 - x0) * .12), dy = Math.max(.008, (y1 - y0) * .15); return { xe: v.kieu === 'bien_xe', mo: /^(so_nha|sdt|bien|bien_xe)$/.test(v.kieu), x0: Math.max(0, x0 - dx), x1: Math.min(1, x1 + dx), y0: Math.max(0, y0 - dy), y1: Math.min(1, y1 + dy) }; });
+  if (!o.length) return null;
+  const m = await sharp(buf).metadata(), W = m.width, H = m.height, dang = k => { const r = k.w * W / (k.h * H); return r > .5 && r < 2.1; };
+  const sach = (k, ds) => ds.every(b => !cham(k, b)), can = o.filter(b => !b.xe), cung = o.filter(b => !b.mo);      // cung: chỉ cắt được, không làm mờ (người, nhà)
+  let k = sach(KHUNG, can) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, can));
+  if (!k) k = sach(KHUNG, cung) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, cung));
+  if (!k) return null;
+  const mo = o.filter(b => b.mo && cham(k, b)); if (mo.reduce((t, b) => t + (b.x1 - b.x0) * (b.y1 - b.y0), 0) > .08 * k.w * k.h) return null;   // mờ quá nhiều thì hỏng ảnh
+  const lop = []; for (const b of mo) {
+    const left = Math.floor(b.x0 * W), top = Math.floor(b.y0 * H), width = Math.max(4, Math.min(W - left, Math.ceil((b.x1 - b.x0) * W))), height = Math.max(4, Math.min(H - top, Math.ceil((b.y1 - b.y0) * H)));
+    lop.push({ input: await sharp(await sharp(buf).extract({ left, top, width, height }).resize(4, 2, { fit: 'fill' }).png().toBuffer()).resize(width, height, { fit: 'fill', kernel: 'cubic' }).png().toBuffer(), left, top });
+  }
+  const daMo = lop.length ? await sharp(buf).composite(lop).png().toBuffer() : buf, left = Math.round(k.left * W), top = Math.round(k.top * H);
+  const ra = await sharp(daMo).extract({ left, top, width: Math.min(W - left, Math.round(k.w * W)), height: Math.min(H - top, Math.round(k.h * H)) }).jpeg({ quality: 92 }).toBuffer();
+  daCat.add(ra); return ra;
+}
 async function xuLyAnh(buf, sang = true) {
-  const m = await sharp(buf).metadata(), W = m.width, H = m.height;
-  const cw = Math.round(W / 1.3), ch = Math.round(H / 1.3);
+  const m = await sharp(buf).metadata(), W = m.width, H = m.height, z = daCat.has(buf) ? 1 : 1.3;
+  const cw = Math.round(W / z), ch = Math.round(H / z);
   let img = sharp(buf)
     .extract({ left: Math.round((W - cw) / 2), top: Math.round((H - ch) * 0.42), width: cw, height: ch })   // phóng 30%: cắt bớt mép ảnh
     .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true });
@@ -541,13 +582,19 @@ const lech = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
 // mỗi ảnh đang trên web ứng với ảnh kho số mấy (-1: kho không còn). Ảnh "-sua-" là người dùng tự thêm: null
 async function timTrenKho(tenWeb, goc, tai = taiAnh) {
   const kho = []; for (const g of goc) kho.push([await vanAnh(await xuLyAnh(g, false)), await vanAnh(g)]);
-  const ra = [];
-  for (const a of tenWeb) { if (/-sua-/.test(a.ten)) { ra.push(null); continue; } const v = await vanAnh(await tai('https://lh3.googleusercontent.com/d/' + a.id + '=w600')); const d = kho.map(k => Math.min(...k.map(b => lech(b, v)))), m = Math.min(...d); ra.push(m <= 12 ? d.indexOf(m) : -1); }
+  const ra = [], cat = [];
+  for (const a of tenWeb) { if (/-sua-/.test(a.ten)) { ra.push(null); continue; } const v = await vanAnh(await tai('https://lh3.googleusercontent.com/d/' + a.id + '=w600')); const d = kho.map(k => Math.min(...k.map(b => lech(b, v)))), m = Math.min(...d); let i = m <= 12 ? d.indexOf(m) : -1; if (i < 0) { if (!cat.length) for (const g of goc) cat.push(await vanCat(g)); const e = cat.map(l => Math.min(...l.map(b => lech(b, v)))), g = Math.min(...e); if (g <= 11) i = e.indexOf(g); } ra.push(i); }
   return ra;
+}
+// vân của mọi cách cắt gọn (goLo) của 1 ảnh kho: nhờ vậy ảnh web đã cắt vẫn nhận ra ảnh gốc, không tưởng nhầm là kho đã bỏ ảnh
+async function vanCat(buf) {
+  const m = await sharp(buf).metadata(), t = 240 / Math.max(m.width, m.height), W = Math.max(20, Math.round(m.width * t)), H = Math.max(20, Math.round(m.height * t)), p = await sharp(buf).greyscale().resize(W, H, { fit: 'fill' }).raw().toBuffer(), T = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) for (let x = 0, s = 0; x < W; x++) { s += p[y * W + x]; T[(y + 1) * (W + 1) + x + 1] = T[y * (W + 1) + x + 1] + s; }
+  return CACH_CAT.map(k => { const X = i => Math.round((k.left + k.w * i / 9) * W), Y = i => Math.round((k.top + k.h * i / 8) * H), o = (x, y) => { const a = X(x), b = X(x + 1), c = Y(y), d = Y(y + 1); return (T[d * (W + 1) + b] - T[c * (W + 1) + b] - T[d * (W + 1) + a] + T[c * (W + 1) + a]) / ((b - a) * (d - c)); }, v = []; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) v.push(o(x, y) < o(x + 1, y) ? 1 : 0); return v; });
 }
 const anhMat = async (...a) => (await timTrenKho(...a)).filter(i => i === -1).length;
 // Đổi luật chọn ảnh thì tăng số này: mọi căn đang có sẽ được xét lại từ toàn bộ ảnh kho, đúng 1 lần
-const LUAT_ANH = 'L4-';
+const LUAT_ANH = 'L5-';
 // 15 căn hết ảnh được máy đưa lại ảnh cũ ngày 23/12 (tên ảnh cũng có '-sua-'): không phải ảnh người dùng tự chọn, nên vẫn cho soát lại 1 lần để lấy thêm ảnh từ kho
 const MAY_THEM = new Set('161659 161401 161407 160887 161080 160773 160195 159763 159595 159550 159544 159487 159434 159413 158983'.split(' '));
 // kq (không bắt buộc): lui = số căn cũ được xét lại trong lần gọi này; điền thêm xem, thay, het (AI hết lượt), hong (căn lỗi, đừng thử lại trong lượt này)
@@ -582,6 +629,7 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
         const loi = cho.some(i => i >= 0 && nhan[i].bo), biaCu = cho[0] >= 0 ? nhan[cho[0]] : null;
         if (!loi && (chon.length < y.anh.length || (chon.length === y.anh.length && biaCu && chon[0] === cho[0]))) { await gui({ viec: 'ghi' }); continue; }
       }
+      if (tuThem && chon.length <= y.anh.length) { await gui({ viec: 'ghi' }); continue; }   // 15 căn MAY_THEM: ảnh người dùng đã duyệt, chỉ thay khi kho có nhiều ảnh đạt hơn
       const images = await goiAnh(nhan, goc, chon, don.sua, cfg, coNguoi);
       const k = await gui({ viec: 'doi', images }); if (k.ok && k.doi) { n++; kq.thay++; console.log(`  ${x.t}: ${lai ? `soát lại ${goc.length} ảnh kho, từ ${y.anh.length} thành` : 'kho đổi ảnh → đã thay'} ${k.images} ảnh, bìa ${TEN_LOAI[nhan[chon[0]].loai]}`); } else if (!k.ok) console.log('  ' + x.t + ': ' + k.error);
     } catch (e) { kq.hong.add(x.id); console.log('  ' + x.t + ': chưa đổi được ảnh: ' + e.message); }
@@ -769,4 +817,4 @@ const chay = async () => {
 };
 if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { gioThua, gioLui, datLaiAI: () => { hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { gioThua, gioLui, datLaiAI: () => { hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, goLo, timTrenKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
