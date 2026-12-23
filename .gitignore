@@ -2,3 +2,5 @@ node_modules/
 web/dist/
 thu-nghiem/
 web/.cache/
+/anh-pho/
+web/anh-pho-tu-ve/

@@ -1,0 +1,40 @@
+name: Tự vẽ ảnh mặt phố
+
+# Vài giờ một lần: phố nào có nhà mặt phố mà chưa có ảnh thì tự vẽ, tự soát, đạt thì tự lên web. Google hết lượt thì thôi, lượt sau thử tiếp.
+on:
+  schedule:
+    - cron: "22 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      ve_lai: { description: "Vẽ lại một phố (gõ tên phố, VD Thái Hà). Để trống: làm như lịch", default: "" }
+
+concurrency: { group: anh-pho, cancel-in-progress: false }
+permissions: { contents: write, actions: write }      # ghi: chỉ nhánh anh-pho
+
+jobs:
+  ve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: package.json }
+      - run: npm install --no-audit --no-fund
+      - name: Lấy ảnh đã vẽ (nhánh anh-pho)
+        run: |
+          if [ -n "$(git ls-remote --heads origin anh-pho)" ]; then git fetch --depth 1 origin anh-pho && git worktree add -B anh-pho anh-pho FETCH_HEAD
+          else git worktree add --detach anh-pho && cd anh-pho && git checkout --orphan anh-pho && git rm -rfq .; fi
+      - name: Vẽ và soát
+        id: ve
+        env:
+          GX_KEY: ${{ secrets.GX_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VE_LAI: ${{ github.event.inputs.ve_lai }}
+        run: node ve-pho.js
+      - name: Lưu ảnh và sổ
+        run: |
+          cd anh-pho && git add -A && if ! git diff --cached --quiet; then git -c user.name=may-ve-pho -c user.email=actions@users.noreply.github.com commit -qm "Ảnh phố tự vẽ" && git push -q origin HEAD:anh-pho; fi
+      - name: Dựng lại web khi có ảnh mới
+        if: steps.ve.outputs.moi > 0
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run web.yml --repo "${{ github.repository }}"

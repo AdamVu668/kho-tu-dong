@@ -22,6 +22,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - name: Lấy ảnh phố máy tự vẽ (chưa có thì bỏ qua)
+        run: |
+          if git fetch -q --depth 1 origin anh-pho; then mkdir -p web/anh-pho-tu-ve && git archive FETCH_HEAD | tar -x -C web/anh-pho-tu-ve; fi
       - id: pages
         uses: actions/configure-pages@v5
       - name: Dựng trang từ tin đã duyệt (lỗi thì web giữ nguyên bản cũ)
