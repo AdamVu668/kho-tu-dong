@@ -76,7 +76,13 @@
     if (!dau && chuCai(t) < 4) return null; return t.replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.])(?=\s|$)/g, '$1');
   }
   function quyUoc(chu) { const goc = String(chu == null ? '' : chu); if (!/qu[iy]\s+hoạch|QH|sổ|ngân hàng|bank|nợ|thế chấp|giải chấp/iu.test(goc.normalize('NFC'))) return goc; let dau = true; return goc.split(/\r?\n/).map(l => { if (!l.trim()) return l; const n = l.normalize('NFC'), t = quyUocDong(n, dau); dau = false; return t === n ? l : t; }).filter(l => l !== null).join('\n'); }
-  function sach(chu) { return boTenKhu(sachGoc(quyUoc(chu))); }
+  const ICON = /(?:(?![©®™])\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u2190-\u21FF\u25A0-\u27BF\u2B00-\u2BFF]|[\uFE0E\uFE0F\u200D\u20E3])+/gu;
+  function boIcon(chu) {
+    const goc = String(chu == null ? '' : chu); if (goc.search(ICON) < 0) return goc;
+    return goc.split('\n').map(l => { if (l.search(ICON) < 0) return l;
+      const t = l.replace(/(\d)\uFE0F?\u20E3/gu, '$1').replace(ICON, ' ').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.;:!?)])/g, '$1').trim(); return /[\p{L}\d]/u.test(t) ? t : null; }).filter(l => l !== null).join('\n');
+  }
+  function sach(chu) { return boTenKhu(sachGoc(quyUoc(boIcon(chu)))); }
   function sachGoc(chu) {
     const goc = String(chu == null ? '' : chu); if (!goc.trim()) return goc;
     let dau = true, bo = false;
@@ -84,7 +90,7 @@
     return bo ? ra.replace(/\n{3,}/g, '\n\n').trim() : ra;
   }
   const laNoiBo = (dong) => sachDong(String(dong || '').normalize('NFC'), false) === null;
-  const api = { sach, quyUoc, laNoiBo, laTapThe, boTenKhu };
+  const api = { sach, boIcon, quyUoc, laNoiBo, laTapThe, boTenKhu };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.LocBai = api;
 })(typeof window === 'object' ? window : this);
 (() => {
