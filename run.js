@@ -548,6 +548,8 @@ async function timTrenKho(tenWeb, goc, tai = taiAnh) {
 const anhMat = async (...a) => (await timTrenKho(...a)).filter(i => i === -1).length;
 // Đổi luật chọn ảnh thì tăng số này: mọi căn đang có sẽ được xét lại từ toàn bộ ảnh kho, đúng 1 lần
 const LUAT_ANH = 'L4-';
+// 15 căn hết ảnh được máy đưa lại ảnh cũ ngày 23/12 (tên ảnh cũng có '-sua-'): không phải ảnh người dùng tự chọn, nên vẫn cho soát lại 1 lần để lấy thêm ảnh từ kho
+const MAY_THEM = new Set('161659 161401 161407 160887 161080 160773 160195 159763 159595 159550 159544 159487 159434 159413 158983'.split(' '));
 // kq (không bắt buộc): lui = số căn cũ được xét lại trong lần gọi này; điền thêm xem, thay, het (AI hết lượt), hong (căn lỗi, đừng thử lại trong lượt này)
 async function doiAnhTheoKho(ds, cfg, kq = {}) {
   kq.lui = kq.lui ?? (DON.coMa() ? 3 : 0);   // chưa có mã dọn ảnh thì khoan xét lại căn cũ, kẻo bị ghi là đã xong mà ảnh chưa dọn
@@ -567,7 +569,7 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
       const cho = await timTrenKho(y.anh, goc), mat = cho.filter(i => i === -1).length, soCu = +String(y.cu).split('.')[1] || 0, them = !!y.cu && x.anhTat.length > soCu;
       if (lai && !mat && !them && kq.lui <= 0) continue;
       if (!mat && !them && !lai) { await gui({ viec: 'ghi' }); continue; }
-      if (tuThem || (y.tay && !lai)) { await gui(mat || them ? { viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' } : { viec: 'ghi' }); console.log('  ' + x.t + ': người dùng đã tự thêm / sửa ảnh → không thay'); continue; }
+      if ((tuThem && !(lai && MAY_THEM.has(x.id))) || (y.tay && !lai)) { await gui(mat || them ? { viec: 'bao', nd: 'Kho đổi ảnh. Căn này anh đã tự sửa ảnh nên máy không thay, anh xem lại nếu cần' } : { viec: 'ghi' }); console.log('  ' + x.t + ': người dùng đã tự thêm / sửa ảnh → không thay'); continue; }
       if (lai) kq.lui--;
       const nhan = await aiLocAnh(goc);
       if (!nhan) { console.log('  Chưa kiểm được ảnh, lượt sau làm tiếp.'); kq.het = true; break; }
@@ -588,6 +590,14 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
 }
 
 /* ---------- Soát ảnh căn cũ (workflow "Soát ảnh căn cũ", ban đêm): đọc cả kho tìm lại các căn đang có, xét lại ảnh theo luật mới ---------- */
+// căn đang có 0 ảnh, rồi 1-2 ảnh trên web, tìm theo quận + diện tích + giá (danh sách công khai không có mã kho). Đọc không được thì thôi, soát ngẫu nhiên như cũ
+async function thieuAnh(ds) {
+  try {
+    const j = await lamLai('Google', async () => (await fetch(process.env.SHEET_URL + '?action=list', { signal: AbortSignal.timeout(60e3) })).json()), nhom = [[], []];
+    for (const g of j.items || []) { const n = (g.imgs || []).length; if (n > 2) continue; for (const x of ds) if (x.d === g.d && +x.area === +g.area && x.price != null && Math.abs(x.price - g.price) < .05 && !nhom.some(l => l.includes(x))) nhom[n ? 1 : 0].push(x); }
+    console.log(`Ưu tiên ${nhom[0].length} căn chưa có ảnh, ${nhom[1].length} căn mới có 1-2 ảnh.`); return nhom;
+  } catch (e) { console.log('Chưa đọc được danh sách căn thiếu ảnh:', e.message); return []; }
+}
 async function soatAnh(toiDa = 60) {
   if (!DON.coMa()) throw new Error('Chưa dán CF_TOKEN và CF_ACCOUNT vào Settings → Secrets → Actions');
   const batDau = Date.now(), phut = () => (Date.now() - batDau) / 60e3, kho = await moKho(), ds = new Map(); let p = 1;
@@ -595,7 +605,8 @@ async function soatAnh(toiDa = 60) {
   kho.close(); console.log(`Đã đọc ${p - 1} trang kho, ${ds.size} căn.`);
   const kq = { lui: toiDa, choDon: DON.coMa() };
 
-  while (phut() < 45 && kq.lui > 0 && !kq.het) { await doiAnhTheoKho([...ds.values()], {}, kq); if (!kq.xem) { console.log('Không còn căn nào phải soát.'); break; } }
+  const tat = [...ds.values()];
+  for (const nhom of [...await thieuAnh(tat), tat]) while (phut() < 45 && kq.lui > 0 && !kq.het) { await doiAnhTheoKho(nhom, {}, kq); if (!kq.xem) { if (nhom === tat) console.log('Không còn căn nào phải soát.'); break; } }
   console.log(`Đã xét lại ${toiDa - kq.lui} căn, thay ảnh ${kq.thay} căn${kq.het ? ', dừng vì AI hết lượt, đêm sau làm tiếp' : ''}${kq.hong.size ? ', lỗi ' + kq.hong.size + ' căn' : ''}.`);
   return kq;
 }
