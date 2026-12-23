@@ -87,6 +87,10 @@ const window = {}, module = undefined;
     return goc.split('\n').map(l => { if (l.search(ICON) < 0) return l;
       const t = l.replace(/(\d)\uFE0F?\u20E3/gu, '$1').replace(ICON, ' ').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.;:!?)])/g, '$1').trim(); return /[\p{L}\d]/u.test(t) ? t : null; }).filter(l => l !== null).join('\n');
   }
+  function dauCong(chu) {
+    let dau = true; return String(chu == null ? '' : chu).split('\n').map(l => { if (!l.trim()) return l; if (dau) { dau = false; return l.replace(/^\s*\+\s*/, ''); } if (SDT.test(l)) return l;
+      const t = l.replace(/^[\s\-–—•*+·]+/u, '').trimEnd(); return t ? '+ ' + t : null; }).filter(l => l !== null).join('\n');
+  }
   function sach(chu) { return boTenKhu(sachGoc(quyUoc(boIcon(chu)))); }
   function sachGoc(chu) {
     const goc = String(chu == null ? '' : chu); if (!goc.trim()) return goc;
@@ -95,7 +99,7 @@ const window = {}, module = undefined;
     return bo ? ra.replace(/\n{3,}/g, '\n\n').trim() : ra;
   }
   const laNoiBo = (dong) => sachDong(String(dong || '').normalize('NFC'), false) === null;
-  const api = { sach, boIcon, quyUoc, laNoiBo, laTapThe, boTenKhu };
+  const api = { sach, boIcon, dauCong, quyUoc, laNoiBo, laTapThe, boTenKhu };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.LocBai = api;
 })(typeof window === 'object' ? window : this);
 (() => {

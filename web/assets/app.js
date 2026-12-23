@@ -101,15 +101,21 @@
   });
 
   /* ---------- đọc tin mới nhất: căn vừa duyệt hiện ngay, căn đã gỡ thì bỏ, đổi giá thì đổi theo ---------- */
+  // Google trả bảng hàng mất 5–7 giây: đọc xong thì nhớ 5 phút trong thẻ đang mở, bấm sang căn khác là hiện ngay
+  function tinDaNho() { try { var n = JSON.parse(sessionStorage.getItem('bangHang')); return n && Date.now() - n.luc < 3e5 ? M.tuBang(n.items) : null; } catch (e) { return null; } }
   function docTin(lan) {
     return fetch(SITE.sheetUrl + '?action=list').then(function (r) { return r.json(); })
-      .then(function (j) { if (!j.ok || !Array.isArray(j.items) || !j.items.length) throw new Error('rỗng'); return M.tuBang(j.items); })
+      .then(function (j) { if (!j.ok || !Array.isArray(j.items) || !j.items.length) throw new Error('rỗng'); try { sessionStorage.setItem('bangHang', JSON.stringify({ luc: Date.now(), items: j.items })); } catch (e) { /* không nhớ được thì lần sau đọc lại */ } return M.tuBang(j.items); })
       .catch(function (e) { if (lan >= 4) throw e; return new Promise(function (ok) { setTimeout(ok, 2000 * lan); }).then(function () { return docTin(lan + 1); }); });
   }
   var o404 = $('[data-404]'), maLink = (/\/tin\/(?:[^/]*-)?([a-z]{2,5}\d{3,6})\/?$/i.exec(location.pathname) || [])[1], moi = $('[data-moi]');
-  if (o404 && maLink) $('h1', o404).textContent = 'Đang mở tin…';
   if (!M || !SITE.sheetUrl || !(list || moi || SITE.ma || (o404 && maLink))) return;
-  docTin(1).then(function (ds) {
+  // link cũ sai tên nhưng căn đã có trang riêng: chuyển sang ngay, khỏi chờ bảng hàng
+  if (o404 && maLink) fetch(SITE.base + 'can.json').then(function (r) { return r.json(); }).then(function (m) { var g = m[maLink.toUpperCase()]; if (g && location.pathname.indexOf('/tin/' + g + '/') < 0) location.replace(SITE.base + 'tin/' + g + '/'); }).catch(function () { /* thì chờ bảng hàng */ });
+  var coMa = function (ds, ma) { return ds.filter(function (y) { return y.id === ma || (y.trung || []).indexOf(ma) >= 0; })[0]; }, choTin = o404 && maLink ? (function () { var n = tinDaNho(); return n && coMa(n, maLink.toUpperCase()) ? Promise.resolve(n) : docTin(1); })() : docTin(1);
+  var cham = o404 && maLink && setTimeout(function () { var p = $('[data-loi]', o404), h = (SITE.cfg || {}).hotline; if (p) p.innerHTML = 'Mạng hơi chậm, ảnh và giá sắp hiện ra.' + (h ? ' Cần gấp anh/chị gọi <a href="' + M.telHref(h) + '">' + h + '</a>.' : ''); }, 9000);
+  choTin.then(function (ds) {
+    clearTimeout(cham);
     var tem = document.createElement('template'), the = function (x) { tem.innerHTML = M.the(x).trim(); return tem.content.firstChild; };
     if (list) {
       var co = {}, q = list.getAttribute('data-fixed-quan');
@@ -123,9 +129,12 @@
     }
     if (moi) { moi.innerHTML = ds.slice(0, 6).map(M.the).join(''); $('[data-tong]').textContent = ds.length; }
     var ma = SITE.ma || (o404 && maLink || '').toUpperCase(); if (!ma) return;
-    var x = ds.filter(function (y) { return y.id === ma || (y.trung || []).indexOf(ma) >= 0; })[0], main = $('[data-main]');
+    var x = coMa(ds, ma), main = $('[data-main]');
     if (!x) {
-      if (o404) { $('h1', o404).textContent = 'Không tìm thấy trang'; return; }
+      if (o404) {   // đã đọc xong bảng hàng mà không có: lúc này mới nói đã bán, kèm các căn cùng quận
+        var gan = ds.filter(function (y) { return location.pathname.indexOf('-' + M.slug(y.d) + '-') >= 0; }); if (gan.length < 3) gan = ds;
+        document.title = 'Căn này đã bán hoặc tạm dừng'; main.innerHTML = '<section class="wrap sec xem-bang"><div class="da-ban">Căn này đã bán hoặc tạm dừng. Anh/chị xem các căn đang bán bên dưới nhé.</div><div class="grid">' + gan.slice(0, 8).map(M.the).join('') + '</div><p style="text-align:center;margin-top:18px"><a href="' + SITE.base + 'nha-dat/">Xem tất cả →</a></p></section>'; return;
+      }
       var p = document.createElement('p'); p.className = 'da-ban wrap';
       p.innerHTML = 'Căn này đã bán hoặc tạm dừng. <a href="' + SITE.base + 'nha-dat/">Xem các căn khác →</a>'; main.prepend(p); return;
     }
@@ -134,5 +143,8 @@
       main.innerHTML = M.thanTin(x, ds); document.title = x.t + ' – ' + M.giaTxt(x) + ' | ' + SITE.cfg.name;
       if (o404) history.replaceState(null, '', M.url('tin/' + x.slug + '/'));
     }
-  }).catch(function () { if (o404 && maLink) $('h1', o404).textContent = 'Chưa mở được tin, anh chị tải lại trang giúp em'; });
+  }).catch(function () {
+    clearTimeout(cham); if (!(o404 && maLink)) return; var h = (SITE.cfg || {}).hotline;
+    o404.innerHTML = '<h1>Mạng đang chậm, chưa tải được căn này</h1><p><button class="btn btn-primary" type="button" onclick="location.reload()">Tải lại</button></p>' + (h ? '<p>Hoặc gọi <a href="' + M.telHref(h) + '">' + h + '</a> để hỏi căn này.</p>' : '');
+  });
 })();

@@ -114,7 +114,7 @@ function thanTin(x, ds) {
   <div class="gallery ph-${esc(x.cat)}" data-gallery>
     <img class="g-main" src="${esc(hinh[0][0])}" alt="${esc(hinh[0][2] ? 'Ảnh minh họa' : x.t)}" referrerpolicy="no-referrer"><span class="mh"${hinh[0][2] ? '' : ' hidden'}>Ảnh minh họa</span>
     ${hinh.length > 1 ? `<div class="thumbs">${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ' data-mh="1"' : ''} aria-label="${mh ? 'Ảnh minh họa' : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
-    ${x.anh.length < 3 ? '<p class="mh-note">Ảnh có chữ “Ảnh minh họa” do AI tạo, không phải ảnh chụp căn này. Anh chị liên hệ để xem nhà thực tế.</p>' : ''}
+    ${x.anh.length < 3 ? '<p class="mh-note">Ảnh có chữ “Ảnh minh họa” là ảnh nhà tương tự, không phải ảnh chụp căn này. Anh chị liên hệ để xem nhà thực tế.</p>' : ''}
   </div>
   <div class="detail-grid">
     <div>
@@ -125,7 +125,7 @@ function thanTin(x, ds) {
       <table class="facts">${bang.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
       ${x.feats && x.feats.length ? `<ul class="chips">${x.feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       <h2>Mô tả</h2>
-      <div class="desc">${moTa.map(l => `<p>${esc(l)}</p>`).join('')}</div>
+      <div class="desc">${moTa.map((l, i) => `<p>${esc(i ? '+ ' + l.replace(/^[\s+•*–-]+/, '') : l)}</p>`).join('')}</div>
       <h2>Vị trí</h2>
       <div class="map"><iframe title="Bản đồ ${esc(x.t)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
         src="https://maps.google.com/maps?q=${encodeURIComponent((x.diaChi || x.d) + ', Hà Nội')}&z=15&output=embed"></iframe></div>

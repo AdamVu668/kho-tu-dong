@@ -237,7 +237,9 @@ async function main() {
   for (const x of ds) { ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
   ghi('404.html', trang({ path: '404.html', title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
-    body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p>Tin này có thể đã bán. <a href="${url('nha-dat/')}">Xem các căn khác →</a></p></section>` }));
+    body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('nha-dat/')}">Xem các căn đang bán →</a></p></section>
+<script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */
+if (/\\/tin\\/(?:[^/]*-)?[a-z]{2,5}\\d{3,6}\\/?$/i.test(location.pathname)) { document.title = 'Đang tải thông tin căn nhà…'; document.querySelector('[data-404]').innerHTML = '<div class="dang-tai" role="status"><div class="o-cho anh"></div><h1>Đang tải ảnh và giá căn nhà…</h1><p data-loi>Anh/chị chờ vài giây nhé.</p><div class="o-cho"></div><div class="o-cho ngan"></div></div>'; }</script>` }));
 
   for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f)));
   fs.cpSync(path.join(ROOT, 'anh-minh-hoa'), path.join(OUT, 'anh-minh-hoa'), { recursive: true });   // ảnh minh họa AI cho tin dưới 3 ảnh
