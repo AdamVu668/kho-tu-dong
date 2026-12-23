@@ -1,0 +1,24 @@
+name: Xem ảnh trên kho
+
+# Chỉ chạy khi bấm tay: lấy danh sách ảnh kho của vài căn. Chỉ đọc, kết quả in ra đã khoá mã.
+on:
+  workflow_dispatch:
+    inputs:
+      ma_can: { description: "Mã số căn trên kho, cách nhau dấu cách", required: true }
+concurrency: { group: kho, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  xem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: package.json }
+      - run: npm install --no-audit --no-fund
+      - name: Lấy danh sách ảnh
+        env:
+          KNP_USER: ${{ secrets.KNP_USER }}
+          KNP_PASS: ${{ secrets.KNP_PASS }}
+          MA_CAN: ${{ github.event.inputs.ma_can }}
+        run: node xem-anh-kho.js
