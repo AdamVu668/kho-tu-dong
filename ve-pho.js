@@ -8,7 +8,7 @@ const KHO = process.env.KHO_ANH || path.join(__dirname, 'anh-pho'), SO = path.jo
 const MODEL = ['gemini-3-pro-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'], NHE = /2\.5|lite/;   // bản Pro viết chữ Việt đúng nhất; bản nhẹ hay sai dấu nên phần lớn bị loại
 const MOI_LUOT = 3, NGHI_NGAY = 3;      // tối đa 3 phố mỗi lượt; một phố hỏng 6 lần liền thì nghỉ 3 ngày
 const GIU = new Set(['Sơn Tây|Ba Đình']);      // đang có ảnh chụp thật (Wikimedia), không vẽ thay
-const KIEU_CU = new Set(['Chùa Láng|Đống Đa', 'Hào Nam|Đống Đa', 'Xã Đàn|Đống Đa']);      // đã có ảnh ở web/anh-tuyen-pho: vẽ thay sau cùng, chỉ bằng bản tốt
+const KIEU_CU = new Set(['Chùa Láng|Đống Đa', 'Xã Đàn|Đống Đa']);      // đã có ảnh ở web/anh-tuyen-pho: vẽ thay sau cùng, chỉ bằng bản tốt
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const chuHoa = s => String(s || '').normalize('NFC').toUpperCase().replace(/\s+/g, ' ').trim();
 const nghi = ms => new Promise(r => setTimeout(r, ms));
@@ -25,8 +25,8 @@ function canVe(ds, so, { coThat = () => false, veLai = '', bay = Date.now() } = 
     .sort((a, b) => coRoi(a.k) - coRoi(b.k) || ((so[a.k] || {}).hong || 0) - ((so[b.k] || {}).hong || 0) || a.itAnh - b.itAnh || b.soTin - a.soTin);
 }
 
-const LENH_SOAT = `You are a strict checker of ONE photo of a street in Hanoi. Look closely, zoom into every sign. Return JSON only:
-- "chu": every text on the 8 biggest signs, copied LETTER BY LETTER with exactly the Vietnamese accents that are drawn, mistakes included. Never correct spelling: if the sign shows "THỜI TRÀNG" write "THỜI TRÀNG", not "THỜI TRANG".
+const LENH_SOAT = `You are a strict checker of ONE photo of a street in Hanoi. Image 1 is the whole photo; images 2 to 4 are enlarged pieces of the same photo: read the signs letter by letter there. Return JSON only:
+- "chu": every readable text on every sign and on the blue street-name plate (up to 14), copied LETTER BY LETTER with exactly the Vietnamese accents that are drawn, mistakes included. Never correct spelling: if the sign shows "THỜI TRÀNG" write "THỜI TRÀNG", not "THỜI TRANG".
 - "chu_sai": those texts from "chu" that are misspelled Vietnamese, wrong accents or nonsense letters. Real shop names, brand names, foreign words, and text cut off by a tree or the photo edge are NOT wrong. Ignore small print.
 - "dia_chi": every house number or street address (number + street name) readable on a sign or wall. Vehicle plates, prices, phone numbers, opening hours and the plain street-name plate do not count.
 - "day_dien": true only if thick tangled bundles of cables fill the sky.
@@ -34,29 +34,40 @@ const LENH_SOAT = `You are a strict checker of ONE photo of a street in Hanoi. L
 - "cu_nat": true if the street looks old, shabby or run down.
 - "duong_pho": true if it is a wide view along a city street with a row of buildings.
 - "mot_nha": true if one single building is clearly the subject and fills most of the photo.
+- "tau_tren_cao": true if an elevated metro / railway viaduct is clearly visible.
+- "giua": what separates the two directions of the road: "khong" (nothing, only painted lines), "hang_rao" (metal railing), "cay" (planted median), "be_tong" (plain kerb median), "cau" (piers of the viaduct).
 - "diem": 0-10, how much it looks like a real, attractive photo.
-{"chu":[],"chu_sai":[],"dia_chi":[],"day_dien":false,"meo":false,"cu_nat":false,"duong_pho":true,"mot_nha":false,"diem":0}`;
-const docSoat = t => { const k = JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); return k && ['chu', 'chu_sai', 'dia_chi'].every(o => Array.isArray(k[o])) && ['day_dien', 'meo', 'cu_nat', 'duong_pho', 'mot_nha'].every(o => typeof k[o] === 'boolean') && +k.diem >= 0 ? k : null; };
+{"chu":[],"chu_sai":[],"dia_chi":[],"day_dien":false,"meo":false,"cu_nat":false,"duong_pho":true,"mot_nha":false,"tau_tren_cao":false,"giua":"khong","diem":0}`;
+const docSoat = t => { const k = JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); return k && ['chu', 'chu_sai', 'dia_chi'].every(o => Array.isArray(k[o])) && ['day_dien', 'meo', 'cu_nat', 'duong_pho', 'mot_nha', 'tau_tren_cao'].every(o => typeof k[o] === 'boolean') && +k.diem >= 0 ? k : null; };
 // Người dùng chốt 23/12: chỉ cấm địa chỉ nhà; logo, biển số xe, người, tên hiệu cứ để tự nhiên. Chữ viết sai dấu thì vẫn loại
 // Chữ giống hệt tên trong lời tả / từ quen nhưng khác dấu ("THỜI TRÀNG") là sai, kể cả khi AI soát nói không sao
 const QUEN = ['THỜI TRANG', 'CÀ PHÊ', 'NGÂN HÀNG', 'NHÀ HÀNG', 'NHÀ THUỐC', 'SIÊU THỊ', 'ĐIỆN THOẠI', 'TẠP HÓA', 'NỘI THẤT', 'TRÀ SỮA'], boDau = s => slug(s).replace(/-/g, ' ');
+// mong: không gian thật của phố theo bản đồ. Ảnh vẽ khác hẳn thì loại (Hào Nam phải có đường tàu trên cao, Chùa Láng không có dải phân cách)
+const mongCua = (dc, osm) => { const g = (osm && osm.kg) || {}, p = (osm && osm.pho) || {}; return { tau: /giua|ben/.test(g.tauTrenCao || ''), coTheTau: !!g.tauTrenCao, haiChieuLien: !p.duongDoi && !p.oneway && !p.divider && p.lanes > 0 && p.lanes < 3 && !/central|split down/.test(PHO.buildRealtimeStreetPrompt(dc, osm).split('Smooth')[0]) }; };
+const saiCanh = (k, m) => m ? [m.tau && !k.tau_tren_cao && 'thiếu đường tàu trên cao', !m.coTheTau && k.tau_tren_cao && 'phố này không có đường tàu trên cao', m.haiChieuLien && /hang_rao|cay|be_tong|cau/.test(k.giua || '') && 'phố này không có dải phân cách'].filter(Boolean) : [];
+// khác 1-2 chữ cái: "WINMORT+" / "WINMART+", "RÀO NAM" / "HÀO NAM"
+const lech = (a, b) => { let r = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(r[j] + 1, n[j - 1] + 1, r[j - 1] + (a[i - 1] !== b[j - 1])); r = n; } return r[b.length]; };
 function lyDo(k, duocGhi) {
   const dung = [...new Set([...duocGhi, ...duocGhi.map(c => c.replace(/^PHỐ /, '')), ...QUEN].map(chuHoa))];
-  const khacDau = k.chu.map(chuHoa).filter(c => !dung.includes(c) && c !== boDau(c).toUpperCase() && dung.some(o => boDau(o) === boDau(c) && o.replace(/Ó/g, 'O') !== c.replace(/Ó/g, 'O'))), sai = [...new Set([...k.chu_sai.map(chuHoa).filter(c => !dung.includes(c)), ...khacDau])];
+  const khacDau = k.chu.map(chuHoa).filter(c => !dung.includes(c) && c !== boDau(c).toUpperCase() && dung.some(o => boDau(o) === boDau(c) && o.replace(/Ó/g, 'O') !== c.replace(/Ó/g, 'O'))), ganGiong = k.chu.map(chuHoa).filter(c => c.length >= 5 && !dung.some(o => o === c || o.startsWith(c) || c.startsWith(o)) && dung.some(o => o.length >= 5 && lech(c, o) <= (o.length > 7 ? 2 : 1))), sai = [...new Set([...ganGiong, ...k.chu_sai.map(chuHoa).filter(c => !dung.includes(c)), ...khacDau])];
   return [sai.length && 'chữ sai: ' + sai.slice(0, 4).join(' / '), k.dia_chi.some(x => /\d/.test(x)) && 'lộ địa chỉ: ' + k.dia_chi.slice(0, 3).join(' / '), k.day_dien && 'dây điện', k.meo && 'hình méo', k.cu_nat && 'phố cũ kỹ', !k.duong_pho && 'không phải cảnh phố', k.mot_nha && 'chỉ thấy một nhà', +k.diem < 7 && 'điểm ' + k.diem].filter(Boolean);
 }
 // soát 2 lần độc lập, cả hai cùng sạch mới lấy: một lần hay đọc sót dấu
-async function soat(jpg, duocGhi, goi = fetch) {
-  const p = [{ inline_data: { mime_type: 'image/jpeg', data: jpg.toString('base64') } }, { text: LENH_SOAT }], loi = [];
-  for (const nhiet of [0, 0.6]) { loi.push(...lyDo(await CHUAN.hoiGemini(process.env.GEMINI_API_KEY, p, nhiet, goi, docSoat), duocGhi)); if (loi.length) break; }
+async function soat(jpg, duocGhi, goi = fetch, mong) {
+  // ảnh cả khung + 3 mảnh phóng to: chỉ xem cả khung thì AI tự "sửa" chữ sai trong đầu ("RÀO NAM" đọc thành "HÀO NAM")
+  const sharp = require('sharp'), m = await sharp(jpg).metadata(), w = Math.round(m.width * .4), manh = await Promise.all([0, .3, .6].map(x => sharp(jpg).extract({ left: Math.round(m.width * x), top: Math.round(m.height * .3), width: w, height: Math.round(m.height * .4) }).resize(1280).jpeg({ quality: 90 }).toBuffer()));
+  const p = [...[jpg, ...manh].map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.toString('base64') } })), { text: LENH_SOAT }], loi = [];
+  for (const nhiet of [0, 0.6]) { const k = await CHUAN.hoiGemini(process.env.GEMINI_API_KEY, p, nhiet, goi, docSoat); loi.push(...saiCanh(k, mong), ...lyDo(k, duocGhi)); if (loi.length) break; }
   return loi;
 }
 
-async function ve(lenh, goi = fetch, ds = MODEL) {
+// cảnh đúng, chỉ sai chính tả: sửa đúng các biển đó, giữ nguyên phần còn lại
+const lenhSuaChu = (sai, ten) => `Edit this street photo. Correct ONLY the lettering on signs; keep the camera angle, street, viaduct, buildings, vehicles, people, light and every sign's position, size and colours exactly as they are. These signs are misspelled: ${sai.join('; ')}. Every readable sign must carry one of these texts, copied letter by letter with every Vietnamese accent: ${ten.map(x => '"' + x + '"').join(', ')}. Any other sign with broken or misspelled words: replace the words with a simple logo or product picture, no letters. The blue street plate must read exactly "${ten.find(x => /^PHỐ /.test(x)) || ten[0]}". No house number, no street address.`;
+async function ve(lenh, goi = fetch, ds = MODEL, anh) {
   const loi = [];
   for (const m of ds) {
     const goc = /2\.5/.test(m) ? 'https://us-central1-aiplatform.googleapis.com' : 'https://aiplatform.googleapis.com'; let r, j;
-    try { r = await goi(goc + '/v1/publishers/google/models/' + m + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(150000), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GX_KEY.trim() }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: lenh }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }) }); j = await r.json(); } catch { loi.push(m + ' không trả lời'); continue; }
+    try { r = await goi(goc + '/v1/publishers/google/models/' + m + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(150000), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GX_KEY.trim() }, body: JSON.stringify({ contents: [{ role: 'user', parts: [...(anh ? [{ inlineData: { mimeType: 'image/jpeg', data: anh.toString('base64') } }] : []), { text: lenh }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }) }); j = await r.json(); } catch { loi.push(m + ' không trả lời'); continue; }
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Mã GX_KEY sai hoặc hết hạn 90 ngày'), { dung: true });
     const a = r.ok && ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought && p.inlineData).pop();
     if (a) return { du: Buffer.from(a.inlineData.data, 'base64'), model: m }; loi.push(m + ' ' + (r.ok ? 'không ra ảnh' : r.status === 429 ? 'hết lượt' : r.status));
@@ -72,14 +83,17 @@ async function chay({ goi = fetch, ds, coThat, bay = Date.now(), cho = 40000 } =
     if (luot >= MOI_LUOT) break; const s = so[o.k] = so[o.k] || {}, dc = { type: 'mat_pho', houseNumber: null, alley: null, street: o.pho, district: o.quan };
     const cat = path.join(KHO, `cho-soat-${slug(o.k)}.jpg`), dangCho = !veLai && s.cho && fs.existsSync(cat);   // lượt trước vẽ xong mà máy soát bận: soát tiếp, khỏi vẽ lại. Web chỉ nhận tệp mp-*
     let osm; if (!dangCho) try { osm = await PHO.lookupOSM(dc); } catch { console.log(`${o.pho}: bản đồ không trả lời, để lượt sau`); continue; }
-    const p = dangCho || osm.pho; if (!dangCho && (!p || !(PHO.laPhoLon(dc, p) || p.lanes || p.width))) { s.nghiToi = bay + 30 * 864e5; console.log(`${o.pho}: bản đồ không ghi đường rộng hẹp, không vẽ`); await nghi(Math.min(cho, 1500)); continue; }   // không đoán: AI hay vẽ phố nhỏ thành phố lớn
+    if (!dangCho && osm.nguon === 'nominatim') { console.log(`${o.pho}: bản đồ chính đang bận, chưa biết đặc điểm phố, để lượt sau`); continue; }
+    const mong = dangCho ? s.cho.mong : mongCua(dc, osm), p = dangCho || osm.pho; if (!dangCho && (!p || !(PHO.laPhoLon(dc, p) || p.lanes || p.width))) { s.nghiToi = bay + 30 * 864e5; console.log(`${o.pho}: bản đồ không ghi đường rộng hẹp, không vẽ`); await nghi(Math.min(cho, 1500)); continue; }   // không đoán: AI hay vẽ phố nhỏ thành phố lớn
     if (luot++) await nghi(cho);
     const lenh = dangCho ? '' : PHO.buildRealtimeStreetPrompt(dc, osm, { date: new Date(bay) }), duocGhi = dangCho ? s.cho.duocGhi : [...lenh.matchAll(/"([^"]+)"/g)].map(m => m[1]);
     try {
       const a = dangCho ? { model: s.cho.model } : await ve(lenh, goi, (s.tep || KIEU_CU.has(o.k)) && !veLai ? MODEL.filter(m => !NHE.test(m)) : MODEL);   // đã có ảnh thì chỉ thay bằng bản tốt
-      const jpg = dangCho ? fs.readFileSync(cat) : await sharp(a.du).resize(1280, 960, { fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(); let loi;
-      for (let i = 0; !loi; i++) try { loi = await soat(jpg, duocGhi, goi); } catch (e) { if (i < 2 && !e.thieuMa) { await nghi(cho / 2); continue; } fs.writeFileSync(cat, jpg); s.cho = { model: a.model, duocGhi }; throw new Error('vẽ xong nhưng máy soát bận (' + e.message + '), lượt sau soát tiếp'); }
+      const nho = b => sharp(b).resize(1280, 960, { fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+      let jpg = dangCho ? fs.readFileSync(cat) : await sharp(a.du).resize(1280, 960, { fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(); let loi;
+      for (let i = 0; !loi; i++) try { loi = await soat(jpg, duocGhi, goi, mong); } catch (e) { if (i < 2 && !e.thieuMa) { await nghi(cho / 2); continue; } fs.writeFileSync(cat, jpg); s.cho = { model: a.model, duocGhi, mong }; throw new Error('vẽ xong nhưng máy soát bận (' + e.message + '), lượt sau soát tiếp'); }
       delete s.cho; fs.rmSync(cat, { force: true });
+      for (let i = 0; i < 2 && loi.length && loi.every(l => /^chữ sai/.test(l)); i++) try { const b = await ve(lenhSuaChu(loi.map(l => l.slice(9)), duocGhi), goi, MODEL.filter(m => !/2\.5/.test(m)), jpg), moi = await nho(b.du); console.log(`${o.pho}: ${loi.join('; ')} → sửa chữ (${b.model})`); loi = await soat(moi, duocGhi, goi, mong); jpg = moi; a.model = b.model; } catch (e) { if (e.dung) throw e; break; }
       if (loi.length) { s.hong = (s.hong || 0) + 1; if (s.hong % 6 === 0) s.nghiToi = bay + NGHI_NGAY * 864e5; console.log(`${o.pho}: loại (${a.model}) – ${loi.join('; ')}`); continue; }
       const tep = `mp-tu-ve-${slug(o.k)}-${bay.toString(36)}.jpg`; fs.writeFileSync(path.join(KHO, tep), jpg); if (s.tep) fs.rmSync(path.join(KHO, s.tep), { force: true });
       so[o.k] = { tep, model: a.model, ngay: new Date(bay + 7 * 36e5).toISOString().slice(0, 10) }; xong++; console.log(`${o.pho}: ĐẠT (${a.model})`);
@@ -95,5 +109,5 @@ async function main() {
   if (!raw) throw new Error('Không đọc được bảng hàng'); const ds = M.tuBang(raw.items || raw), coThat = M.coPho;
   if (process.env.CHI_XEM) return console.log(canVe(ds, {}, { coThat }).map(o => `${o.pho} (${o.quan}): ${o.soTin} tin, ít nhất ${o.itAnh} ảnh`).join('\n')); await chay({ ds, coThat });
 }
-module.exports = { canVe, docSoat, lyDo, soat, ve, chay, MODEL };
+module.exports = { saiCanh, mongCua, canVe, docSoat, lyDo, soat, ve, chay, MODEL };
 if (require.main === module) main().catch(e => { console.log('::error::' + String(e.message).replace(/https?:\S+/g, '')); process.exit(1); });
