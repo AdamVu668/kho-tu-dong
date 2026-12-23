@@ -18,8 +18,8 @@ const QUAN = ['Hoàn Kiếm', 'Ba Đình', 'Đống Đa', 'Hai Bà Trưng', 'C�
 const GIA = [['', 'Mọi mức giá'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
 
 // ảnh phố máy tự vẽ (ve-pho.js, nhánh anh-pho, web.yml chép vào web/anh-pho-tu-ve). Chưa có, sổ hỏng thì web vẫn dựng như cũ
-const TU_VE = path.join(ROOT, 'anh-pho-tu-ve'); cfg.matPho = {}; cfg.nguonPho = {};
-try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(TU_VE, 'so.json'), 'utf8')))) if (/^mp-[\w-]+\.jpg$/.test(v.tep || '') && fs.existsSync(path.join(TU_VE, v.tep))) { cfg.matPho[k] = v.tep.slice(0, -4); if (v.nguon) cfg.nguonPho[v.tep.slice(0, -4)] = v.nguon; } } catch (e) { if (e.code !== 'ENOENT') console.log('Sổ ảnh phố tự vẽ hỏng, bỏ qua: ' + e.message); }
+const TU_VE = path.join(ROOT, 'anh-pho-tu-ve'); cfg.matPho = {};
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(TU_VE, 'so.json'), 'utf8')))) if (/^mp-[\w-]+\.jpg$/.test(v.tep || '') && fs.existsSync(path.join(TU_VE, v.tep))) cfg.matPho[k] = v.tep.slice(0, -4); } catch (e) { if (e.code !== 'ENOENT') console.log('Sổ ảnh phố tự vẽ hỏng, bỏ qua: ' + e.message); }
 
 const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT, 'assets', 'loc.js'), 'utf8'))(win, undefined);   // bộ lọc chữ của app FB A-Z (máy sinh, đừng sửa tay)
 // mã phiên bản tệp: đổi tệp thì đổi link, trình duyệt của khách không dùng lại bản cũ
@@ -108,7 +108,7 @@ ${body}
   <div class="wrap copy">© ${new Date().getFullYear()} ${esc(cfg.name)}. Thông tin tin đăng mang tính tham khảo, vui lòng liên hệ để xác nhận.</div>
 </footer>
 ${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi hotline">📞</a>` : ''}
-<script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, nguonPho: cfg.nguonPho } })};</script>
+<script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho } })};</script>
 <script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
