@@ -1,14 +1,16 @@
 /* 🏬 TỰ VẼ ẢNH MẶT PHỐ (người dùng chốt 23/12: "phải làm tự động hết").
+   ẢNH THẬT TRƯỚC (anh-that.js: Mapillary, Wikimedia), không có mới vẽ. Nhà trong ngõ dưới 3 ảnh chỉ được dùng ảnh thật của phố, không dùng ảnh vẽ.
    Đọc tin đã duyệt → phố nào có nhà mặt phố mà chưa có ảnh phố → tra OpenStreetMap (chỉ gửi TÊN PHỐ) → Google Express (miễn phí) vẽ → Gemini đọc từng chữ, soát lỗi → đạt mới lưu.
    Ảnh + sổ nằm ở nhánh "anh-pho" (thư mục KHO), không đụng nhánh main nên người dùng đẩy web không bị vướng. Web chỉ ghi "Ảnh minh họa". KHÔNG dùng Street View, KHÔNG có số nhà.
    Chạy tay: VE_LAI="Thái Hà" vẽ lại một phố. Mã: GX_KEY, GEMINI_API_KEY (secret). */
 const fs = require('fs'), path = require('path');
-const PHO = require('./streetPhotoService.js'), CHUAN = require('./chuan.js');   // streetPhotoService.js chép từ app FB A-Z, đừng sửa ở đây
+const PHO = require('./streetPhotoService.js'), CHUAN = require('./chuan.js'), THAT = require('./anh-that.js');   // streetPhotoService.js chép từ app FB A-Z, đừng sửa ở đây
 const KHO = process.env.KHO_ANH || path.join(__dirname, 'anh-pho'), SO = path.join(KHO, 'so.json');
 const MODEL = ['gemini-3-pro-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image'], NHE = /lite/;   // bản Pro viết chữ Việt đúng nhất. Bỏ gemini-2.5-flash-image: thử 23/12 gần như tấm nào cũng sai chữ, chỉ tốn thời gian
 const MOI_LUOT = 3, NGHI_NGAY = 3;      // tối đa 3 phố mỗi lượt; một phố hỏng 6 lần liền thì nghỉ 3 ngày
-const GIU = new Set(['Sơn Tây|Ba Đình', 'Hào Nam|Đống Đa']);      // đang có ảnh chụp thật (Wikimedia), không vẽ thay
-const KIEU_CU = new Set(['Chùa Láng|Đống Đa', 'Xã Đàn|Đống Đa']);      // đã có ảnh ở web/anh-tuyen-pho: vẽ thay sau cùng, chỉ bằng bản tốt
+const GIU = new Set(['Sơn Tây|Ba Đình']);      // đang có ảnh chụp thật (Wikimedia)
+const KIEU_CU = new Set(['Chùa Láng|Đống Đa', 'Hào Nam|Đống Đa', 'Xã Đàn|Đống Đa']), VE_DAT = new Set(['Hào Nam|Đống Đa']);      // đã có ảnh AI ở web/anh-tuyen-pho; VE_DAT: tấm đẹp rồi, chỉ thay bằng ảnh thật
+const TIM_LAI = 30, TIM_LUOT = 6;      // không có ảnh thật thì 30 ngày sau tìm lại; mỗi lượt tìm tối đa 6 phố
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const chuHoa = s => String(s || '').normalize('NFC').toUpperCase().replace(/\s+/g, ' ').trim();
 const nghi = ms => new Promise(r => setTimeout(r, ms));
@@ -17,11 +19,11 @@ const nghi = ms => new Promise(r => setTimeout(r, ms));
 function canVe(ds, so, { coThat = () => false, veLai = '', bay = Date.now() } = {}) {
   const g = {}, coRoi = k => !!(so[k] || {}).tep || KIEU_CU.has(k);
   for (const x of ds) {
-    const m = x.type === 'Mặt phố' && x.d && /mặt phố ([\p{L}\d ]+)$/iu.exec(String(x.t || '').normalize('NFC')); if (!m) continue;
+    const t = String(x.t || '').normalize('NFC'), mp = x.type === 'Mặt phố' && /mặt phố ([\p{L}\d ]+)$/iu.exec(t), m = x.d && (mp || (x.cat === 'nhapho' && x.anh.length < 3 && /, /.test(x.diaChi || '') && [0, x.diaChi.split(', ')[0]])); if (!m) continue;
     const k = m[1].trim() + '|' + x.d; if (GIU.has(k) || (coThat(x) && !veLai)) continue;
-    const o = g[k] = g[k] || { k, pho: m[1].trim(), quan: x.d, soTin: 0, itAnh: 99 }; o.soTin++; o.itAnh = Math.min(o.itAnh, x.anh.length);
+    const o = g[k] = g[k] || { k, pho: m[1].trim(), quan: x.d, soTin: 0, itAnh: 99, chiThat: true }; if (mp) o.chiThat = false; o.soTin++; o.itAnh = Math.min(o.itAnh, x.anh.length);
   }
-  return Object.values(g).filter(o => { const s = so[o.k] || {}; if (veLai) return chuHoa(o.pho) === chuHoa(veLai); return (!s.tep || NHE.test(s.model || '')) && !(s.nghiToi > bay); })
+  return Object.values(g).filter(o => { const s = so[o.k] || {}; if (veLai) return chuHoa(o.pho) === chuHoa(veLai); return timThat(s, bay) || veDuoc(o, s, bay); })
     .sort((a, b) => coRoi(a.k) - coRoi(b.k) || ((so[a.k] || {}).hong || 0) - ((so[b.k] || {}).hong || 0) || a.itAnh - b.itAnh || b.soTin - a.soTin);
 }
 
@@ -75,16 +77,22 @@ async function ve(lenh, goi = fetch, ds = MODEL, anh) {
   throw Object.assign(new Error(loi.join(', ')), { het: loi.every(l => /hết lượt/.test(l)) });
 }
 
+const timThat = (s, bay) => !s.nguon && !(s.timToi > bay), veDuoc = (o, s, bay) => !o.chiThat && !VE_DAT.has(o.k) && (!s.tep || NHE.test(s.model || '')) && !(s.nghiToi > bay);
 async function chay({ goi = fetch, ds, coThat, bay = Date.now(), cho = 40000 } = {}) {
   if (!process.env.GX_KEY || !process.env.GEMINI_API_KEY) { console.log('Chưa có GX_KEY hoặc GEMINI_API_KEY, bỏ qua'); return 0; }
   fs.mkdirSync(KHO, { recursive: true }); const so = fs.existsSync(SO) ? JSON.parse(fs.readFileSync(SO, 'utf8')) : {}, sharp = require('sharp');
-  const veLai = (process.env.VE_LAI || '').trim(), can = canVe(ds, so, { coThat, veLai, bay }); console.log(`Còn ${can.length} phố cần vẽ`); let xong = 0, luot = 0;
+  const veLai = (process.env.VE_LAI || '').trim(), can = canVe(ds, so, { coThat, veLai, bay }); console.log(`Còn ${can.length} phố cần vẽ`); let xong = 0, luot = 0, tim = 0;
   for (const o of can) {
     const t0 = Date.now();
-    if (luot >= MOI_LUOT) break; const s = so[o.k] = so[o.k] || {}, dc = { type: 'mat_pho', houseNumber: null, alley: null, street: o.pho, district: o.quan };
+    if (luot >= MOI_LUOT && tim >= TIM_LUOT) break; const s = so[o.k] = so[o.k] || {}, dc = { type: 'mat_pho', houseNumber: null, alley: null, street: o.pho, district: o.quan };
     const cat = path.join(KHO, `cho-soat-${slug(o.k)}.jpg`), dangCho = !veLai && s.cho && fs.existsSync(cat);   // lượt trước vẽ xong mà máy soát bận: soát tiếp, khỏi vẽ lại. Web chỉ nhận tệp mp-*
     let osm; if (!dangCho && s.banDo && s.banDo.den > bay) osm = s.banDo.osm;   // bản đồ một phố nhớ 30 ngày, khỏi tra lại
     else if (!dangCho) try { osm = await PHO.lookupOSM(dc); if (osm.nguon !== 'nominatim') s.banDo = { osm, den: bay + 30 * 864e5 }; } catch { console.log(`${o.pho}: bản đồ không trả lời, để lượt sau`); continue; }
+    // ảnh thật trước
+    if (!dangCho && (timThat(s, bay) || veLai) && tim < TIM_LUOT && osm.nguon !== 'nominatim') { tim++; let r = null;
+      try { r = await THAT.timAnhThat(dc, osm, { goi, cho: Math.min(cho, 6000), hoi: (p, doc) => CHUAN.hoiGemini(process.env.GEMINI_API_KEY, p, 0, goi, doc) }); if (!process.env.MAPILLARY_TOKEN && !r.jpg) s.timToi = bay + 2 * 864e5; else if (!r.jpg) s.timToi = bay + TIM_LAI * 864e5; console.log(`${o.pho}: tìm ảnh thật (${r.dem}) ${r.jpg ? 'CÓ, ' + r.nguon.loai + ' ' + r.nguon.nam : 'không có tấm đạt'}`); } catch (e) { console.log(`${o.pho}: tìm ảnh thật chưa được – ${e.message}`); }
+      if (r && r.jpg) { const tep = `mp-that-${slug(o.k)}-${bay.toString(36)}.jpg`; fs.writeFileSync(path.join(KHO, tep), r.jpg); if (s.tep) fs.rmSync(path.join(KHO, s.tep), { force: true }); so[o.k] = { banDo: s.banDo, tep, nguon: r.nguon, ngay: new Date(bay + 7 * 36e5).toISOString().slice(0, 10) }; xong++; continue; } }
+    if (!dangCho && !(veLai && !o.chiThat) && !veDuoc(o, s, bay)) continue; if (luot >= MOI_LUOT) continue;
     if (!dangCho && osm.nguon === 'nominatim') { console.log(`${o.pho}: bản đồ chính đang bận, chưa biết đặc điểm phố, để lượt sau`); continue; }
     const mong = dangCho ? s.cho.mong : mongCua(dc, osm), p = dangCho || osm.pho; if (!dangCho && (!p || !(PHO.laPhoLon(dc, p) || p.lanes || p.width))) { s.nghiToi = bay + 30 * 864e5; console.log(`${o.pho}: bản đồ không ghi đường rộng hẹp, không vẽ`); await nghi(Math.min(cho, 1500)); continue; }   // không đoán: AI hay vẽ phố nhỏ thành phố lớn
     if (luot++) await nghi(cho);
@@ -99,7 +107,7 @@ async function chay({ goi = fetch, ds, coThat, bay = Date.now(), cho = 40000 } =
       if (loi.length) { s.hong = (s.hong || 0) + 1; if (s.hong % 6 === 0) s.nghiToi = bay + NGHI_NGAY * 864e5; console.log(`${o.pho}: loại (${a.model}) – ${loi.join('; ')}`); continue; }
       const tep = `mp-tu-ve-${slug(o.k)}-${bay.toString(36)}.jpg`; fs.writeFileSync(path.join(KHO, tep), jpg); if (s.tep) fs.rmSync(path.join(KHO, s.tep), { force: true });
       so[o.k] = { banDo: s.banDo, tep, model: a.model, ngay: new Date(bay + 7 * 36e5).toISOString().slice(0, 10) }; xong++; console.log(`${o.pho}: ĐẠT (${a.model}), ${Math.round((Date.now() - t0) / 1000)} giây`);
-    } catch (e) { console.log(`${o.pho}: ${e.message}`); if (e.dung) { console.log('::error::' + e.message); break; } if (e.het) break; }      // hết lượt: lượt sau thử tiếp, không tính là hỏng
+    } catch (e) { console.log(`${o.pho}: ${e.message}`); if (e.dung) console.log('::error::' + e.message); if (e.dung || e.het) luot = MOI_LUOT; }      // hết lượt: lượt sau thử tiếp, không tính là hỏng
   }
   fs.writeFileSync(SO, JSON.stringify(so, null, 1)); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `moi=${xong}\n`); return xong;
 }
@@ -109,6 +117,7 @@ async function main() {
   if (process.env.LISTINGS_FILE) raw = JSON.parse(fs.readFileSync(process.env.LISTINGS_FILE, 'utf8'));
   for (let i = 0; !raw && i < 4; i++) { if (i) await nghi(8000); try { const j = await (await fetch(cfg.sheetUrl + '?action=list', { signal: AbortSignal.timeout(90000) })).json(); if (j && j.ok && Array.isArray(j.items)) raw = j; } catch { } }
   if (!raw) throw new Error('Không đọc được bảng hàng'); const ds = M.tuBang(raw.items || raw), coThat = M.coPho;
+  if (process.env.MAPILLARY_TOKEN && !fs.existsSync(path.join(W, 'assets/mapillary.svg'))) { console.log('Chưa có logo Mapillary (web/assets/mapillary.svg): điều khoản bắt hiện logo nên chưa lấy ảnh ở đó'); delete process.env.MAPILLARY_TOKEN; }
   if (process.env.CHI_XEM) return console.log(canVe(ds, {}, { coThat }).map(o => `${o.pho} (${o.quan}): ${o.soTin} tin, ít nhất ${o.itAnh} ảnh`).join('\n')); await chay({ ds, coThat });
 }
 module.exports = { saiCanh, mongCua, canVe, docSoat, lyDo, soat, ve, chay, MODEL };

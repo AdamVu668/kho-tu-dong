@@ -1,4 +1,4 @@
-name: Tự vẽ ảnh mặt phố
+name: Tìm ảnh thật, tự vẽ ảnh mặt phố
 
 # Vài giờ một lần: phố nào có nhà mặt phố mà chưa có ảnh thì tự vẽ, tự soát, đạt thì tự lên web. Google hết lượt thì thôi, lượt sau thử tiếp.
 on:
@@ -29,6 +29,7 @@ jobs:
         env:
           GX_KEY: ${{ secrets.GX_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}      # tìm ảnh thật; chưa có thì chỉ tìm Wikimedia
           VE_LAI: ${{ github.event.inputs.ve_lai }}
         run: node ve-pho.js
       - name: Lưu ảnh và sổ
