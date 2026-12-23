@@ -34,6 +34,14 @@ const DUNG = /đã bán|đã chốt|dừng bán|tạm dừng|ngừng bán/i;
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const fmt = v => String(v).replace('.', ',');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// làm nhiều việc cùng lúc (tối đa n), giữ đúng thứ tự kết quả
+const songSong = async (ds, n, viec) => { const ra = []; let v = 0; await Promise.all(Array.from({ length: Math.min(n, ds.length) }, async () => { while (v < ds.length) { const i = v++; ra[i] = await viec(ds[i], i); } })); return ra; };
+// Gemini: chạy hết tốc độ, tới khi Google báo quá nhanh (429) thì cả lượt giữ nhịp 12 lần/phút, khỏi bị tưởng là hết lượt ngày
+let giuNhip = false; const lucGoi = [];
+const goiNhip = async (u, o) => {
+  while (giuNhip) { const n = Date.now(); while (lucGoi.length && n - lucGoi[0] > 60e3) lucGoi.shift(); if (lucGoi.length < 12) break; await sleep(Math.max(500, 60e3 - (n - lucGoi[0]))); if (Date.now() - n < 400) break; }
+  lucGoi.push(Date.now()); const r = await fetch(u, o.signal ? { ...o, signal: AbortSignal.timeout(45000) } : o); if (r.status === 429) giuNhip = true; return r;
+};
 
 /* ---------- Google Apps Script ---------- */
 // Mạng / Google / kho trục trặc một lúc thì tự làm lại, không bỏ cả lượt (trước đây 1 lần lỗi là dừng hết: 19/12, 21/12, 22/12)
@@ -129,8 +137,7 @@ const laBan = e => /Google báo lỗi 5\d\d|Google trả lời quá lâu|không 
 async function aiLocAnh(buffers) {
   googleBan = false;
   if (!buffers.length || hetAI) return null;
-  const nho = [];
-  for (const b of buffers) nho.push((await sharp(b).rotate().resize({ width: 640, height: 640, fit: 'inside' }).jpeg({ quality: 72 }).toBuffer()).toString('base64'));
+  const nho = await songSong(buffers, 4, async b => (await sharp(b).rotate().resize({ width: 640, height: 640, fit: 'inside' }).jpeg({ quality: 72 }).toBuffer()).toString('base64'));
   if (process.env.ANTHROPIC_API_KEY) {
     ai = ai || new Anthropic();
     for (let lan = 0; lan < 2; lan++) try {
@@ -141,7 +148,7 @@ async function aiLocAnh(buffers) {
       console.log('  AI trả lời ảnh sai dạng, hỏi lại.');
     } catch (e) { console.log('  Claude lỗi khi xem ảnh:', e.status || '', e.message); if (e.status && e.status !== 429 && e.status < 500) break; await sleep(4000); }
   }
-  if (process.env.GEMINI_API_KEY) for (let lan = 0; lan < 2; lan++) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); }
+  if (process.env.GEMINI_API_KEY) for (let lan = 0; lan < 2; lan++) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY, goiNhip)).map(loaiKho); }
     catch (e) {
       console.log('  Gemini lỗi khi xem ảnh:', e.message); ghiHan(e);
       if (laBan(e)) { if (lan) googleBan = true; else await sleep(30000); continue; }      // bận thường chỉ một lúc: đợi nửa phút hỏi lại
@@ -162,7 +169,7 @@ async function chonKy(nhan, buffers) {
     let loi;
     for (let lan = 0; lan < 2 && kyLoi < 4; lan++) try {
       let k = null;
-      if (process.env.GEMINI_API_KEY) k = await CHUAN.xemKy(d, process.env.GEMINI_API_KEY);
+      if (process.env.GEMINI_API_KEY) k = await CHUAN.xemKy(d, process.env.GEMINI_API_KEY, goiNhip);
       else if (process.env.ANTHROPIC_API_KEY) { ai = ai || new Anthropic(); k = CHUAN.docKy(await hoiClaude(CHUAN.LENH_KY, [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } }, { type: 'text', text: 'Return JSON only.' }], 400)); }
       if (!k) throw new Error('AI không trả lời'); kyLoi = 0; return k;
     } catch (e) { loi = e; ghiHan(e); if (!lan) await sleep(20000); }
@@ -250,9 +257,9 @@ const chonAnh = (nhan, toiDa = ANH_MAX) => CHUAN.chonAnh(nhan, toiDa);   // lu�
 // ảnh đã từng bị xoá khỏi web (có người, mặt tiền, số nhà…): nhận ra bằng vân ảnh, AI cho qua cũng không lấy lại. Ảnh chụp trùng nhau thì giữ 1 tấm
 const ANH_CAM = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'anh-cam.json'), 'utf8')).map(h => [...h].flatMap(c => parseInt(c, 16).toString(2).padStart(4, '0').split('').map(Number))); } catch (e) { return []; } })();
 async function boAnhCam(nhan, buffers) {
-  const van = []; let cam = 0;
+  let cam = 0; const vv = await songSong(buffers, 4, async (b, i) => [await vanAnh(b), ...(nhan[i].bo ? [] : [await vanAnh(await xuLyAnh(b, false))])]), van = vv.map(v => v[0]);
   for (let i = 0; i < buffers.length; i++) {
-    const v = [await vanAnh(buffers[i]), await vanAnh(await xuLyAnh(buffers[i], false))]; van.push(v[0]); if (nhan[i].bo) continue;
+    const v = vv[i]; if (nhan[i].bo) continue;
     if (ANH_CAM.some(c => v.some(a => lech(a, c) <= CAM_LECH))) { nhan[i].bo = 'Ảnh đã bị xoá trước đây'; nhan[i].loai = 'giay_to'; cam++; }
   }
   for (let i = 0; i < van.length; i++) for (let k = 0; k < van.length; k++) if (k !== i && !nhan[i].bo && !nhan[k].bo && nhan[k].loai !== 'kem' && lech(van[i], van[k]) <= 3 && (nhan[k].diem > nhan[i].diem || (nhan[k].diem === nhan[i].diem && k < i))) { nhan[i].loai = 'kem'; break; }
@@ -556,12 +563,14 @@ const CACH_CAT = (() => { const ra = [], n = [0, 5, 10, 15, 20, 25, 30, 35, 40, 
 const cham = (k, o) => o.x1 > k.left && o.x0 < k.left + k.w && o.y1 > k.top && o.y0 < k.top + k.h;
 // trả về ảnh đã xử lý, hoặc null nếu không cứu được
 async function goLo(buf, vung) {
-  const o = (vung || []).map(v => { const [y0, x0, y1, x1] = v.hop.map(n => n / 1000), dx = Math.max(.008, (x1 - x0) * .12), dy = Math.max(.008, (y1 - y0) * .15); return { xe: v.kieu === 'bien_xe', mo: /^(so_nha|sdt|bien|bien_xe)$/.test(v.kieu), x0: Math.max(0, x0 - dx), x1: Math.min(1, x1 + dx), y0: Math.max(0, y0 - dy), y1: Math.min(1, y1 + dy) }; });
+  const o = (vung || []).map(v => { const [y0, x0, y1, x1] = v.hop.map(n => n / 1000), dx = Math.max(.008, (x1 - x0) * .12), dy = Math.max(.008, (y1 - y0) * .15); return { xe: v.kieu === 'bien_xe', ng: v.kieu === 'nguoi', mo: /^(so_nha|sdt|bien|bien_xe)$/.test(v.kieu), x0: Math.max(0, x0 - dx), x1: Math.min(1, x1 + dx), y0: Math.max(0, y0 - dy), y1: Math.min(1, y1 + dy) }; });
   if (!o.length) return null;
   const m = await sharp(buf).metadata(), W = m.width, H = m.height, dang = k => { const r = k.w * W / (k.h * H); return r > .5 && r < 2.1; };
   const sach = (k, ds) => ds.every(b => !cham(k, b)), can = o.filter(b => !b.xe), cung = o.filter(b => !b.mo);      // cung: chỉ cắt được, không làm mờ (người, nhà)
   let k = sach(KHUNG, can) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, can));
   if (!k) k = sach(KHUNG, cung) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, cung));
+  // người nhỏ mà không cắt được: làm mờ luôn, AI xem lại không còn nhận ra người mới dùng (người dùng chốt 24/12). Nhà thì vẫn chỉ được cắt
+  if (!k) { const nha = o.filter(b => !b.mo && !b.ng); o.forEach(b => { if (b.ng) b.mo = true; }); k = sach(KHUNG, nha) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, nha)); }
   if (!k) return null;
   const mo = o.filter(b => b.mo && cham(k, b)); if (mo.reduce((t, b) => t + (b.x1 - b.x0) * (b.y1 - b.y0), 0) > .08 * k.w * k.h) return null;   // mờ quá nhiều thì hỏng ảnh
   const lop = []; for (const b of mo) {
@@ -681,8 +690,8 @@ async function thieuAnh(ds) {
 }
 async function soatAnh(toiDa = 60) {
   if (!DON.coMa()) throw new Error('Chưa dán mã sửa ảnh (CF_TOKEN và CF_ACCOUNT, hoặc GX_KEY, HF_TOKEN) vào Settings → Secrets → Actions');
-  const batDau = Date.now(), phut = () => (Date.now() - batDau) / 60e3, kho = await moKho(), ds = new Map(); let p = 1;
-  for (; p <= 400 && phut() < 12; p++) { const l = await search(kho, p, 'created_desc'); for (const x of l.map(parse)) if (x) ds.set(x.id, x); if (!l.length) break; await sleep(600); }
+  const batDau = Date.now(), phut = () => (Date.now() - batDau) / 60e3, kho = await moKho(), ds = new Map(), tu = process.env.SOAT_TU || '2026-12-24'; let p = 1;      // bài đang có trên web và app giữ nguyên, chỉ soát căn kho đăng từ ngày này (người dùng chốt 24/12)
+  for (; p <= 400 && phut() < 12; p++) { const l = await search(kho, p, 'created_desc'); for (const x of l.filter(x => ngayCua(x) >= tu).map(parse)) if (x) ds.set(x.id, x); if (!l.length || l.every(x => ngayCua(x) < tu)) break; await sleep(600); }
   kho.close(); console.log(`Đã đọc ${p - 1} trang kho, ${ds.size} căn.`);
   const kq = { lui: toiDa, choDon: DON.coMa() };
 
@@ -710,7 +719,7 @@ const chay = async () => {
     const kho = await moKho();
     console.log('Đã kết nối kho.', kq.kind === 'lui' ? `Chưa đến giờ hẹn → đăng lùi bài cũ (tối đa ${cfg.luiCon} căn, từ trang ${cfg.luiPage}).` : 'Đến giờ hẹn → lấy bài mới nhất.');
     let all = [], ngayMoi = '', trangLui = cfg.luiPage || 1, het = false;
-    if (kq.kind === 'moi') {
+    {   // lượt nào cũng xem căn mới trước, kể cả lượt xen giữa (người dùng nhờ 24/12): căn mới chờ tối đa 30 phút thay vì 1 tiếng
       // Tab "Tin mới nhất": lấy hết bài của ngày mới nhất trên kho và NGAY_LAI ngày trước đó (căn đã có thì Google tự bỏ qua), mới nhất đứng đầu
       let tu = '';
       for (let p = 1; p <= SO_TRANG; p++) {
@@ -745,31 +754,36 @@ const chay = async () => {
     let ds = dong(all), lam = [];
     kq.skipped = all.length - ds.length;
     const moiCN = await dongBo(dong(capNhat).filter(x => !ds.some(y => y.id === x.id)).concat(ds));
-    if (kq.kind === 'moi') {
+    {
       console.log(`${ds.length} căn thuộc các quận đã chọn (bỏ ${kq.skipped} căn ngoài quận / thiếu thông tin).`);
       const moi = (DRY ? ds.filter(x => !x.sold).map(x => x.id) : moiCN).filter(id => ds.some(x => x.id === id));
-      lam = ds.filter(x => moi.includes(x.id) && !x.sold).slice(0, cfg.max);
-    } else {
+      lam = ds.filter(x => moi.includes(x.id) && !x.sold).slice(0, cfg.max || 15);
+    }
+    const canCu = new Set();
+    if (lui) {
+      const soMoi = lam.length, du = () => lam.length - soMoi >= cfg.luiCon;
       // Đăng lùi: đọc tiếp các trang cũ hơn của tab Tin mới nhất, bỏ qua căn đã có, tới khi đủ số căn
-      for (let n = 0; n < 8 && lam.length < cfg.luiCon; n++) {
+      for (let n = 0; n < 8 && !du(); n++) {
         const l = await search(kho, trangLui, 'created_desc'); await sleep(700);
         if (!l.length) { het = true; break; }
         const d2 = dong(l);
         const moi = DRY ? d2.map(x => x.id) : await dongBo(d2);
-        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !lam.some(y => y.id === x.id))).slice(0, cfg.luiCon);
-        if (lam.length < cfg.luiCon) trangLui++;
+        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
+        if (!du()) trangLui++;
       }
-      console.log(`Đăng lùi: ${lam.length} căn cũ chưa có (đang ở trang ${trangLui}${het ? ', đã hết kho' : ''}).`);
+      lam.slice(soMoi).forEach(x => canCu.add(x));
+      console.log(`Đăng lùi: ${lam.length - soMoi} căn cũ chưa có (đang ở trang ${trangLui}${het ? ', đã hết kho' : ''}).`);
     }
     kho.close();
     console.log(`Căn mới cần đăng: ${lam.length}`);
     if (DRY) fs.mkdirSync('thu-nghiem', { recursive: true });
     let loiCan = 0, banLien = 0; const batDau = Date.now();
+    // tải ảnh căn kế tiếp sẵn trong lúc AI làm căn này
+    const taiSan = new Map(), taiCan = x => { if (x && !taiSan.has(x)) taiSan.set(x, songSong(x.anh, 5, async u => { try { return await taiAnh(u); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); return null; } }).then(l => l.filter(Boolean))); return taiSan.get(x); };
     for (const x of lam) try {
       if (Date.now() - batDau > 40 * 60e3) { console.log('Đã chạy 40 phút, các căn còn lại để lượt sau.'); if (kq.kind === 'lui') trangLui = cfg.luiPage || 1; break; }   // GitHub cắt ở 60 phút
       // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn 4-6 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
-      const goc = [];
-      for (const u of x.anh) { try { goc.push(await taiAnh(u)); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); } }
+      const goc = await taiCan(x); taiSan.delete(x); taiCan(lam[lam.indexOf(x) + 1]);
       const nhan = await aiLocAnh(goc); if (nhan) await boAnhCam(nhan, goc);
       const ky = nhan && !hetAI ? await chonKy(nhan, goc) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
       if (hetAI && goc.length) {   // hết lượt thật: dừng ở đây, căn này và các căn sau để nguyên trên kho, lượt sau lấy lại
@@ -815,8 +829,8 @@ const chay = async () => {
       x.bai = await soanBai(x); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
       const anh = []; let chuaDon = false;
       if (nhan) {
-        const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = lui && !gioThua() ? { sua: new Map(), het: DON.coMa() } : await donBo(nhan, goc, thuTu, cfg);
-        chuaDon = !!don.het;      // Cloudflare hết lượt, hoặc căn cũ lấy ban ngày: lên web bằng ảnh gốc đã lọc, đêm "Soát ảnh căn cũ" dọn sau
+        const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = canCu.has(x) && !gioThua() ? { sua: new Map(), het: DON.coMa() } : await donBo(nhan, goc, thuTu, cfg);
+        chuaDon = !!don.het;      // các nguồn hết lượt, hoặc căn cũ lấy ban ngày: lên web bằng ảnh gốc đã lọc, đêm "Soát ảnh căn cũ" dọn sau
         anh.push(...await goiAnh(nhan, goc, thuTu, don.sua, cfg, coNguoi));
       } else for (const b of goc.slice(0, ANH_GUI)) { try { anh.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(b, cfg.sang !== false)).toString('base64'), chon: false, nhan: 'Chưa kiểm' }); } catch (e) { console.log('  bỏ 1 ảnh:', e.message); } }
       if (DRY) anh.forEach((a, n) => fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(n + 1).padStart(2, '0')}-${a.chon ? 'CHON' : 'khac'}-${a.nhan.replace(/[^\p{L}\d]+/gu, '_')}.jpg`), Buffer.from(a.data.split(',')[1], 'base64')));
@@ -855,4 +869,4 @@ const chay = async () => {
 };
 if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { if (banMay(e)) return console.log('::warning::Kho đang mở ở thiết bị khác, đêm sau soát ảnh tiếp.'); console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { groqViet, gqBia, soanBai, gioThua, gioLui, datLaiAI: () => { hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, goLo, timTrenKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { groqViet, gqBia, soanBai, gioThua, gioLui, datLaiAI: () => { giuNhip = false; lucGoi.length = 0; hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, goLo, timTrenKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });

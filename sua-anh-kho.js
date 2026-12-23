@@ -9,15 +9,16 @@ const coCF = () => !!(process.env.CF_TOKEN && process.env.CF_ACCOUNT), coGX = ()
 const coMa = () => !!((coCF() || coGX() || coHF()) && process.env.GEMINI_API_KEY);
 const GX = 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-image:generateContent', HF = 'https://black-forest-labs-flux-2-klein-4b.hf.space';
 const HET = {}; let gxLoi = 0, gxCho = 20e3;
-const BUA_SUA = 3;      // phòng mới, đẹp: bừa từ mức này (0-10) mới nhờ AI dọn đồ; gọn rồi thì chỉ làm sáng ấm ở run.js
+const BUA_SUA = 3;      // phòng mới, đẹp: bừa từ mức này (0-10) mới nhờ AI dọn đồ; xe máy, ô tô không tính là bừa (người dùng chốt 24/12)
+const TOI = 85;      // độ sáng trung bình (0-255) dưới mức này: ảnh tối, nhờ AI làm sáng dù phòng đã gọn
 let het = false, daGoi = 0;      // hết lượt miễn phí thì thôi hỏi trong lần chạy này
 
 const LENH_TA = `These are photos of one real house for sale, numbered in order. They will be tidied by an image editor that only follows exact words. For EACH photo return:
 - "tinh": "moi" if the room is new or well kept and looks nice; "cu" if walls, floor or furniture look old, stained, worn or faded; "xay" if the home is being built or renovated (bare brick or cement, building materials, tools). Judge all photos together: same home, same standard.
-- "bua": 0-10, how messy: 0 = nothing lying around, 10 = very cluttered.
+- "bua": 0-10, how messy: 0 = nothing lying around, 10 = very cluttered. Parked motorbikes, bicycles and cars do not count as mess.
 - "phong": room type in English, e.g. "bedroom", "narrow kitchen corridor".
 - "giu": every fixed thing and large furniture with colour, material and place, e.g. "tall dark wood wardrobe on the right, ceiling fan, wood window with bars at the back, black and white star floor tiles, staircase at the far left". Under 45 words.
-- "bo": loose clutter to remove: clothes, bags, boxes, buckets, toys, papers, bottles, cables, standing fans, mosquito net. Empty string if none. Under 25 words. Framed pictures may stay.
+- "bo": loose clutter to remove: clothes, bags, boxes, buckets, toys, papers, bottles, cables, standing fans, mosquito net. Empty string if none. Under 25 words. Framed pictures may stay. Never list motorbikes, bicycles or cars.
 - "tuong": wall colour in English.
 - "cuaso": number of windows you can see (0 if none).
 - "nguoi": true if a real person is visible (not pictures or TV).
@@ -111,9 +112,9 @@ async function donAnh(anh, CHUAN, { log = console.log } = {}) {
   const key = process.env.GEMINI_API_KEY; let ta;
   try { const parts = []; for (const [k, a] of anh.entries()) parts.push({ text: `Photo ${k + 1}:` }, await nho(a.buf, 640)); ta = await CHUAN.hoiGemini(key, [...parts, { text: LENH_TA }], 0, fetch, docTa(anh.length)); }
   catch (e) { log('  Dọn ảnh: chưa tả được ảnh: ' + e.message); return { sua, het: false, loi: e.message }; }
-  const can = anh.map((a, k) => ({ ...a, k: ta[k] })).filter(x => !x.k.ngoai && (x.nguoi || x.k.tinh === 'cu' || +x.k.bua >= BUA_SUA)).sort((a, b) => (b.nguoi ? 1 : 0) - (a.nguoi ? 1 : 0) || (b.k.tinh === 'cu') - (a.k.tinh === 'cu') || b.k.bua - a.k.bua);
-  let bo = 0;
-  for (const x of can) {
+  const toi = await Promise.all(anh.map(async a => (await sharp(a.buf).greyscale().resize(64, 64, { fit: 'fill' }).raw().toBuffer()).reduce((s, v) => s + v, 0) / 4096 < TOI));
+  const can = anh.map((a, k) => ({ ...a, k: ta[k], toi: toi[k] })).filter(x => !x.k.ngoai && (x.nguoi || x.k.tinh === 'cu' || +x.k.bua >= BUA_SUA || x.toi)).sort((a, b) => (b.nguoi ? 1 : 0) - (a.nguoi ? 1 : 0) || (b.k.tinh === 'cu') - (a.k.tinh === 'cu') || b.k.bua - a.k.bua);
+  let bo = 0; const mot = async x => {
     let tranh = '';
     for (let lan = 0; lan < 2 && !het; lan++) try {
       const b = await goiAnhAI(x.buf, lenhDon(x.k, x.nguoi, tranh)), s = await CHUAN.hoiGemini(key, [{ text: 'Photo 1:' }, await nho(x.buf), { text: 'Photo 2:' }, await nho(b), { text: LENH_SO }], 0, fetch, docSo);
@@ -121,9 +122,9 @@ async function donAnh(anh, CHUAN, { log = console.log } = {}) {
       if (x.nguoi) { const k = await CHUAN.xemKy((await nho(b, 1280)).inline_data.data, key); if (!k || k.bo) { tranh = 'any person'; bo++; continue; } }
       sua.set(x.i, b); break;
     } catch (e) { log('  Dọn ảnh: ' + e.message); break; }
-    if (het) break;
-    if (!sua.has(x.i) && x.k.tinh === 'cu') hong.add(x.i);
-  }
+    if (!het && !sua.has(x.i) && x.k.tinh === 'cu') hong.add(x.i);
+  };
+  let v = 0; await Promise.all(Array.from({ length: +process.env.DON_SONG || 3 }, async () => { while (v < can.length && !het) await mot(can[v++]); }));      // 3 ảnh cùng lúc cho nhanh
   if (can.length) log(`  Dọn ảnh: cần ${can.length}, dùng được ${sua.size}, bỏ ${bo} bản AI làm lệch.`);
   return { sua, hong, het };      // hong: ảnh cũ mà AI dọn không đạt, run.js bỏ bớt để bài không lẫn ảnh mới ảnh cũ
 }
