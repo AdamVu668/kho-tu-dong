@@ -506,7 +506,8 @@ function parse(d) {
     diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, isCC ? tenCC : '', quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '),
     goc: tieuDeGoc(d.title), sold: DUNG.test(st),
     // KHÔNG gửi loại hình, pháp lý, số tầng của ô kho khi đồng bộ: 3 thứ này bám nội dung bài (theoNoiDung). Gửi đi là Google chép đè (lỗi 131.19 Thái Hà thành Mặt phố, 20/12)
-    sync: { area, front: front >= 4 ? front : null, st, giaKho, price }
+    // kho gõ thiếu dấu phẩy ("75" là 7,5 m): mặt tiền lớn hơn cả diện tích là vô lý, chia 10. Căn mới vẫn báo ⚠ vì canXem đọc số kho
+    sync: { area, front: front >= 4 ? (area && front > area && area / (front / 10) >= 2 && front >= 40 ? front / 10 : front) : null, st, giaKho, price }
   };
 }
 
