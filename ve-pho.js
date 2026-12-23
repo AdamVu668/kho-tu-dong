@@ -5,9 +5,9 @@
 const fs = require('fs'), path = require('path');
 const PHO = require('./streetPhotoService.js'), CHUAN = require('./chuan.js');   // streetPhotoService.js chép từ app FB A-Z, đừng sửa ở đây
 const KHO = process.env.KHO_ANH || path.join(__dirname, 'anh-pho'), SO = path.join(KHO, 'so.json');
-const MODEL = ['gemini-3-pro-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'], NHE = /2\.5|lite/;   // bản Pro viết chữ Việt đúng nhất; bản nhẹ hay sai dấu nên phần lớn bị loại
+const MODEL = ['gemini-3-pro-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image'], NHE = /lite/;   // bản Pro viết chữ Việt đúng nhất. Bỏ gemini-2.5-flash-image: thử 23/12 gần như tấm nào cũng sai chữ, chỉ tốn thời gian
 const MOI_LUOT = 3, NGHI_NGAY = 3;      // tối đa 3 phố mỗi lượt; một phố hỏng 6 lần liền thì nghỉ 3 ngày
-const GIU = new Set(['Sơn Tây|Ba Đình']);      // đang có ảnh chụp thật (Wikimedia), không vẽ thay
+const GIU = new Set(['Sơn Tây|Ba Đình', 'Hào Nam|Đống Đa']);      // đang có ảnh chụp thật (Wikimedia), không vẽ thay
 const KIEU_CU = new Set(['Chùa Láng|Đống Đa', 'Xã Đàn|Đống Đa']);      // đã có ảnh ở web/anh-tuyen-pho: vẽ thay sau cùng, chỉ bằng bản tốt
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const chuHoa = s => String(s || '').normalize('NFC').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -57,8 +57,8 @@ async function soat(jpg, duocGhi, goi = fetch, mong) {
   // ảnh cả khung + 3 mảnh phóng to: chỉ xem cả khung thì AI tự "sửa" chữ sai trong đầu ("RÀO NAM" đọc thành "HÀO NAM")
   const sharp = require('sharp'), m = await sharp(jpg).metadata(), w = Math.round(m.width * .4), manh = await Promise.all([0, .3, .6].map(x => sharp(jpg).extract({ left: Math.round(m.width * x), top: Math.round(m.height * .3), width: w, height: Math.round(m.height * .4) }).resize(1280).jpeg({ quality: 90 }).toBuffer()));
   const p = [...[jpg, ...manh].map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.toString('base64') } })), { text: LENH_SOAT }], loi = [];
-  for (const nhiet of [0, 0.6]) { const k = await CHUAN.hoiGemini(process.env.GEMINI_API_KEY, p, nhiet, goi, docSoat); loi.push(...saiCanh(k, mong), ...lyDo(k, duocGhi)); if (loi.length) break; }
-  return loi;
+  for (const k of await Promise.all([0, 0.6].map(nhiet => CHUAN.hoiGemini(process.env.GEMINI_API_KEY, p, nhiet, goi, docSoat)))) loi.push(...saiCanh(k, mong), ...lyDo(k, duocGhi));   // soát 2 lần cùng lúc
+  return [...new Set(loi)];
 }
 
 // cảnh đúng, chỉ sai chính tả: sửa đúng các biển đó, giữ nguyên phần còn lại
@@ -67,7 +67,7 @@ async function ve(lenh, goi = fetch, ds = MODEL, anh) {
   const loi = [];
   for (const m of ds) {
     const goc = /2\.5/.test(m) ? 'https://us-central1-aiplatform.googleapis.com' : 'https://aiplatform.googleapis.com'; let r, j;
-    try { r = await goi(goc + '/v1/publishers/google/models/' + m + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(150000), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GX_KEY.trim() }, body: JSON.stringify({ contents: [{ role: 'user', parts: [...(anh ? [{ inlineData: { mimeType: 'image/jpeg', data: anh.toString('base64') } }] : []), { text: lenh }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }) }); j = await r.json(); } catch { loi.push(m + ' không trả lời'); continue; }
+    try { r = await goi(goc + '/v1/publishers/google/models/' + m + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(90000), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GX_KEY.trim() }, body: JSON.stringify({ contents: [{ role: 'user', parts: [...(anh ? [{ inlineData: { mimeType: 'image/jpeg', data: anh.toString('base64') } }] : []), { text: lenh }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }) }); j = await r.json(); } catch { loi.push(m + ' không trả lời'); continue; }
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Mã GX_KEY sai hoặc hết hạn 90 ngày'), { dung: true });
     const a = r.ok && ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought && p.inlineData).pop();
     if (a) return { du: Buffer.from(a.inlineData.data, 'base64'), model: m }; loi.push(m + ' ' + (r.ok ? 'không ra ảnh' : r.status === 429 ? 'hết lượt' : r.status));
@@ -80,9 +80,11 @@ async function chay({ goi = fetch, ds, coThat, bay = Date.now(), cho = 40000 } =
   fs.mkdirSync(KHO, { recursive: true }); const so = fs.existsSync(SO) ? JSON.parse(fs.readFileSync(SO, 'utf8')) : {}, sharp = require('sharp');
   const veLai = (process.env.VE_LAI || '').trim(), can = canVe(ds, so, { coThat, veLai, bay }); console.log(`Còn ${can.length} phố cần vẽ`); let xong = 0, luot = 0;
   for (const o of can) {
+    const t0 = Date.now();
     if (luot >= MOI_LUOT) break; const s = so[o.k] = so[o.k] || {}, dc = { type: 'mat_pho', houseNumber: null, alley: null, street: o.pho, district: o.quan };
     const cat = path.join(KHO, `cho-soat-${slug(o.k)}.jpg`), dangCho = !veLai && s.cho && fs.existsSync(cat);   // lượt trước vẽ xong mà máy soát bận: soát tiếp, khỏi vẽ lại. Web chỉ nhận tệp mp-*
-    let osm; if (!dangCho) try { osm = await PHO.lookupOSM(dc); } catch { console.log(`${o.pho}: bản đồ không trả lời, để lượt sau`); continue; }
+    let osm; if (!dangCho && s.banDo && s.banDo.den > bay) osm = s.banDo.osm;   // bản đồ một phố nhớ 30 ngày, khỏi tra lại
+    else if (!dangCho) try { osm = await PHO.lookupOSM(dc); if (osm.nguon !== 'nominatim') s.banDo = { osm, den: bay + 30 * 864e5 }; } catch { console.log(`${o.pho}: bản đồ không trả lời, để lượt sau`); continue; }
     if (!dangCho && osm.nguon === 'nominatim') { console.log(`${o.pho}: bản đồ chính đang bận, chưa biết đặc điểm phố, để lượt sau`); continue; }
     const mong = dangCho ? s.cho.mong : mongCua(dc, osm), p = dangCho || osm.pho; if (!dangCho && (!p || !(PHO.laPhoLon(dc, p) || p.lanes || p.width))) { s.nghiToi = bay + 30 * 864e5; console.log(`${o.pho}: bản đồ không ghi đường rộng hẹp, không vẽ`); await nghi(Math.min(cho, 1500)); continue; }   // không đoán: AI hay vẽ phố nhỏ thành phố lớn
     if (luot++) await nghi(cho);
@@ -91,12 +93,12 @@ async function chay({ goi = fetch, ds, coThat, bay = Date.now(), cho = 40000 } =
       const a = dangCho ? { model: s.cho.model } : await ve(lenh, goi, (s.tep || KIEU_CU.has(o.k)) && !veLai ? MODEL.filter(m => !NHE.test(m)) : MODEL);   // đã có ảnh thì chỉ thay bằng bản tốt
       const nho = b => sharp(b).resize(1280, 960, { fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
       let jpg = dangCho ? fs.readFileSync(cat) : await sharp(a.du).resize(1280, 960, { fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(); let loi;
-      for (let i = 0; !loi; i++) try { loi = await soat(jpg, duocGhi, goi, mong); } catch (e) { if (i < 2 && !e.thieuMa) { await nghi(cho / 2); continue; } fs.writeFileSync(cat, jpg); s.cho = { model: a.model, duocGhi, mong }; throw new Error('vẽ xong nhưng máy soát bận (' + e.message + '), lượt sau soát tiếp'); }
+      for (let i = 0; !loi; i++) try { loi = await soat(jpg, duocGhi, goi, mong); } catch (e) { if (i < 1 && !e.thieuMa) { await nghi(cho / 2); continue; } fs.writeFileSync(cat, jpg); s.cho = { model: a.model, duocGhi, mong }; throw new Error('vẽ xong nhưng máy soát bận (' + e.message + '), lượt sau soát tiếp'); }
       delete s.cho; fs.rmSync(cat, { force: true });
-      for (let i = 0; i < 2 && loi.length && loi.every(l => /^chữ sai/.test(l)); i++) try { const b = await ve(lenhSuaChu(loi.map(l => l.slice(9)), duocGhi), goi, MODEL.filter(m => !/2\.5/.test(m)), jpg), moi = await nho(b.du); console.log(`${o.pho}: ${loi.join('; ')} → sửa chữ (${b.model})`); loi = await soat(moi, duocGhi, goi, mong); jpg = moi; a.model = b.model; } catch (e) { if (e.dung) throw e; break; }
+      for (let i = 0; i < 2 && loi.length && loi.every(l => /^chữ sai/.test(l)); i++) try { const b = await ve(lenhSuaChu(loi.map(l => l.slice(9)), duocGhi), goi, MODEL, jpg), moi = await nho(b.du); console.log(`${o.pho}: ${loi.join('; ')} → sửa chữ (${b.model})`); loi = await soat(moi, duocGhi, goi, mong); jpg = moi; a.model = b.model; } catch (e) { if (e.dung) throw e; break; }
       if (loi.length) { s.hong = (s.hong || 0) + 1; if (s.hong % 6 === 0) s.nghiToi = bay + NGHI_NGAY * 864e5; console.log(`${o.pho}: loại (${a.model}) – ${loi.join('; ')}`); continue; }
       const tep = `mp-tu-ve-${slug(o.k)}-${bay.toString(36)}.jpg`; fs.writeFileSync(path.join(KHO, tep), jpg); if (s.tep) fs.rmSync(path.join(KHO, s.tep), { force: true });
-      so[o.k] = { tep, model: a.model, ngay: new Date(bay + 7 * 36e5).toISOString().slice(0, 10) }; xong++; console.log(`${o.pho}: ĐẠT (${a.model})`);
+      so[o.k] = { banDo: s.banDo, tep, model: a.model, ngay: new Date(bay + 7 * 36e5).toISOString().slice(0, 10) }; xong++; console.log(`${o.pho}: ĐẠT (${a.model}), ${Math.round((Date.now() - t0) / 1000)} giây`);
     } catch (e) { console.log(`${o.pho}: ${e.message}`); if (e.dung) { console.log('::error::' + e.message); break; } if (e.het) break; }      // hết lượt: lượt sau thử tiếp, không tính là hỏng
   }
   fs.writeFileSync(SO, JSON.stringify(so, null, 1)); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `moi=${xong}\n`); return xong;

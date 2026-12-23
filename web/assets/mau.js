@@ -35,7 +35,7 @@ function anhPho(x) {
 const coPho = x => Object.keys(PHO).some(k => PHO[k][0] === x.d && String(x.t || '').normalize('NFC').endsWith('mặt phố ' + k));   // phố đã có ảnh thật: ve-pho.js không vẽ
 // 🏬 ẢNH MẶT PHỐ dựng theo bản đồ (người dùng duyệt 23/12): CHỈ nhà mặt phố, mỗi phố 1 ảnh dùng chung, xếp sau ảnh thật, nhãn "Ảnh minh họa". Nhà trong ngõ không dùng.
 // Phố nào ảnh thật của tin đã chụp rõ (PHO) thì không cần. Thêm phố: cong-cu/web-hoang-hiep/anh-tuyen-pho/ban-do (dung-anh.js, xem ảnh, rồi xuat-ai.js)
-const MAT_PHO = { 'Chùa Láng|Đống Đa': 'mp-chua-lang-2', 'Xã Đàn|Đống Đa': 'mp-xa-dan', 'Sơn Tây|Ba Đình': 'mp-son-tay', ...((cfg && cfg.matPho) || {}) };   // cfg.matPho: ảnh máy tự vẽ (ve-pho.js), web/build.js đọc từ nhánh anh-pho
+const MAT_PHO = { 'Chùa Láng|Đống Đa': 'mp-chua-lang-2', 'Hào Nam|Đống Đa': 'mp-hao-nam-3', 'Xã Đàn|Đống Đa': 'mp-xa-dan', 'Sơn Tây|Ba Đình': 'mp-son-tay', ...((cfg && cfg.matPho) || {}) };   // cfg.matPho: ảnh máy tự vẽ (ve-pho.js), web/build.js đọc từ nhánh anh-pho
 function anhMatPho(x) {
   if (x.type !== 'Mặt phố') return [];
   const k = Object.keys(MAT_PHO).find(k => { const [p, q] = k.split('|'); return q === x.d && new RegExp('mặt phố ' + p + '$', 'iu').test(String(x.t || '').normalize('NFC')); });
