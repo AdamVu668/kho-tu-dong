@@ -100,8 +100,12 @@ function openWs(token) {
   });
 }
 // kho dùng cho máy chạy: đứt giữa chừng thì tự đăng nhập, nối lại rồi hỏi tiếp
+// Kho chỉ cho 1 nơi đăng nhập: anh/chị đang mở kho trên điện thoại / máy khác thì chờ (tổng 15 phút) rồi vào lại; vẫn bận thì nghỉ, lượt sau lấy tiếp, KHÔNG báo lỗi đỏ (23/12)
+const CHO_BAN = [120e3, 180e3, 300e3, 300e3], banMay = e => /thiết bị (khác|đang sử dụng)/i.test(String((e || {}).message).normalize('NFC'));
 async function moKho() {
-  const noi = async () => openWs(await login()); let k = await lamLai('Kho', noi, e => !e.tuChoi);
+  const noi = async () => { for (let lan = 0; ; lan++) try { return await openWs(await login()); } catch (e) {
+    if (!banMay(e)) throw e; if (lan >= CHO_BAN.length) { e.tuChoi = true; throw e; }
+    console.log(`  Kho đang mở ở thiết bị khác, chờ ${CHO_BAN[lan] / 60e3} phút rồi vào lại (lần ${lan + 1}/${CHO_BAN.length}).`); await sleep(CHO_BAN[lan]); } }; let k = await lamLai('Kho', noi, e => !e.tuChoi);
   return { call: (...a) => lamLai('Kho', async lan => { if (lan) { try { k.close(); } catch (e) {} k = await noi(); } return k.call(...a); }, e => !e.tuChoi), close: () => k.close() };
 }
 const search = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
@@ -838,12 +842,17 @@ const chay = async () => {
     console.log('Xong:', JSON.stringify(kq), `| AI dùng ${tokenDung.vao} token vào, ${tokenDung.ra} token ra (${AI_MODEL})`);
     if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' ? trangLui : undefined, luiHet: het });
   } catch (e) {
+    if (banMay(e)) {
+      console.log((process.env.GITHUB_ACTIONS ? '::warning::' : '') + 'Tài khoản kho đang mở ở thiết bị khác suốt 15 phút, lượt này nghỉ. Lượt sau tự lấy tiếp, không mất căn nào.');
+      if (!DRY) try { await sheet({ action: 'khoDone', ...kq, error: 'Kho đang mở ở thiết bị khác, lượt sau lấy tiếp' }); } catch (x) {}
+      return;
+    }
     console.error('LỖI:', e.message);
     if (process.env.GITHUB_ACTIONS) console.log('::error::Lượt này dừng: ' + String(e.message).replace(/https?:\S+/g, '').replace(/[\r\n%]+/g, ' ').slice(0, 150) + '. Lượt sau tự chạy lại.');   // hiện lý do ngay trên thư báo của GitHub
     if (!DRY) try { await sheet({ action: 'khoDone', ...kq, error: e.message }); } catch (x) {}
     process.exit(1);
   }
 };
-if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
+if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { if (banMay(e)) return console.log('::warning::Kho đang mở ở thiết bị khác, đêm sau soát ảnh tiếp.'); console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
 module.exports = Object.assign({}, VB, { groqViet, gqBia, soanBai, gioThua, gioLui, datLaiAI: () => { hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, goLo, timTrenKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
