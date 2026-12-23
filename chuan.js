@@ -543,15 +543,17 @@ ${goc.slice(0, 3000)}`;
 - "giay_to": true for documents, land certificates, maps, floor plans, screenshots.
 - "loai": one of phong_khach, phong_ngu, bep, wc, cau_thang, san_thuong, thang_may, gara, phong_trong, khac_trong_nha, mat_tien, canh_quan (outdoor surroundings: street, lane, park, lake, high-rise tower), nguoi, giay_to, kem. A living room joined with a kitchen, or the large finished main room of a floor even without furniture, is phong_khach. phong_ngu ONLY if there is a bed or it is clearly a bedroom; an empty side room is phong_trong. A photo that shows mostly a door, a bare wall or a corner is khac_trong_nha.
 - "diem": 1-10, how attractive the photo is for a listing. 7 or more ONLY if it is bright, sharp and tidy, good enough for a cover photo. 4 or less if it is dark, blurry, messy, tilted, badly cropped or shows nothing useful. At most 5 if it shows mostly a door, a bare wall or an empty corner. At most 6 if the colours are harsh, oversaturated or washed out. If two photos show nearly the same view of the same room, score the better one normally and give the other one 3.
-If unsure about "nguoi" or "mat_tien", answer true.
-Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_to":false,"loai":"bep","diem":7}], exactly one object per photo, same order.`;
+- "tho": true if a home altar or place of worship is visible: altar table or cabinet, wall altar, small floor shrine, incense bowl, a table with offerings (fruit, flowers, cups) set out for worship. An ordinary dining, tea or TV table is false.
+- "vao": true if the photo is taken from the entrance or doorway looking into the room, so that most of the room is seen at once.
+If unsure about "nguoi", "mat_tien" or "tho", answer true.
+Return JSON only: [{"so":1,"nguoi":false,"mat_tien":false,"so_nha":false,"giay_to":false,"tho":false,"vao":false,"loai":"bep","diem":7}], exactly one object per photo, same order.`;
   const MODEL_XEM = ['gemini-flash-lite-latest', 'gemini-flash-latest'], LO = 6;
   const lyDoBo = (k) => k.nguoi || k.loai === 'nguoi' ? 'Có người' : k.mat_tien || k.loai === 'mat_tien' ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / biển / SĐT' : k.giay_to || k.loai === 'giay_to' ? 'Giấy tờ' : '';
   function docKetQua(chu, n) {   // trả lời thiếu / sai dạng thì coi như CHƯA kiểm, không cho qua
     let a; try { a = JSON.parse(String(chu).replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '')); } catch { return null; }
     if (!Array.isArray(a)) a = a && (a.anh || a.photos); if (!Array.isArray(a) || a.length !== n) return null;
-    if (a.some((k, i) => !k || typeof k.nguoi !== 'boolean' || typeof k.mat_tien !== 'boolean' || (k.so != null && +k.so !== i + 1))) return null;
-    return a.map(k => { const r = { nguoi: k.nguoi, mat_tien: k.mat_tien, so_nha: k.so_nha === true, giay_to: k.giay_to === true, loai: String(k.loai || 'khac_trong_nha'), diem: Math.max(1, Math.min(10, +k.diem || 5)) }; r.bo = lyDoBo(r); return r; });
+    if (a.some((k, i) => !k || typeof k.nguoi !== 'boolean' || typeof k.mat_tien !== 'boolean' || typeof k.tho !== 'boolean' || (k.so != null && +k.so !== i + 1))) return null;
+    return a.map(k => { const r = { nguoi: k.nguoi, mat_tien: k.mat_tien, so_nha: k.so_nha === true, giay_to: k.giay_to === true, tho: k.tho, vao: k.vao === true, loai: String(k.loai || 'khac_trong_nha'), diem: Math.max(1, Math.min(10, +k.diem || 5)) }; r.bo = lyDoBo(r); return r; });
   }
   // ds = [jpeg base64]; trả về [{bo, loai, diem}] đúng thứ tự, ném lỗi nếu chưa kiểm được
   async function xemAnh(ds, key, goi = fetch) {
@@ -603,16 +605,18 @@ Return JSON only: {"thay":"","nguoi":false,"mat_tien":false,"so_nha":false}`;
     }
   }
   // Chọn ảnh trong số ĐẠT của TOÀN BỘ ảnh kho (người dùng chốt 23/12): mỗi loại phòng 1 tấm đẹp nhất trước, còn thiếu thì lấy tiếp ảnh đạt khác cho đủ 6. Ảnh lỗi không bao giờ lấy, thà ít ảnh.
-  // Ảnh bìa: ảnh ngoài đường chụp rộng → phòng khách → phòng ngủ, phải đẹp và sáng (điểm từ 7). Trả về vị trí, ảnh bìa đứng đầu
+  // Ảnh bìa: ảnh ngoài đường chụp rộng → phòng khách → phòng ngủ, phải đẹp và sáng (điểm từ 7). Cùng là phòng khách / phòng ngủ thì ưu tiên ảnh đứng từ cửa nhìn vào thấy cả phòng (vao).
+  // Ảnh có bàn thờ (tho) TUYỆT ĐỐI không làm bìa; chỉ còn toàn ảnh bàn thờ thì không lấy ảnh nào, web dùng ảnh minh họa (người dùng chốt 23/12). Trả về vị trí, ảnh bìa đứng đầu
   function chonAnh(kq, toiDa = 6) {
-    const UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], BIA = ['canh_quan', 'phong_khach', 'phong_ngu'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
-    const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && !['kem', 'ngoai_troi', 'nguoi', 'mat_tien', 'giay_to'].includes(k.loai) && k.diem >= 4).sort((a, b) => b.diem - a.diem), dep = u.filter(k => k.diem >= 5), kv = dep.filter(k => k.loai === 'canh_quan'), ra = [];
+    const hon = (k) => k.diem + (k.vao ? .5 : 0) - (k.tho ? 1.5 : 0), UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], BIA = ['canh_quan', 'phong_khach', 'phong_ngu'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
+    const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && !['kem', 'ngoai_troi', 'nguoi', 'mat_tien', 'giay_to'].includes(k.loai) && k.diem >= 4).sort((a, b) => hon(b) - hon(a)), dep = u.filter(k => k.diem >= 5), kv = dep.filter(k => k.loai === 'canh_quan'), ra = [];
     const lay = (ds, han, toi = toiDa) => { for (const k of ds) if (ra.length < toi && !ra.includes(k) && ra.filter(x => x.loai === k.loai).length < han) ra.push(k); };
     const nha = dep.filter(k => k.loai !== 'canh_quan');
     lay(kv, 1); for (const l of UT) lay(nha.filter(k => k.loai === l), 1);
     lay(nha, 2); lay(kv, 2); lay(nha, 99);              // thiếu thì bù bằng ảnh đạt khác, kể cả cùng loại phòng
     lay(kv, 3, 3); lay(u.filter(k => k.loai !== 'canh_quan'), 99, 3);   // vẫn dưới 3 ảnh mới lấy thêm ảnh khu vực thứ 3, ảnh 4 điểm
-    let bia = null; for (const san of [7, 5]) for (const l of BIA) bia = bia || ra.find(k => k.loai === l && k.diem >= san && (l !== 'canh_quan' || san === 7)); bia = bia || ra.filter(k => k.loai !== 'canh_quan').sort((a, b) => b.diem - a.diem)[0] || ra[0];
+    if (ra.length && ra.every(k => k.tho)) { const k = u.find(x => !x.tho); if (k) ra.splice(ra.length >= toiDa ? ra.length - 1 : ra.length, 1, k); }   // luôn có 1 tấm không bàn thờ để làm bìa
+    const sach = ra.filter(k => !k.tho); let bia = null; for (const san of [7, 5]) for (const l of BIA) bia = bia || sach.filter(k => k.loai === l && k.diem >= san && (l !== 'canh_quan' || san === 7)).sort((a, b) => (b.vao === true) - (a.vao === true) || b.diem - a.diem)[0]; bia = bia || sach.filter(k => k.loai !== 'canh_quan').sort((a, b) => b.diem - a.diem)[0] || sach[0]; if (!bia) return [];
     return ra.sort((a, b) => (b === bia) - (a === bia) || hang(a) - hang(b) || b.diem - a.diem).map(k => k.i);
   }
   // ⚠ những điều người duyệt phải tự kiểm. Căn có mục nào ở đây thì dù bật Tự động đăng cũng KHÔNG tự lên web (người dùng chốt 20/12)

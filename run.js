@@ -120,7 +120,10 @@ const tokenDung = { vao: 0, ra: 0 };
 // Claude trước (nếu có khoá), lỗi thì sang Gemini miễn phí. Cả hai không kiểm được → trả null: KHÔNG ảnh nào được chọn đăng.
 let hetAI = false;      // Gemini hết lượt miễn phí trong lần chạy này: căn chưa làm thì để lại lượt sau, không đẩy sang Duyệt kho
 const laHet = e => /hết lượt/.test(String(e && e.message || e || ''));
+let googleBan = false;  // Google đang bận hoặc rớt mạng ở căn vừa xem: để riêng căn đó lại lượt sau
+const laBan = e => /Google báo lỗi 5\d\d|Google trả lời quá lâu|không kết nối được Google/.test(String(e && e.message || e || ''));
 async function aiLocAnh(buffers) {
+  googleBan = false;
   if (!buffers.length || hetAI) return null;
   const nho = [];
   for (const b of buffers) nho.push((await sharp(b).rotate().resize({ width: 640, height: 640, fit: 'inside' }).jpeg({ quality: 72 }).toBuffer()).toString('base64'));
@@ -136,7 +139,9 @@ async function aiLocAnh(buffers) {
   }
   if (process.env.GEMINI_API_KEY) for (let lan = 0; lan < 2; lan++) try { return (await CHUAN.xemAnh(nho, process.env.GEMINI_API_KEY)).map(loaiKho); }
     catch (e) {
-      console.log('  Gemini lỗi khi xem ảnh:', e.message); ghiHan(e); if (!laHet(e)) break;
+      console.log('  Gemini lỗi khi xem ảnh:', e.message); ghiHan(e);
+      if (laBan(e)) { if (lan) googleBan = true; else await sleep(30000); continue; }      // bận thường chỉ một lúc: đợi nửa phút hỏi lại
+      if (!laHet(e)) break;
       if (lan) hetAI = true; else await sleep(65000);      // có thể chỉ hết lượt của phút này: đợi hơn 1 phút hỏi lại, vẫn hết mới coi là hết lượt ngày
     }
   return null;
@@ -183,7 +188,7 @@ async function soanBai(x) {
       const t = await hoiClaude('Bạn viết tin nhà đất. Chỉ trả về JSON.', CHUAN.lenhViet(info, goc, 0), 900), m = t.match(/\{[\s\S]*\}/);
       const y = m ? CHUAN.soatAI(JSON.parse(m[0]).cau, x.noiDungGoc) : []; if (y.length >= 2) return CHUAN.soan(VB, info, x.noiDungGoc, 0, y);
     } catch (e) { console.log('  Claude viết bài lỗi:', e.message); }
-    if (process.env.GEMINI_API_KEY) try { return (await CHUAN.soanAI(VB, info, x.noiDungGoc, 0, process.env.GEMINI_API_KEY)).bai; } catch (e) { console.log('  Gemini viết bài lỗi:', e.message); }
+    if (process.env.GEMINI_API_KEY) for (let lan = 0; lan < 2; lan++) try { return (await CHUAN.soanAI(VB, info, x.noiDungGoc, 0, process.env.GEMINI_API_KEY)).bai; } catch (e) { console.log('  Gemini viết bài lỗi:', e.message); if (lan || !laBan(e)) break; await sleep(30000); }
   }
   return CHUAN.soan(VB, info, x.noiDungGoc, 0);
 }
@@ -542,7 +547,7 @@ async function timTrenKho(tenWeb, goc, tai = taiAnh) {
 }
 const anhMat = async (...a) => (await timTrenKho(...a)).filter(i => i === -1).length;
 // Đổi luật chọn ảnh thì tăng số này: mọi căn đang có sẽ được xét lại từ toàn bộ ảnh kho, đúng 1 lần
-const LUAT_ANH = 'L3-';
+const LUAT_ANH = 'L4-';
 // kq (không bắt buộc): lui = số căn cũ được xét lại trong lần gọi này; điền thêm xem, thay, het (AI hết lượt), hong (căn lỗi, đừng thử lại trong lượt này)
 async function doiAnhTheoKho(ds, cfg, kq = {}) {
   kq.lui = kq.lui ?? (DON.coMa() ? 3 : 0);   // chưa có mã dọn ảnh thì khoan xét lại căn cũ, kẻo bị ghi là đã xong mà ảnh chưa dọn
@@ -667,7 +672,7 @@ const chay = async () => {
     kho.close();
     console.log(`Căn mới cần đăng: ${lam.length}`);
     if (DRY) fs.mkdirSync('thu-nghiem', { recursive: true });
-    let loiCan = 0; const batDau = Date.now();
+    let loiCan = 0, banLien = 0; const batDau = Date.now();
     for (const x of lam) try {
       if (Date.now() - batDau > 40 * 60e3) { console.log('Đã chạy 40 phút, các căn còn lại để lượt sau.'); if (kq.kind === 'lui') trangLui = cfg.luiPage || 1; break; }   // GitHub cắt ở 60 phút
       // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn 4-6 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
@@ -676,8 +681,14 @@ const chay = async () => {
       const nhan = await aiLocAnh(goc); if (nhan) await boAnhCam(nhan, goc);
       const ky = nhan && !hetAI ? await chonKy(nhan, goc) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
       if (hetAI && goc.length) {   // hết lượt thật: dừng ở đây, căn này và các căn sau để nguyên trên kho, lượt sau lấy lại
-        console.log(`Gemini hết lượt miễn phí: để lại ${lam.length - lam.indexOf(x)} căn, có lượt thì máy tự làm tiếp.`); if (lui) trangLui = cfg.luiPage || 1; break;
+        console.log(`Gemini hết lượt miễn phí: để lại ${lam.length - lam.indexOf(x)} căn, có lượt thì máy tự làm tiếp.`); if (lui) { trangLui = cfg.luiPage || 1; het = false; } break;
       }
+      // Google bận: không gửi căn với 0 ảnh sang Duyệt kho nữa, để lại trên kho cho lượt sau. Bận liền 3 căn thì nghỉ cả lượt
+      if (goc.length && ((!nhan && googleBan) || (laBan(ky.loi) && ky.chon.length < 3))) {
+        console.log(`  ${x.t}: Google đang bận, để căn này lại lượt sau.`); if (lui) { trangLui = cfg.luiPage || 1; het = false; }
+        if (++banLien >= 3) { console.log('Google bận liền 3 căn: nghỉ, lượt sau làm tiếp.'); break; } continue;
+      }
+      banLien = 0;
       const thuTu = ky.chon;   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
       if (!nhan && goc.length) console.log('  CHƯA KIỂM được ảnh: không chọn ảnh nào, vào trang Đăng tin để tự chọn.');
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
@@ -747,4 +758,4 @@ const chay = async () => {
 };
 if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { gioThua, gioLui, datLaiAI: () => { hetAI = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { gioThua, gioLui, datLaiAI: () => { hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, vanAnh, lech, soatAnh, doiAnhTheoKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });

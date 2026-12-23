@@ -242,7 +242,7 @@ async function main() {
   for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f)));
   fs.cpSync(path.join(ROOT, 'anh-minh-hoa'), path.join(OUT, 'anh-minh-hoa'), { recursive: true });   // ảnh minh họa AI cho tin dưới 3 ảnh
   fs.cpSync(path.join(ROOT, 'goc'), OUT, { recursive: true });   // trang Đăng tin + biểu tượng
-  ghi('can.json', JSON.stringify(Object.fromEntries(ds.map(x => [x.id, x.slug]))));   // link kiểu cũ #can/MÃ -> trang của căn
+  ghi('can.json', JSON.stringify(Object.fromEntries(ds.flatMap(x => [x.id, ...(x.trung || [])].map(m => [m, x.slug])))));   // link kiểu cũ #can/MÃ -> trang của căn
   ghi('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${url('dang-tin.html')}\n${SITE ? `Sitemap: ${SITE}${url('sitemap.xml')}\n` : ''}`);
   if (SITE) ghi('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${esc(SITE + url(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
   ghi('.nojekyll', '');

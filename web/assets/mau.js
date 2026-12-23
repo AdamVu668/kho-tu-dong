@@ -40,7 +40,20 @@ function tuBang(ds) {
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
     return x;
-  }).sort((a, b) => b.ts - a.ts);
+  }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []);
+}
+// Một nhà có 2 mã trên kho thì web chỉ hiện 1 lần: cùng loại, tên, quận, diện tích, số tầng, giá, mặt tiền gần bằng nhau VÀ bài viết giống nhau từ 80%.
+// Chung cư không gộp (cùng toà hay có nhiều căn y hệt nhau). Giữ thông tin tin có mặt tiền to hơn, bộ ảnh nhiều hơn; mã kia ghi vào x.trung để link cũ vẫn mở được.
+const chuBai = x => new Set(slug(x.bai).split('-').filter(Boolean));
+function motNha(a, b) {
+  if (a.cat === 'chungcu' || a.price == null || !a.area || ['cat', 'type', 't', 'd', 'area', 'floors', 'price'].some(k => a[k] !== b[k]) || (a.front && b.front && Math.abs(a.front - b.front) > .3)) return false;
+  const A = chuBai(a), B = chuBai(b); let c = 0; A.forEach(w => { if (B.has(w)) c++; });
+  return Math.min(A.size, B.size) >= 25 && c / Math.max(A.size, B.size) >= .8;
+}
+function gopTrung(ra, x) {
+  const i = ra.findIndex(y => motNha(y, x)); if (i < 0) return ra.push(x), ra;
+  const y = ra[i], hon = (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
+  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] }; return ra;
 }
 function the(x) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);

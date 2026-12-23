@@ -123,7 +123,7 @@
     }
     if (moi) { moi.innerHTML = ds.slice(0, 6).map(M.the).join(''); $('[data-tong]').textContent = ds.length; }
     var ma = SITE.ma || (o404 && maLink || '').toUpperCase(); if (!ma) return;
-    var x = ds.filter(function (y) { return y.id === ma; })[0], main = $('[data-main]');
+    var x = ds.filter(function (y) { return y.id === ma || (y.trung || []).indexOf(ma) >= 0; })[0], main = $('[data-main]');
     if (!x) {
       if (o404) { $('h1', o404).textContent = 'Không tìm thấy trang'; return; }
       var p = document.createElement('p'); p.className = 'da-ban wrap';
