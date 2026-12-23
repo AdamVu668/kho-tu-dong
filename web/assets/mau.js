@@ -25,7 +25,20 @@ const MAU = {
   tapthe: [[60, 3.9, 'DDTT4722', 'tapthe-82 tapthe-83 tapthe-84']],
   khachsan: [[180, 34.3, 'HKNP1697', 'khachsan-85 khachsan-86 khachsan-87']],
   dat: [[75, 9.4, 'HDNP9086 DDNP7447', 'dat-88 dat-89 dat-90']] };
+// 🛣 ẢNH TUYẾN PHỐ (người dùng đồng ý 23/12): tin dưới 3 ảnh mà cùng phố đã có ảnh chụp rộng dọc phố, ngõ của căn khác thì lấy 1 tấm trước, còn thiếu mới dùng ảnh nhà tương tự.
+// [quận, [tệp, mã căn chụp ảnh đó]…]. Ảnh thật trong kho mình, ở web/anh-tuyen-pho; thêm ảnh: cong-cu/web-hoang-hiep/anh-tuyen-pho/xuat.js
+const PHO = { 'Tôn Thất Thiệp': ['Hoàn Kiếm', ['ton-that-thiep-1', 'HKNP9734']], 'Đội Cấn': ['Ba Đình', ['doi-can-1', 'BDNP5441']], 'An Dương Vương': ['Tây Hồ', ['an-duong-vuong-1', 'THNP3348']], 'Mai Anh Tuấn': ['Đống Đa', ['mai-anh-tuan-1', 'DDNP4195'], ['mai-anh-tuan-2', 'DDNP4195']], 'Bùi Xương Trạch': ['Thanh Xuân', ['bui-xuong-trach-1', 'TXNP6064']], 'Đặng Tiến Đông': ['Đống Đa', ['dang-tien-dong-1', 'DDNP5990']], 'Nguyễn Văn Huyên': ['Cầu Giấy', ['nguyen-van-huyen-1', 'CGNP1157']], 'Nguyễn Phúc Lai': ['Đống Đa', ['nguyen-phuc-lai-1', 'DDNP3036'], ['nguyen-phuc-lai-2', 'DDNP2704']], 'Nguyễn Lương Bằng': ['Đống Đa', ['nguyen-luong-bang-1', 'DDNP2064']], 'Chợ Khâm Thiên': ['Đống Đa', ['cho-kham-thien-1', 'DDNP4176']], 'Trường Chinh': ['Đống Đa', ['truong-chinh-1', 'DDNP2697']], 'Thịnh Quang': ['Đống Đa', ['thinh-quang-1', 'DDNP9010']], 'Khương Thượng': ['Đống Đa', ['khuong-thuong-1', 'DDNP4829'], ['khuong-thuong-2', 'DDNP4829']], 'Hồ Văn Chương': ['Đống Đa', ['ho-van-chuong-1', 'DDNP9155']], 'Ô Chợ Dừa': ['Đống Đa', ['o-cho-dua-1', 'DDNP7803']], 'Trung Phụng': ['Đống Đa', ['trung-phung-1', 'DDNP4613']], 'Linh Quang': ['Đống Đa', ['linh-quang-1', 'DDNP4908']], 'Ô Đồng Lầm': ['Đống Đa', ['o-dong-lam-1', 'DDNP9263']], 'Nguyễn Chí Thanh': ['Đống Đa', ['nguyen-chi-thanh-1', 'DDNP8957']] };
+function anhPho(x) {
+  const p = Object.keys(PHO).find(k => String(x.t || '').normalize('NFC').endsWith(' ' + k)); if (!p || (x.d && PHO[p][0] !== x.d)) return [];
+  const L = PHO[p].slice(1).filter(([, id]) => id !== x.id && !(x.trung || []).includes(id)); return L.length ? [url('anh-tuyen-pho/' + L[String(x.id).charCodeAt(String(x.id).length - 1) % L.length][0] + '.jpg')] : [];
+}
+const nhanMH = (a) => /anh-tuyen-pho/.test(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
+  if (so <= 0) return [];
+  const duong = anhPho(x); if (duong.length) return [...duong, ...nhaTuongTu(x, so - 1)];
+  return nhaTuongTu(x, so);
+}
+function nhaTuongTu(x, so) {
   if (so <= 0) return [];
   const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /khách sạn/i.test(t) ? 'khachsan' : /mặt phố|văn phòng|kho xưởng/i.test(t) ? 'matpho' : /^đất/i.test(t) && /^(đất|nhà cấp 4)(?!\p{L})/iu.test(x.t) ? 'dat' : 'nha';
   // gần diện tích và giá nhất đứng trước; 3 bộ gần nhất thì chọn theo mã căn để các tin không trùng ảnh nhau
@@ -72,7 +85,7 @@ function the(x) {
   const nhan = x.type || x.catName || '';
   return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type) || 'loai-khac') : ''}" data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
-    ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="Ảnh minh họa" loading="lazy" decoding="async"><span class="mh">Ảnh minh họa</span>`}
+    ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="${nhanMH(minhHoa(x)[0])}" loading="lazy" decoding="async"><span class="mh">${nhanMH(minhHoa(x)[0])}</span>`}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}
   </a>
   <div class="card-body">
@@ -106,15 +119,15 @@ function thanTin(x, ds) {
     ['Số tầng', x.floors], ['Mặt tiền', x.front && so(x.front) + ' m'], ['Phòng', x.rooms], ['Pháp lý', x.legal],
     ['Đơn giá', giaM2(x)], ['Ngày đăng', ngayTxt(x.ngay)]].filter(r => r[1]);
   const hinh = x.anh.map(a => [a, co(a, 'w240'), 0]).concat(minhHoa(x).map(a => [a, a, 1]));
-  const moTa = String(x.bai || x.desc || '').split(/\n+/).filter(Boolean);
+  const moTa = BO.khuon(x.bai || x.desc || '', x).split(/\n+/).filter(Boolean);
 
   return `
 <section class="wrap detail">
   <nav class="crumb"><a href="${url('')}">Trang chủ</a> › <a href="${url('khu-vuc/' + slug(x.d) + '/')}">${esc(x.d)}</a> › ${esc(x.t)}</nav>
   <div class="gallery ph-${esc(x.cat)}" data-gallery>
-    <img class="g-main" src="${esc(hinh[0][0])}" alt="${esc(hinh[0][2] ? 'Ảnh minh họa' : x.t)}" referrerpolicy="no-referrer"><span class="mh"${hinh[0][2] ? '' : ' hidden'}>Ảnh minh họa</span>
-    ${hinh.length > 1 ? `<div class="thumbs">${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ' data-mh="1"' : ''} aria-label="${mh ? 'Ảnh minh họa' : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
-    ${x.anh.length < 3 ? '<p class="mh-note">Ảnh có chữ “Ảnh minh họa” là ảnh nhà tương tự, không phải ảnh chụp căn này. Anh chị liên hệ để xem nhà thực tế.</p>' : ''}
+    <img class="g-main" src="${esc(hinh[0][0])}" alt="${esc(hinh[0][2] ? nhanMH(hinh[0][0]) : x.t)}" referrerpolicy="no-referrer"><span class="mh"${hinh[0][2] ? '' : ' hidden'}>${nhanMH(hinh[0][0])}</span>
+    ${hinh.length > 1 ? `<div class="thumbs">${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ` data-mh="${nhanMH(a)}"` : ''} aria-label="${mh ? nhanMH(a) : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
+    ${x.anh.length < 3 ? `<p class="mh-note">${hinh.some(h => /anh-tuyen-pho/.test(h[0])) ? 'Ảnh tuyến phố minh họa là ảnh thật chụp ở phố này, không phải ngõ của căn nhà. ' : ''}${hinh.some(h => h[2] && !/anh-tuyen-pho/.test(h[0])) ? 'Ảnh có chữ “Ảnh minh họa” là ảnh nhà tương tự, không phải ảnh chụp căn này. ' : ''} Anh chị liên hệ để xem nhà thực tế.</p>` : ''}
   </div>
   <div class="detail-grid">
     <div>

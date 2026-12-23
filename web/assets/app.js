@@ -84,7 +84,7 @@
 
   /* ---------- ảnh chi tiết ---------- */
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-gallery] button[data-src]'); if (b) { var kh = b.closest('[data-gallery]'); $('.g-main', kh).src = b.dataset.src; var mh = $('.mh', kh); if (mh) mh.hidden = !b.dataset.mh; }
+    var b = e.target.closest('[data-gallery] button[data-src]'); if (b) { var kh = b.closest('[data-gallery]'); $('.g-main', kh).src = b.dataset.src; var mh = $('.mh', kh); if (mh) { mh.hidden = !b.dataset.mh; if (b.dataset.mh) mh.textContent = b.dataset.mh; } }
   });
 
   /* ---------- form liên hệ: ghi vào mục Ký gửi trong Google Trang tính ---------- */
