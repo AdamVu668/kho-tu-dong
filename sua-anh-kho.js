@@ -6,8 +6,6 @@ const sharp = require('sharp');
 const CF = 'https://api.cloudflare.com/client/v4/accounts/', MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 // Thứ tự nguồn (người dùng chốt 23/12): Cloudflare (nhanh, hơn 90 lượt/ngày) → Google Express (GX_KEY, giới hạn theo phút) → Hugging Face (HF_TOKEN, 8 lượt/ngày). Thiếu mã nào thì bỏ qua nguồn đó
 const coCF = () => !!(process.env.CF_TOKEN && process.env.CF_ACCOUNT), coGX = () => !!process.env.GX_KEY, coHF = () => !!process.env.HF_TOKEN;
-// Cuối cùng: Cloudinary (CLOUDINARY_URL), chỉ xoá đồ thừa ở phòng còn mới, không sơn lại phòng cũ, không xoá người
-const CLD = require('./cloudinary.js'), conCLD = () => !!CLD.docMa(process.env.CLOUDINARY_URL) && !HET.cld;
 const coMa = () => !!((coCF() || coGX() || coHF()) && process.env.GEMINI_API_KEY);
 const GX = 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-image:generateContent', HF = 'https://black-forest-labs-flux-2-klein-4b.hf.space';
 const HET = {}; let gxLoi = 0, gxCho = 20e3;
@@ -80,14 +78,13 @@ async function goiHF(buf, lenh) {
   return vuaCo(Buffer.from(await (await goi(url)).arrayBuffer()), m);
 }
 // Thử lần lượt từng nguồn; mọi nguồn đều hết lượt thì mới coi là hết (run.js để căn đó đêm sau dọn tiếp)
-async function goiAnhAI(buf, lenh, bo = '') {
+async function goiAnhAI(buf, lenh) {
   let cuoi = null;
   for (const [id, co, goi] of [['cf', coCF, goiCF], ['gx', coGX, goiGX], ['hf', coHF, goiHF]]) {
     if (!co() || HET[id]) continue;
     try { return await goi(buf, lenh); } catch (e) { cuoi = e; }
   }
   het = [['cf', coCF], ['gx', coGX], ['hf', coHF]].every(([id, co]) => !co() || HET[id]);
-  if (bo && conCLD()) try { const m = await sharp(buf).metadata(); daGoi++; return await vuaCo(await CLD.xoaDo(process.env.CLOUDINARY_URL, buf, bo), m); } catch (e) { if (e.dung) HET.cld = true; cuoi = e; }
   throw cuoi || new Error('Các nguồn sửa ảnh đều hết lượt');
 }
 async function goiCF(buf, lenh) {
@@ -110,25 +107,24 @@ const nho = async (b, c = 768) => ({ inline_data: { mime_type: 'image/jpeg', dat
 
 // anh = [{ i, buf, nguoi }] (buf: ảnh đã cắt mép). Trả về { sua: Map(i → ảnh đã dọn), het, loi }. Ảnh không cần sửa hoặc sửa hỏng thì không có trong Map
 async function donAnh(anh, CHUAN, { log = console.log } = {}) {
-  const sua = new Map(), hong = new Set(); if (!anh.length || !coMa()) return { sua, het: false }; if (het && !conCLD()) return { sua, het: true };
+  const sua = new Map(), hong = new Set(); if (!anh.length || !coMa()) return { sua, het: false }; if (het) return { sua, het: true };
   const key = process.env.GEMINI_API_KEY; let ta;
   try { const parts = []; for (const [k, a] of anh.entries()) parts.push({ text: `Photo ${k + 1}:` }, await nho(a.buf, 640)); ta = await CHUAN.hoiGemini(key, [...parts, { text: LENH_TA }], 0, fetch, docTa(anh.length)); }
   catch (e) { log('  Dọn ảnh: chưa tả được ảnh: ' + e.message); return { sua, het: false, loi: e.message }; }
   const can = anh.map((a, k) => ({ ...a, k: ta[k] })).filter(x => !x.k.ngoai && (x.nguoi || x.k.tinh === 'cu' || +x.k.bua >= BUA_SUA)).sort((a, b) => (b.nguoi ? 1 : 0) - (a.nguoi ? 1 : 0) || (b.k.tinh === 'cu') - (a.k.tinh === 'cu') || b.k.bua - a.k.bua);
-  let bo = 0, treo = false;      // treo: có ảnh chưa dọn được vì hết lượt, để đêm sau
+  let bo = 0;
   for (const x of can) {
-    const mon = x.k.tinh === 'moi' && !x.nguoi ? CLD.dsMon(x.k.bo).join(', ') : '', con = () => !het || !!(mon && conCLD());
     let tranh = '';
-    for (let lan = 0; lan < 2 && con(); lan++) try {
-      const b = await goiAnhAI(x.buf, lenhDon(x.k, x.nguoi, tranh), mon), s = await CHUAN.hoiGemini(key, [{ text: 'Photo 1:' }, await nho(x.buf), { text: 'Photo 2:' }, await nho(b), { text: LENH_SO }], 0, fetch, docSo);
+    for (let lan = 0; lan < 2 && !het; lan++) try {
+      const b = await goiAnhAI(x.buf, lenhDon(x.k, x.nguoi, tranh)), s = await CHUAN.hoiGemini(key, [{ text: 'Photo 1:' }, await nho(x.buf), { text: 'Photo 2:' }, await nho(b), { text: LENH_SO }], 0, fetch, docSo);
       if (s.hong.length) { tranh = s.loi; bo++; continue; }
       if (x.nguoi) { const k = await CHUAN.xemKy((await nho(b, 1280)).inline_data.data, key); if (!k || k.bo) { tranh = 'any person'; bo++; continue; } }
       sua.set(x.i, b); break;
     } catch (e) { log('  Dọn ảnh: ' + e.message); break; }
-    if (het && !sua.has(x.i)) { treo = true; if (!conCLD()) break; continue; }
+    if (het) break;
     if (!sua.has(x.i) && x.k.tinh === 'cu') hong.add(x.i);
   }
   if (can.length) log(`  Dọn ảnh: cần ${can.length}, dùng được ${sua.size}, bỏ ${bo} bản AI làm lệch.`);
-  return { sua, hong, het: treo };      // hong: ảnh cũ mà AI dọn không đạt, run.js bỏ bớt để bài không lẫn ảnh mới ảnh cũ
+  return { sua, hong, het };      // hong: ảnh cũ mà AI dọn không đạt, run.js bỏ bớt để bài không lẫn ảnh mới ảnh cũ
 }
 module.exports = { donAnh, coMa, lenhDon, docTa, docSo, LENH_TA, LENH_SO, daGoi: () => daGoi, datLai: (cho = 20e3) => { het = false; daGoi = 0; gxLoi = 0; gxCho = cho; for (const k in HET) delete HET[k]; }, goiAnhAI, HET };

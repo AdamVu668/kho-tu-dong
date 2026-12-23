@@ -35,6 +35,5 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CF_ACCOUNT }}
           GX_KEY: ${{ secrets.GX_KEY }}              # dự phòng khi Cloudflare hết lượt; chưa có thì bỏ qua
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          CLOUDINARY_URL: ${{ secrets.CLOUDINARY_URL }}      # nguồn cuối, chỉ xoá đồ thừa
           SOAT_ANH: ${{ github.event.inputs.so_can || '10' }}   # lịch đêm: 10 căn mỗi lượt, để dành lượt Gemini cho căn mới buổi sáng
         run: node run.js
