@@ -219,10 +219,11 @@ const window = {}, module = undefined;
   }
   const khoaY = (s) => ' ' + s.toLowerCase().replace(/(?<!\p{L})(?:hai)(?!\p{L})/giu, '2').replace(/[^\p{L}\d]+/gu, ' ').trim() + ' ', SO_LIEU = /^[-+]\s*(?:diện tích|giá|pháp lý|thiết kế:|tầng\s*\d)/iu;
   function boTrung(L) {
-    const xa = /(?:cách|ra|gần|cạnh|sát|tới|đến|chưa|không|tương lai|sẽ|chờ)[^,.;]{0,24}$/iu, K = L.map(khoaY);
+    const xa = /(?<!\p{L})(?:cách|ra|gần|cạnh|sát|tới|đến|chưa|không|tương lai|sẽ|chờ)(?!\p{L})[^,.;]{0,24}$/iu, K = L.map(khoaY);
     const ra = L.map((l, i) => { if (!i || SDT.test(l) || SO_LIEU.test(l)) return l; if (K.slice(1, i).includes(K[i])) return null;
       let d = /^[-+]\s*/.exec(l), cham = /\.\s*$/.test(l), v = l.slice(d ? d[0].length : 0).replace(/[.\s]+$/, '').split(/,\s+/), kv = v.map(khoaY), goc = kv; kv = kv.map(s => s.replace(/^ (?:nhà có|có sẵn|có|đất|nhà)(?= \p{L}+ \p{L})/u, '').replace(/^ có(?= (?:gara|hầm) $)/u, ''));
       const giu = v.filter((x, k) => { const n = goc[k].trim().split(' ').length; if (n > 5 || !kv[k].trim()) return true;
+        if (/^ mặt tiền \d/u.test(kv[k]) && L.some((y, q) => q && q !== i && /^[-+]\s*diện tích/iu.test(y) && K[q].includes(kv[k]))) return false;
         if (kv.some((y, q) => q !== k && y.includes(kv[k]) && (y !== kv[k] || q < k) && !xa.test(y.slice(0, y.indexOf(kv[k]))))) return false; if (n < 2) return true;
         return !L.some((y, q) => { if (!q || q === i || L[q] === null || !K[q].includes(kv[k])) return false; if (K[q] === K[i]) return false; const c = K[q].slice(0, K[q].indexOf(kv[k])); return !xa.test(c) && (K[q].length > K[i].length || (K[q].length === K[i].length && q < i)); }); });
       if (giu.length === v.length) return l; if (!giu.length) return null; const t = giu.join(', '); return (d ? d[0] : '') + t[0].toUpperCase() + t.slice(1) + (cham ? '.' : ''); });
