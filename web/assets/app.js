@@ -42,6 +42,7 @@
     if (params.get('sort')) sortSel.value = params.get('sort');
     if (fixedQuan) { form.elements.quan.value = fixedQuan; form.elements.quan.closest('.fld').hidden = true; }
 
+    var h1 = $('.page-head h1'), h1Goc = h1 ? h1.textContent : '', H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội' };
     var apply = function () {
       var q = bo(form.elements.q.value), quan = form.elements.quan.value, loai = form.elements.loai.value;
       var g = (form.elements.gia.value || '').split('-'), gMin = g[0] ? +g[0] : null, gMax = g[1] ? +g[1] : null;
@@ -64,13 +65,18 @@
         return b.dataset.ngay.localeCompare(a.dataset.ngay);
       }).forEach(function (c) { grid.appendChild(c); });
       $('[data-count]', list).textContent = n;
+      $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? loai === m.dataset.muc : !loai); if (dung) m.setAttribute('aria-current', 'page'); else m.removeAttribute('aria-current'); });   // mục đang xem
+      if (h1 && !fixedQuan) h1.textContent = H1[loai] || h1Goc;
       $('[data-empty]', list).hidden = n > 0;
       var p = new URLSearchParams();
       ['q', 'quan', 'loai', 'gia', 'tu', 'den'].forEach(function (k) { var v = form.elements[k].value; if (v && !(k === 'quan' && fixedQuan)) p.set(k, v); });
       if (s !== 'moi') p.set('sort', s);
       history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
     };
-    form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
+    // điện thoại: bộ lọc gập lại để khách thấy nhà ngay, bấm nút mới mở
+    var nutLoc = $('[data-mo-loc]', list), moLoc = function (mo) { list.classList.toggle('mo-loc', mo); nutLoc.setAttribute('aria-expanded', String(mo)); };
+    if (nutLoc) nutLoc.addEventListener('click', function () { moLoc(!list.classList.contains('mo-loc')); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); apply(); if (nutLoc) moLoc(false); });
     form.addEventListener('change', function (e) {
       if (e.target.name === 'gia') form.elements.tu.value = form.elements.den.value = '';   // chọn mức có sẵn thì bỏ giá gõ tay
       if ((e.target.name === 'tu' || e.target.name === 'den') && e.target.value.trim()) form.elements.gia.value = '';
@@ -127,7 +133,7 @@
       Object.keys(co).forEach(function (k) { $('[data-grid]', list).appendChild(the(co[k])); });
       locLai();
     }
-    if (moi) { moi.innerHTML = ds.slice(0, 6).map(M.the).join(''); $('[data-tong]').textContent = ds.length; }
+    if (moi) { moi.innerHTML = ds.slice(0, 6).map(M.the).join(''); $('[data-tong]').textContent = ds.length; $$('[data-dem]').forEach(function (o) { o.textContent = ds.filter(function (x) { return x.cat === o.dataset.dem; }).length; }); }
     var ma = SITE.ma || (o404 && maLink || '').toUpperCase(); if (!ma) return;
     var x = coMa(ds, ma), main = $('[data-main]');
     if (!x) {

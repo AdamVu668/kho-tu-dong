@@ -73,12 +73,10 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
 <header class="top">
   <div class="wrap top-in">
     <a class="logo" href="${url('')}"><span class="logo-mark">HH</span><span>${esc(cfg.name)}</span></a>
-    <nav class="nav">
-      <a href="${url('nha-dat/')}">Mua bán</a>
-      <a href="${url('nha-dat/?loai=nhapho')}">Nhà phố</a>
-      <a href="${url('nha-dat/?loai=chungcu')}">Chung cư</a>
-      <a href="${url('khu-vuc/')}">Khu vực</a>
-      <a href="${url('lien-he/')}">Liên hệ</a>
+    <nav class="nav${p === '' ? ' nav-chu' : ''}" aria-label="Loại nhà">
+      <a href="${url('nha-dat/')}" data-muc="">Tất cả</a>
+      ${BA_LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}" data-muc="${k}">${v}</a>`).join('\n      ')}
+      <a class="nav-lh" href="${url('lien-he/')}">Liên hệ</a>
     </nav>
     <div class="top-cta">${lienHe || `<a class="btn btn-call" href="${url('lien-he/')}">Ký gửi / Tư vấn</a>`}</div>
   </div>
@@ -114,6 +112,15 @@ ${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label
 </html>`;
 }
 
+/* ---------- 3 loại nhà chính: thanh mục, và 3 ô lớn ở trang chủ trên điện thoại (người dùng chốt 25/12) ---------- */
+const BA_LOAI = [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể']];
+const HINH_LOAI = {
+  nhapho: '<path d="M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>',
+  chungcu: '<path d="M7 21V3h10v18M4 21h16M10 7h1M13 7h1M10 11h1M13 11h1M10 15h1M13 15h1"/>',
+  tapthe: '<path d="M3 20V7h18v13zM3 11.3h18M3 15.6h18M9 7v13M15 7v13"/>',
+};
+const oLoai = ds => `<nav class="o-loai" aria-label="Chọn loại nhà">${BA_LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${HINH_LOAI[k]}</svg><b>${v}</b><span><i data-dem="${k}">${ds.filter(x => x.cat === k).length}</i> căn</span></a>`).join('')}</nav>`;
+
 /* ---------- form tìm kiếm & form liên hệ ---------- */
 const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><select name="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`;
 const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn', 'Kho xưởng', 'Loại khác'];   // loại hình của nhà phố
@@ -139,8 +146,9 @@ function trangChu(ds) {
   <div class="wrap">
     <h1>Tìm nhà ở Hà Nội,<br><span>đúng giá – đúng pháp lý</span></h1>
     <p class="hero-sub"><span data-tong>${ds.length}</span> căn đang bán tại ${new Set(ds.map(x => x.d)).size} quận nội thành, cập nhật mỗi ngày.</p>
+    ${oLoai(ds)}
     ${timKiem('search-hero')}
-    <div class="quick">${LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}">${v}</a>`).join('')}
+    <div class="quick">${LOAI.map(([k, v]) => `<a class="q-loai" href="${url('nha-dat/?loai=' + k)}">${v}</a>`).join('')}
       ${GIA.slice(1, 5).map(([k, v]) => `<a href="${url('nha-dat/?gia=' + k)}">${v}</a>`).join('')}</div>
   </div>
 </section>
@@ -171,6 +179,7 @@ function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
     body: `
 <section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › ${esc(h1)}</nav><h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
 <section class="wrap list-layout xem-bang" data-list ${loc}>
+  <button class="btn nut-loc" type="button" data-mo-loc aria-expanded="false">Bộ lọc: quận, giá, từ khóa</button>
   <aside class="filters">${timKiem('search-side')}
     <label class="fld"><span>Sắp xếp</span><select name="sort" data-sort>
       <option value="moi">Mới nhất</option><option value="gia-tang">Giá thấp → cao</option><option value="gia-giam">Giá cao → thấp</option><option value="dt-giam">Diện tích lớn nhất</option>
