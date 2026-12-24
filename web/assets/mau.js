@@ -62,6 +62,25 @@ function docPhong(x) {
   if (x.cat !== 'chungcu' && x.cat !== 'tapthe') return '';
   return BO.docPhong([x.rooms, x.bai || x.desc].filter(Boolean).join('.\n'), true);   // đọc cả "hai phòng ngủ", "2 nhà vệ sinh", "+ WC khép kín" (24/12)
 }
+// 🏷 nhóm nhỏ của từng tab (người dùng chốt 25/12). Chung cư theo số phòng, tập thể theo nhóm tầng và hiện trạng. Không rõ thì để trống, chỉ nằm ở "Tất cả"
+// TANG: nhóm tầng của căn tập thể lấy trước 25/12 (1, 2 = tầng 2-3, 4 = tầng 4-5); căn mới máy lấy kho ghi ở ô Tầng. Không ghi số phòng, địa chỉ ở đây: kho mã công khai
+const TANG = { TXTT3748: 1, DDTT4369: 2, DDTT9459: 2, DDTT6686: 4, BTLTT2916: 2, DDTT1107: 2, DDTT2097: 4, DDTT2611: 2, DDTT7295: 4, DDTT4266: 1, DDTT6226: 1, DDTT9992: 4, DDTT1441: 2, DDTT2328: 2, DDTT7322: 2, DDTT6001: 2, DDTT9554: 4, DDTT2734: 2, DDTT3253: 1, DDTT4909: 2, DDTT1055: 2, DDTT4722: 2, DDTT4084: 1, DDTT6535: 4, DDTT4796: 4, DDTT4529: 4 };
+const HT = ['Đã cơi nới', 'Nguyên bản'];
+function nhomCon(x, g) {
+  const s = String(g.bai || '').normalize('NFC'), f = g.feats || [], so1 = v => +String(v).replace(',', '.');
+  if (x.cat === 'chungcu') {
+    if (/duplex|penthouse|thông tầng/iu.test([g.t, x.t, g.rooms, f.join(' '), s.split('\n')[0]].join(' ')) || /căn (?:hộ )?(?:duplex|penthouse|thông tầng)/iu.test(s)) return ['dup'];
+    const n = +(/^(\d+) ngủ/.exec(x.rooms) || [])[1] || (/studio/iu.test([g.t, g.rooms, s].join(' ')) ? 1 : 0); if (!n) return [];
+    const cong = /\d\s*(?:n|pn|ngủ|phòng ngủ)\s*\+\s*(?:1\s*)?(?=$|[,.;\n)]|\d\s*(?:wc|vs))/iu.test(String(g.rooms || '')) || /\d\s*(?:n|pn|ngủ|phòng ngủ)\s*\+\s*1(?=\s*(?:$|[,.;\n)]|\(?đa năng))/iu.test(s) || /(?<!\p{L})phòng (?:đa năng|làm việc riêng)/iu.test(s);
+    return [n >= 4 ? '4n' : n === 3 ? '3n' : n + 'n' + (cong ? 'c' : '')];
+  }
+  if (x.cat !== 'tapthe') return [];
+  const m = /tầng\s*(\d+)/iu.exec(g.lvl || ''), t = m ? +m[1] : TANG[x.id] || 0, ra = t === 1 ? ['t1'] : t === 2 || t === 3 ? ['t23'] : t === 4 || t === 5 ? ['t45'] : [];
+  // hiện trạng: nút ở trang Đăng tin → chữ trong bài → diện tích sử dụng hơn trên sổ từ 1/4 trở lên
+  const dung = Math.max(0, ...[...s.matchAll(/(?:sử dụng|thực tế)[^\d\n]{0,25}(\d+(?:[.,]\d+)?)\s*m/giu)].map(k => so1(k[1]))), tren = so1((/(?:trên (?:sổ(?: đỏ)?|giấy))[^\d\n]{0,8}(\d+(?:[.,]\d+)?)\s*m/iu.exec(s) || [])[1] || 0) || x.area;
+  const ht = f.includes(HT[0]) ? 'coi' : f.includes(HT[1]) ? 'goc' : /nguyên bản|chưa cơi nới/iu.test(s) ? 'goc' : /cơi nới|chuồng cọp|(?:đã|được) (?:cơi|nới) /iu.test(s) || (tren && dung >= tren * 1.25) ? 'coi' : '';
+  return ht ? ra.concat(ht) : ra;
+}
 // tin trong Google Trang tính (đã duyệt) -> tin cho web. Chữ qua bộ lọc của app FB A-Z (loc.js)
 // 🔥 2 dấu người dùng bấm ở trang Đăng tin (25/12), lưu chung ô Đặc điểm: tách riêng ra x.gap, không để lẫn vào đặc điểm nhà
 const GAP = ['Hàng kín/F0', 'Bán gấp'];
@@ -69,7 +88,8 @@ const nhanGap = x => (x.gap || []).length ? ` <span class="gap">${x.gap.map(v =>
 function tuBang(ds) {
   return ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(BO.kieuNha.sua).map(g => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
-      ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
+      ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f) && !HT.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
+    x.nguon = g;
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim();
@@ -84,6 +104,7 @@ function tuBang(ds) {
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
     x.t = BO.kieuNha.hien(x.t, x.ro); { const L = BO.kieuNha.than(x.bai, x.ro).split('\n'); L[0] = BO.kieuNha.hien(L[0], x.ro); x.bai = L.join('\n'); }   // ghi rõ "Tòa CCMN" hay "Tòa CHDV" (người dùng chốt 24/12), link giữ như cũ
+    x.con = nhomCon(x, x.nguon); delete x.nguon;
     return x;
   }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []);
 }
@@ -103,7 +124,7 @@ function gopTrung(ra, x) {
 function the(x) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
   const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '';
-  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, ...(x.gap || [])].join(' ')))}">
+  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || [])].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="${nhanMH(minhHoa(x)[0])}" loading="lazy" decoding="async"><span class="mh">${nhanMH(minhHoa(x)[0])}</span>`}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}

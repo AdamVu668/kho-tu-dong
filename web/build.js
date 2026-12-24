@@ -126,7 +126,7 @@ const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><se
 const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn'];   // loại hình của nhà phố (bỏ Kho xưởng, thay Loại khác bằng mục hàng gấp: người dùng chốt 25/12)
 const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k === 'Toà CCMN' ? 'Tòa CCMN/CHDV' : k]), ['hang-gap', 'Hàng kín/F0/Bán gấp'], ...LOAI.filter(([k]) => k !== 'nhapho')];
 const timKiem = (cls = '') => `<form class="search ${cls}" action="${url('nha-dat/')}" method="get">
-  <label class="fld fld-q"><span>Từ khóa</span><input name="q" placeholder="Tên phố, dự án, toà nhà…"></label>
+  <label class="fld fld-q"><span>Từ khóa</span><input name="q" autocomplete="off" placeholder="VD: nhà mặt phố Đống Đa"></label>
   ${chon('quan', [['', 'Tất cả quận']].concat(QUAN.map(q => [slug(q), q])), 'Quận')}
   ${chon('loai', chonLoai(), 'Loại hình')}
   ${chon('gia', GIA, 'Khoảng giá')}
@@ -179,14 +179,15 @@ function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
     body: `
 <section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › ${esc(h1)}</nav><h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
 <section class="wrap list-layout xem-bang" data-list ${loc}>
-  <button class="btn nut-loc" type="button" data-mo-loc aria-expanded="false">Bộ lọc: quận, giá, từ khóa</button>
+  <button class="btn nut-loc" type="button" data-mo-loc aria-expanded="false">Bộ lọc</button>
   <aside class="filters">${timKiem('search-side')}
     <label class="fld"><span>Sắp xếp</span><select name="sort" data-sort>
       <option value="moi">Mới nhất</option><option value="gia-tang">Giá thấp → cao</option><option value="gia-giam">Giá cao → thấp</option><option value="dt-giam">Diện tích lớn nhất</option>
     </select></label>
   </aside>
   <div>
-    <p class="count"><b data-count>${ds.length}</b> tin phù hợp</p>
+    <div class="loc-con" data-loc-con role="group" aria-label="Chọn loại chi tiết" hidden></div>
+    <p class="count"><b data-count>${ds.length}</b> tin<span> phù hợp</span></p>
     ${NUT_KIEU}
     <div class="grid" data-grid>${ds.map(the).join('')}</div>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>

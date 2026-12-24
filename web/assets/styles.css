@@ -193,7 +193,7 @@ h3 { font-size: 1.08rem; }
   .nav a { flex: 1; display: grid; place-items: center; min-height: 44px; font-size: .95rem; white-space: nowrap; }
   .nav a[aria-current] { box-shadow: inset 0 -3px 0 var(--accent); }
   .nut-loc { display: flex; width: 100%; background: var(--card); color: var(--ink); border: 1px solid var(--line); min-height: 48px; margin-top: 0; } .nut-loc::after { content: ""; width: 8px; height: 8px; margin: -4px 0 0 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .mo-loc .nut-loc::after { transform: rotate(225deg); margin-top: 4px; }
-  .list-layout:not(.mo-loc) .filters { display: none; } .list-layout { gap: 14px; margin-top: 16px; } .page-head { padding: 16px 0 12px; } .page-head p { display: none; } .page-head h1 { margin: 0; }
+  .list-layout:not(.mo-loc) .filters > .fld, .list-layout:not(.mo-loc) .filters .search > :not(.fld-q) { display: none; } .list-layout:not(.mo-loc) .filters .search { padding: 0; background: none; box-shadow: none; } .list-layout { gap: 14px; margin-top: 16px; } .page-head { padding: 16px 0 12px; } .page-head p { display: none; } .page-head h1 { margin: 0; }
   .o-loai { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 14px; } .quick .q-loai { display: none; }
   .o-loai a { display: grid; justify-items: center; gap: 1px; padding: 12px 4px 10px; background: var(--card); color: var(--ink); border-radius: var(--r); text-align: center; text-decoration: none; }
   .o-loai a:active { background: var(--accent-soft); } .o-loai svg { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -242,3 +242,15 @@ h3:has(> .gap), h1:has(> .gap) { display: flex; flex-direction: column-reverse; 
 .luot > .grid { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 .luot-nut { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 6px; } .luot-nut button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; } .luot-nut button:disabled { opacity: .35; cursor: default; } .luot-nut span { min-width: 3.5em; text-align: center; font-weight: 600; }
 [data-kieu-khung]:has([data-moi] > .empty) .kieu, [data-kieu-khung]:has([data-moi] > .empty) .bang-dau { display: none; }
+/* hàng nút lọc theo tab Nhà phố, Chung cư, Tập thể (người dùng chốt 25/12) */
+.loc-con { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .loc-con[hidden] { display: none; }
+.loc-con button { min-height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: .93rem; font-weight: 600; cursor: pointer; white-space: nowrap; } .loc-con i { font-style: normal; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.loc-con button:hover { border-color: var(--brand); } .loc-con button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; } .loc-con button[aria-pressed=true] i { color: inherit; opacity: .8; }
+@media (max-width: 560px) { .loc-con { gap: 6px; } .loc-con button { padding: 0 11px; font-size: .88rem; min-height: 40px; } }
+@media (max-width: 960px) {   /* điện thoại: ô từ khóa + nút Bộ lọc một hàng, số tin + kiểu xem một hàng, để thấy nhà sớm */
+  .list-layout { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 8px; } .list-layout > .filters { grid-column: 1; grid-row: 1; } .list-layout > .nut-loc { grid-column: 2; grid-row: 1; width: auto; padding: 0 16px; } .list-layout > div { grid-column: 1 / -1; }
+  .list-layout:not(.mo-loc) .fld-q > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .list-layout:not(.mo-loc) .fld-q input { min-height: 48px; }
+  .list-layout.mo-loc > .nut-loc { grid-column: 1 / -1; } .list-layout.mo-loc > .filters { grid-column: 1 / -1; grid-row: 2; }
+  [data-list] .count { float: right; margin: 11px 0 0; font-size: .9rem; } .count span { display: none; }
+}
+@media (min-width: 961px) { .btn.nut-loc { display: none; } }   /* nút Bộ lọc chỉ dành cho điện thoại */

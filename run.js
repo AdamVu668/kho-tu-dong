@@ -487,6 +487,11 @@ function tieuDeGoc(title) {
   return (m ? m[0] : l.replace(/\s+(Hà Nội|HĐ)\b.*$/i, '')).slice(0, 200);
 }
 /* Số phòng: "2 phòng ngủ 2 vệ sinh", "2n2vs", "2PN 2WC", "3N2W" → "2N2VS" */
+// tập thể: nhóm tầng để khách lọc trên web (25/12), đọc "… 51 T3 4.9 tỷ", không có thì theo số phòng P305. Chỉ ghi nhóm, không ghi tầng cụ thể
+function nhomTang(t) {
+  const m = /\sT([1-9])\s+\d+(?:[.,]\d+)?\s*(?:tỷ|tỉ|ty)/iu.exec(t) || /(?:^|[\s.])P(?:hòng)?\.?\s*([1-5])\d{2}(?!\d)/iu.exec(t), n = m ? +m[1] : 0;
+  return n === 1 ? 'Tầng 1' : n === 2 || n === 3 ? 'Tầng 2-3' : n === 4 || n === 5 ? 'Tầng 4-5' : '';
+}
 function docPhong(...nguon) {
   const s = norm(nguon.filter(Boolean).join(' \n '));
   const n = s.match(/(?:^|[^a-z0-9.])([1-6])\s*(?:pn|phong ngu|ngu|bed(?:room)?s?|br)(?![a-z])/) || s.match(/(?:^|[^a-z0-9.])([1-6])n(?![a-z])/);
@@ -555,7 +560,7 @@ function parse(d) {
   const imgs = (d.images || []).map(x => x && (x.location || x.url)).filter(Boolean);
   return {
     id: String(d._id), cat, catName, type, t, d: quan, area, floors: isCC || isTT ? null : floors, front: front >= 4 ? front : null,
-    lvl: '', rooms, cdt: '', duong: isCC || isTT ? pho : '', pho, price, giaKho, legal, st, feats,
+    lvl: isTT ? nhomTang(tieuDeKho) : '', rooms, cdt: '', duong: isCC || isTT ? pho : '', pho, price, giaKho, legal, st, feats,
     desc: dd.slice(0, 3).join(', ') || (c4 ? 'Nhà cấp 4' : ''), bai: VB.vietBai(info, noiDungSach, 0), info, noiDungGoc: noiDungSach.slice(0, 3000),
     anh: imgs.slice(0, ANH_XET), anhTat: imgs, ngay: ngayCua(d), ttGoc: noiDung,
     diaChi: [ten(d.house_number) || String(d.house_number || '').trim(), pho, isCC ? tenCC : '', quan].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '),
