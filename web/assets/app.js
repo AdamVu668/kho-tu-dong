@@ -66,12 +66,11 @@
     var form = $('form.search', list), grid = $('[data-grid]', list), sortSel = $('[data-sort]', list), oQ = form.elements.q, chonSel = form.elements.chon, oCon = $('[data-loc-con]', list), nutThem = $('[data-xem-them]', list), nutLoc = $('[data-mo-loc]', list);
     var fixedQuan = list.getAttribute('data-fixed-quan'), chung = list.hasAttribute('data-chung'), h1 = $('[data-h1]'), h1Goc = h1 ? h1.textContent : '';
     var dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), MOT = 20;
-    if (fixedQuan) form.elements.quan.closest('.fld').hidden = true;
     var H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội', 'hang-gap': 'Hàng cần bán gấp' };
     var KIEU = SITE.kieu || [], laKieu = function (v) { return KIEU.some(function (k) { return k[0] === v; }); }, GIA = SITE.gia || { '': [['', 'Mọi mức giá']] };
     // hàng nút dưới bộ lọc, và các lựa chọn ở ô Loại hình: tab nào ra loại của tab đó, "Tất cả" vẫn ở lại tab (người dùng chốt 25/12)
     var TANG = [['t1', 'Tầng 1'], ['t23', 'Tầng 2-3'], ['t45', 'Tầng 4-5']], HT = ['coi', 'goc'];
-    var CON = { nhapho: KIEU, chungcu: [['1n', '1PN/Studio'], ['2n', '2PN'], ['3n', '3PN'], ['4n', '4PN+'], ['dup', 'Duplex/<wbr>Penthouse']], tapthe: [['t1', 'Tầng 1 (Kinh doanh)'], TANG[1], TANG[2], ['coi', 'Đã cơi nới'], ['goc', 'Nguyên bản']] };
+    var CON = { nhapho: KIEU, chungcu: [['1n', '1PN/Studio'], ['2n', '2PN'], ['3n', '3PN'], ['4n', '4PN+'], ['dup', 'Duplex/<wbr>Penthouse']], tapthe: [['t1', 'Tầng 1'], TANG[1], TANG[2], ['coi', 'Đã cơi nới'], ['goc', 'Nguyên bản']] };
     var CHON = { '': [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể']], nhapho: KIEU, chungcu: [['1nt', '1N/Studio'], ['1nc', '1N+'], ['2nt', '2N'], ['2nc', '2N+'], ['3n', '3N'], ['4n', '4PN+'], ['dup', 'Duplex/Penthouse']], tapthe: TANG };
     var GOI_Y = innerWidth > 960 ? { nhapho: 'Tên phố, ngõ, quận, loại hình', chungcu: 'Tên dự án, tòa nhà, quận', tapthe: 'Tên phố, quận, tầng' } : { nhapho: 'VD: mặt phố Đống Đa', chungcu: 'VD: Vinhomes Skylake', tapthe: 'VD: Thái Thịnh tầng 1' };
 
@@ -133,7 +132,7 @@
       oQ.placeholder = GOI_Y[muc] || 'VD: mặt phố Đống Đa'; $$('[data-o-tim]').forEach(nutXoa);
       $('[data-count]', list).textContent = n; $('[data-empty]', list).hidden = n > 0;
       $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? (muc || L.loai) === m.dataset.muc : !L.loai); if (dung) m.setAttribute('aria-current', 'page'); else m.removeAttribute('aria-current'); });   // mục đang xem
-      if (h1 && !fixedQuan) { var ten = H1[L.loai] || (muc === 'nhapho' ? (KIEU.filter(function (k) { return k[0] === L.loai; })[0] || ['', 'Nhà phố'])[1] + ' Hà Nội' : h1Goc); if (h1.textContent !== ten) h1.textContent = ten; if (chung) document.title = (chu ? SITE.cfg.name + ' – Mua bán nhà đất Hà Nội' : ten + ' | ' + SITE.cfg.name); }
+      if (h1 && !fixedQuan) { var ten = H1[L.loai] || (muc === 'nhapho' ? (KIEU.filter(function (k) { return k[0] === L.loai; })[0] || ['', 'Nhà phố'])[1] + ' Hà Nội' : quan ? 'Nhà đất Hà Nội' : h1Goc); if (quan) { var tq = form.elements.quan.selectedOptions[0].text; ten = / Hà Nội$/.test(ten) ? ten.replace(/Hà Nội$/, tq) : ten + ' ' + tq; } if (h1.textContent !== ten) h1.textContent = ten; if (chung) document.title = (chu ? SITE.cfg.name + ' – Mua bán nhà đất Hà Nội' : ten + ' | ' + SITE.cfg.name); }
       if (chung) { main.classList.toggle('o-chu', chu); main.classList.toggle('o-ds', !chu); $('.nav').classList.toggle('nav-chu', chu); if (chu) list.setAttribute('data-trang-chu', ''); else list.removeAttribute('data-trang-chu'); }
       // Trang chủ mà đang lọc thì link là trang danh sách: tải lại, gửi link đi vẫn ra đúng kết quả
       var link = (fixedQuan ? location.pathname : p.toString() ? SITE.base + 'nha-dat/' : SITE.base) + (p.toString() ? '?' + p : '');
@@ -194,6 +193,12 @@
       locMoi(); var m = $('button[data-con="' + v + '"]', oCon); if (m) m.focus({ preventScroll: true });
     });
     nutThem.addEventListener('click', function () { soHien += MOT; apply(); });
+    // trang riêng của 1 quận: đổi sang quận khác thì mở danh sách quận đó, giữ các ô đang lọc và để nguyên bộ lọc cho khách bấm tiếp (người dùng nhờ 25/12)
+    if (fixedQuan) form.elements.quan.addEventListener('change', function (e) {
+      e.stopPropagation(); var p = new URLSearchParams(location.search), q = e.target.value; e.target.value = fixedQuan; if (q === fixedQuan) return; if (q) p.set('quan', q);
+      try { sessionStorage.setItem('mo-loc', '1'); } catch (x) { /* không nhớ được thì bộ lọc gập lại */ } location.href = SITE.base + 'nha-dat/' + (p.toString() ? '?' + p : '');
+    });
+    try { if (sessionStorage.getItem('mo-loc')) { sessionStorage.removeItem('mo-loc'); moLoc(true); } } catch (x) { /* bỏ qua */ }
     form.addEventListener('submit', function (e) { e.preventDefault(); dongTim(); moGia(false); locMoi(); moLoc(false); });
     form.addEventListener('click', function (e) {
       var b = e.target.closest('[data-gia-mo], [data-gia]'); if (!b) return; if (b.hasAttribute('data-gia-mo')) return moGia($('[data-gia-bang]', form).hidden);
