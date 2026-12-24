@@ -158,7 +158,6 @@ function thanTin(x, ds) {
     </div>
     <aside class="side">
       <div class="side-box">
-        <p class="side-price">${giaTxt(x)}</p>
         ${cfg.hotline ? `<a class="btn btn-primary btn-block" href="${telHref(cfg.hotline)}">📞 Gọi ${esc(cfg.hotline)}</a>` : ''}
         ${cfg.zalo ? `<a class="btn btn-zalo btn-block" href="${zaloHref(cfg.zalo)}" target="_blank" rel="noopener">Nhắn Zalo</a>` : ''}
         ${formLienHe(x.t + ' (' + x.id + ')')}

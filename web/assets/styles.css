@@ -167,7 +167,6 @@ h3 { font-size: 1.08rem; }
 .side { position: relative; }
 .side-box { position: sticky; top: 84px; background: #fff; border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); }
 .side-box .lead { box-shadow: none; padding: 0; margin-top: 8px; }
-.side-price { font-size: 1.6rem; font-weight: 700; color: var(--warn); margin: 0 0 12px; }
 
 /* liên hệ */
 .contact { display: grid; grid-template-columns: 1fr 440px; gap: 32px; margin-block: 32px 64px; }
