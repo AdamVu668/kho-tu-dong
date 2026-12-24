@@ -561,21 +561,31 @@ const KHUNG = { left: .5 - .5 / 1.3, top: (1 - 1 / 1.3) * .42, w: 1 / 1.3, h: 1 
 // các cách cắt: bớt 1 bên ngang và / hoặc 1 bên dọc, mỗi nấc 5%, còn ít nhất nửa ảnh
 const CACH_CAT = (() => { const ra = [], n = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]; for (const a of n) for (const tr of a ? [0, 1] : [0]) for (const b of n) for (const tn of b ? [0, 1] : [0]) { const w = 1 - a / 100, h = 1 - b / 100; if ((a || b) && w * h >= .5) ra.push({ left: tr ? a / 100 : 0, top: tn ? b / 100 : 0, w, h }); } return ra.sort((x, y) => y.w * y.h - x.w * x.h); })();
 const cham = (k, o) => o.x1 > k.left && o.x0 < k.left + k.w && o.y1 > k.top && o.y0 < k.top + k.h;
+// một chỗ làm mờ, viền mềm tan vào ảnh, không để mảng vuông (24/12). nhe = NGƯỜI: mờ vừa khoảng 50%, vệt mờ loãng dần ra xung quanh, không dày thành mảng (người dùng chốt 24/12 sau khi xem ảnh mẫu); số nhà, SĐT, biển số thì mờ hẳn. Làm ngay trên máy, không tốn lượt sửa ảnh
+const MO_NGUOI = .06;
+async function lopMo(buf, o, W, H, nhe) {
+  const p = Math.max(3, Math.round(nhe ? Math.min(Math.min(o.width, o.height) * .4, Math.max(W, H) * .03) : Math.min(o.width, o.height) * .15)), left = Math.max(0, o.left - p), top = Math.max(0, o.top - p), width = Math.min(W, o.left + o.width + p) - left, height = Math.min(H, o.top + o.height + p) - top;
+  const vung = sharp(buf).extract({ left, top, width, height }).removeAlpha().toColourspace('srgb');
+  const nho = nhe ? null : await vung.clone().resize(Math.max(3, Math.min(6, Math.round(width / 12))), Math.max(3, Math.min(6, Math.round(height / 12))), { fit: 'fill' }).png().toBuffer();
+  const mem = await sharp(Buffer.from(`<svg width="${width}" height="${height}"><rect x="${o.left - left}" y="${o.top - top}" width="${o.width}" height="${o.height}" rx="${Math.round(Math.min(o.width, o.height) * .2)}" fill="#fff"/></svg>`)).blur(Math.max(.6, p / (nhe ? 2.2 : 3))).extractChannel('alpha').toBuffer();
+  return { input: await sharp(nhe ? await vung.blur(Math.max(1, Math.min(Math.min(o.width, o.height) * MO_NGUOI, Math.max(W, H) * .0055))).png().toBuffer() : await sharp(nho).resize(width, height, { fit: 'fill', kernel: 'cubic' }).png().toBuffer()).joinChannel(mem).png().toBuffer(), left, top };
+}
 // trả về ảnh đã xử lý, hoặc null nếu không cứu được
 async function goLo(buf, vung) {
-  const o = (vung || []).map(v => { const [y0, x0, y1, x1] = v.hop.map(n => n / 1000), dx = Math.max(.008, (x1 - x0) * .12), dy = Math.max(.008, (y1 - y0) * .15); return { xe: v.kieu === 'bien_xe', ng: v.kieu === 'nguoi', mo: /^(so_nha|sdt|bien|bien_xe)$/.test(v.kieu), x0: Math.max(0, x0 - dx), x1: Math.min(1, x1 + dx), y0: Math.max(0, y0 - dy), y1: Math.min(1, y1 + dy) }; });
+  const o = (vung || []).map(v => { const [y0, x0, y1, x1] = v.hop.map(n => n / 1000), dx = Math.max(.008, (x1 - x0) * .12), dy = Math.max(.008, (y1 - y0) * .15); return { xe: v.kieu === 'bien_xe', ng: v.kieu === 'nguoi_chung', mo: /^(so_nha|sdt|bien|bien_xe)$/.test(v.kieu), x0: Math.max(0, x0 - dx), x1: Math.min(1, x1 + dx), y0: Math.max(0, y0 - dy), y1: Math.min(1, y1 + dy) }; });
   if (!o.length) return null;
   const m = await sharp(buf).metadata(), W = m.width, H = m.height, dang = k => { const r = k.w * W / (k.h * H); return r > .5 && r < 2.1; };
   const sach = (k, ds) => ds.every(b => !cham(k, b)), can = o.filter(b => !b.xe), cung = o.filter(b => !b.mo);      // cung: chỉ cắt được, không làm mờ (người, nhà)
   let k = sach(KHUNG, can) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, can));
   if (!k) k = sach(KHUNG, cung) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, cung));
-  // người nhỏ mà không cắt được: làm mờ luôn, AI xem lại không còn nhận ra người mới dùng (người dùng chốt 24/12). Nhà thì vẫn chỉ được cắt
-  if (!k) { const nha = o.filter(b => !b.mo && !b.ng); o.forEach(b => { if (b.ng) b.mo = true; }); k = sach(KHUNG, nha) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, nha)); }
+  // người ở chỗ công cộng (nguoi_chung): cắt được mà mất ít ảnh thì cắt, không thì làm mờ. Người TRONG NHÀ (nguoi) và mặt tiền nhà: chỉ được cắt cho mất hẳn, không cắt được thì bỏ ảnh (người dùng chốt 24/12)
+  const mang = o.filter(b => b.ng).reduce((t, b) => t + (b.x1 - b.x0) * (b.y1 - b.y0), 0);
+  if (mang && (!k || (k !== KHUNG && k.w * k.h < .8 && mang <= .04))) { const nha = o.filter(b => !b.mo && !b.ng); o.forEach(b => { if (b.ng) b.mo = true; }); k = sach(KHUNG, nha) ? KHUNG : CACH_CAT.find(c => dang(c) && sach(c, nha)); }
   if (!k) return null;
-  const mo = o.filter(b => b.mo && cham(k, b)); if (mo.reduce((t, b) => t + (b.x1 - b.x0) * (b.y1 - b.y0), 0) > .08 * k.w * k.h) return null;   // mờ quá nhiều thì hỏng ảnh
+  const mo = o.filter(b => b.mo && cham(k, b)); const dtMo = l => l.reduce((t, b) => t + (b.x1 - b.x0) * (b.y1 - b.y0), 0) / (k.w * k.h); if (dtMo(mo.filter(b => !b.ng)) > .08 || dtMo(mo) > .16) return null;   // mờ quá nhiều thì hỏng ảnh
   const lop = []; for (const b of mo) {
     const left = Math.floor(b.x0 * W), top = Math.floor(b.y0 * H), width = Math.max(4, Math.min(W - left, Math.ceil((b.x1 - b.x0) * W))), height = Math.max(4, Math.min(H - top, Math.ceil((b.y1 - b.y0) * H)));
-    lop.push({ input: await sharp(await sharp(buf).extract({ left, top, width, height }).resize(4, 2, { fit: 'fill' }).png().toBuffer()).resize(width, height, { fit: 'fill', kernel: 'cubic' }).png().toBuffer(), left, top });
+    lop.push(await lopMo(buf, { left, top, width, height }, W, H, b.ng));
   }
   const daMo = lop.length ? await sharp(buf).composite(lop).png().toBuffer() : buf, left = Math.round(k.left * W), top = Math.round(k.top * H);
   const ra = await sharp(daMo).extract({ left, top, width: Math.min(W - left, Math.round(k.w * W)), height: Math.min(H - top, Math.round(k.h * H)) }).jpeg({ quality: 92 }).toBuffer();
@@ -595,9 +605,11 @@ async function xuLyAnh(buf, sang = true) {
 }
 
 /* ---------- Dọn các ảnh sắp đăng; tin dưới 3 ảnh thì cứu thêm ảnh tốt chỉ vướng người bằng cách xoá người ---------- */
+// xoá người bằng AI tốn lượt sửa ảnh và chậm: người nhỏ nay làm mờ ngay trên máy, lượt AI để dành làm sáng, dọn đồ (24/12). Bật lại: XOA_NGUOI=1
+const XOA_NGUOI = process.env.XOA_NGUOI === '1';
 async function donBo(nhan, goc, chon, cfg) {
   if (!chon.length || !DON.coMa()) return { sua: new Map(), het: false };
-  const cuu = chon.length < 3 ? nhan.map((n, i) => ({ ...n, i })).filter(n => n.bo === 'Có người' && n.diem >= 5 && n.phong !== 'nguoi' && n.phong !== 'canh_quan').sort((a, b) => b.diem - a.diem).slice(0, 3 - chon.length) : [];
+  const cuu = XOA_NGUOI && chon.length < 3 ? nhan.map((n, i) => ({ ...n, i })).filter(n => n.bo === 'Có người' && n.diem >= 5 && n.phong !== 'nguoi' && n.phong !== 'canh_quan').sort((a, b) => b.diem - a.diem).slice(0, 3 - chon.length) : [];
   const ds = []; for (const i of chon.concat(cuu.map(c => c.i))) ds.push({ i, buf: await xuLyAnh(goc[i], false), nguoi: cuu.some(c => c.i === i) });
   const r = await DON.donAnh(ds, CHUAN);
   if (r.sua.size && r.hong) for (const i of r.hong) if (chon.length > 3 && chon.includes(i)) chon.splice(chon.indexOf(i), 1);   // các ảnh khác đã dọn mà tấm này vẫn cũ: để làm ảnh dự phòng
@@ -775,6 +787,7 @@ const chay = async () => {
       console.log(`Đăng lùi: ${lam.length - soMoi} căn cũ chưa có (đang ở trang ${trangLui}${het ? ', đã hết kho' : ''}).`);
     }
     kho.close();
+    { const bo = lam.filter(x => CHUAN.boPhapLy(x.noiDungGoc, (x.info || {}).legalCT)); if (bo.length) { lam = lam.filter(x => !bo.includes(x)); console.log(`Bỏ qua ${bo.length} căn giấy viết tay / vi bằng: ${bo.map(x => x.t).join('; ')}`); } }   // người dùng chốt 24/12: không đăng, không tốn lượt AI
     console.log(`Căn mới cần đăng: ${lam.length}`);
     if (DRY) fs.mkdirSync('thu-nghiem', { recursive: true });
     let loiCan = 0, banLien = 0; const batDau = Date.now();
