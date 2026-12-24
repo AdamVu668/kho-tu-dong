@@ -338,7 +338,7 @@
     CGNP8599: [V, R], CGNP1998: [V, R], CGNP3969: [V, R], BDNP3418: [V, R], BDNP8353: [V, C],
     DDNP4743: [R, C], HBTNP1154: [R, C], DDNP2716: [R, C], DDNP9343: [R, C], DDNP3598: [R, C],
     DDNP7673: [C, R], THNP9897: [C, R], HDNP1563: [M, K],
-    DDNP4908: [M, D, 'Đất mặt phố'], BTLNP4377: [R, D], LBNP7844: [R, D], DDNP1762: [D, D] };
+    DDNP4908: [M, D, 'Đất mặt phố'], BTLNP4377: [R, D], DDNP1762: [D, R], DDNP5990: [D, R], CGNP2261: [K, R], BDNP7519: [R, C] };
   const DAU = { [R]: 'Nhà riêng', [V]: 'Toà văn phòng', [C]: 'Toà CCMN', [D]: 'Đất', [M]: 'Nhà mặt phố', [K]: 'Liền kề' };
   const BO = /^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|liền kề|cấp 4)|(?:to[àa]|tòa)(?: nhà)?(?: ccmn| văn phòng)?|liền kề|biệt thự|khách sạn|ccmn|đất|nhà)\s+/iu;
   const thuong = (s) => s.replace(/^./u, c => c.toLowerCase());

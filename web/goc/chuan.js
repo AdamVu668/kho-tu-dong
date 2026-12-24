@@ -343,7 +343,7 @@ const window = {}, module = undefined;
     CGNP8599: [V, R], CGNP1998: [V, R], CGNP3969: [V, R], BDNP3418: [V, R], BDNP8353: [V, C],
     DDNP4743: [R, C], HBTNP1154: [R, C], DDNP2716: [R, C], DDNP9343: [R, C], DDNP3598: [R, C],
     DDNP7673: [C, R], THNP9897: [C, R], HDNP1563: [M, K],
-    DDNP4908: [M, D, 'Đất mặt phố'], BTLNP4377: [R, D], LBNP7844: [R, D], DDNP1762: [D, D] };
+    DDNP4908: [M, D, 'Đất mặt phố'], BTLNP4377: [R, D], DDNP1762: [D, R], DDNP5990: [D, R], CGNP2261: [K, R], BDNP7519: [R, C] };
   const DAU = { [R]: 'Nhà riêng', [V]: 'Toà văn phòng', [C]: 'Toà CCMN', [D]: 'Đất', [M]: 'Nhà mặt phố', [K]: 'Liền kề' };
   const BO = /^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|liền kề|cấp 4)|(?:to[àa]|tòa)(?: nhà)?(?: ccmn| văn phòng)?|liền kề|biệt thự|khách sạn|ccmn|đất|nhà)\s+/iu;
   const thuong = (s) => s.replace(/^./u, c => c.toLowerCase());
@@ -635,7 +635,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     const deO = /nhà dân xây|gia đình|nhà cũ|bán đất|phòng thờ|p\.?\s?thờ|phòng ngủ|khách\s*(?:\+|,|và)\s*(?:phòng\s*)?bếp|(?<!\p{L})\d\s*(?:pn|ngủ)(?!\p{L})/iu.test(s), vp = la(/(?<!\p{L})(?:tòa|toà|building)(?: nhà)?[^\n.,]{0,15}văn phòng/giu);
     const dc = trongNgoDC(x.goc) || thieuCham(x.goc, s), ks = /cho khách sạn thuê|(?:đang|để|tiếp tục)[^\n.]{0,20}(?:vận hành|kinh doanh|làm|cho thuê làm) khách sạn|khách sạn[^\n.]{0,20}đang (?:vận hành|kinh doanh)|quầy lễ tân/iu.test(s), coKS = /khách sạn|(?<!\p{L})(?:ks|hotel)(?!\p{L})/iu.test(s);
     const bt = /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?biệt thự(?! liền)/iu.test(s), lk = /(?:^|\n)\P{L}*(?:bán )?nhà liền kề/iu.test(s);
-    const dat = (/\s(?:đất)\s+\d/iu.test(String(x.goc || '').normalize('NFC')) && !tangTrongBai(s).n) || (/xác định bán đất|đất trống[^\n.]{0,20}phá dỡ/iu.test(s) && !/ở (?:tốt|được|ngay|luôn)(?!\p{L})/iu.test(s)) || (!(+x.floors >= 2 || tangTrongBai(s).n >= 2) && /(?:xác định|chủ) bán đất|(?:^|\n)\P{L}*(?:bán )?(?:lô |mảnh )?đất (?:phân lô|vuông vắn|thổ cư)|giải phóng mặt bằng/iu.test(s));   // còn nhà cũ từ 2 tầng thì vẫn là nhà, dù bài ghi bán đất (người dùng chốt 20/12)
+    const dat = (/\s(?:đất)\s+\d/iu.test(String(x.goc || '').normalize('NFC')) && !tangTrongBai(s).n) || /đất trống[^\n.]{0,20}phá dỡ/iu.test(s) || (!(+x.floors >= 2 || tangTrongBai(s).n >= 2) && /(?:xác định|chủ) bán đất|(?:^|\n)\P{L}*(?:bán )?(?:lô |mảnh )?đất (?:phân lô|vuông vắn|thổ cư)|giải phóng mặt bằng/iu.test(s));   // còn nhà cũ từ 2 tầng thì vẫn là nhà, dù bài ghi bán đất (người dùng chốt 20/12)
     let k = x.type;
     if (k === 'Nhà riêng' && ks) k = 'Khách sạn';
     else if (k === 'Khách sạn' && !coKS && (ccmn || nhieuPhong)) k = 'Toà CCMN';
