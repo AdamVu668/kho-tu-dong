@@ -26,6 +26,7 @@ const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT,
 const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
 const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>
     <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
+const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
 const { hangGap, esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI;
 
@@ -74,7 +75,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
   <div class="wrap top-in">
     <a class="logo" href="${url('')}"><span class="logo-mark">HH</span><span>${esc(cfg.name)}</span></a>
     <nav class="nav${p === '' ? ' nav-chu' : ''}" aria-label="Loại nhà">
-      <a href="${url('nha-dat/')}" data-muc="">Tất cả</a>
+      <a href="${url('')}" data-muc="">Trang chủ</a>
       ${BA_LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}" data-muc="${k}">${v}</a>`).join('\n      ')}
       <a class="nav-lh" href="${url('lien-he/')}">Liên hệ</a>
     </nav>
@@ -126,7 +127,7 @@ const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><se
 const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn'];   // loại hình của nhà phố (bỏ Kho xưởng, thay Loại khác bằng mục hàng gấp: người dùng chốt 25/12)
 const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k === 'Toà CCMN' ? 'Tòa CCMN/CHDV' : k]), ['hang-gap', 'Hàng kín/F0/Bán gấp'], ...LOAI.filter(([k]) => k !== 'nhapho')];
 const timKiem = (cls = '') => `<form class="search ${cls}" action="${url('nha-dat/')}" method="get">
-  <label class="fld fld-q"><span>Từ khóa</span><input name="q" autocomplete="off" placeholder="VD: nhà mặt phố Đống Đa"></label>
+  <label class="fld fld-q"><span>Từ khóa</span><input name="q" autocomplete="off" placeholder="VD: mặt phố Đống Đa"></label>
   ${chon('quan', [['', 'Tất cả quận']].concat(QUAN.map(q => [slug(q), q])), 'Quận')}
   ${chon('loai', chonLoai(), 'Loại hình')}
   ${chon('gia', GIA, 'Khoảng giá')}
@@ -142,21 +143,21 @@ function trangChu(ds) {
     jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: cfg.name, url: SITE || undefined,
       telephone: cfg.hotline || undefined, address: { '@type': 'PostalAddress', addressLocality: 'Hà Nội', addressCountry: 'VN', streetAddress: cfg.diaChi || undefined } },
     body: `
-<section class="hero">
+<section class="hero hero-gon">
   <div class="wrap">
-    <h1>Tìm nhà ở Hà Nội,<br><span>đúng giá – đúng pháp lý</span></h1>
+    <h1>Tìm nhà ở Hà Nội, <span>đúng giá – đúng pháp lý</span></h1>
     <p class="hero-sub"><span data-tong>${ds.length}</span> căn đang bán tại ${new Set(ds.map(x => x.d)).size} quận nội thành, cập nhật mỗi ngày.</p>
+    <form class="tim-gon" action="${url('nha-dat/')}" method="get" role="search"><input name="q" autocomplete="off" aria-label="Từ khóa" placeholder="VD: mặt phố Đống Đa"><button class="btn btn-primary" type="submit">Tìm nhà</button></form>
     ${oLoai(ds)}
-    ${timKiem('search-hero')}
-    <div class="quick">${LOAI.map(([k, v]) => `<a class="q-loai" href="${url('nha-dat/?loai=' + k)}">${v}</a>`).join('')}
-      ${GIA.slice(1, 5).map(([k, v]) => `<a href="${url('nha-dat/?gia=' + k)}">${v}</a>`).join('')}</div>
   </div>
 </section>
-<section class="wrap sec xem-bang" data-kieu-khung>
+<section class="wrap sec muc-gap xem-bang" data-kieu-khung>
   <div class="sec-head"><h2>Hàng cần bán gấp</h2><a href="${url('nha-dat/?loai=hang-gap')}">Xem tất cả →</a></div>
-  ${NUT_KIEU}
+  ${DAU_BANG}
   <div data-moi>${hangGap(ds)}</div>
 </section>
+<div class="wrap sec-head dau-ds"><h2>Tất cả nhà đang bán</h2></div>
+${khungDanhSach(ds, 'data-trang-chu')}
 <section class="wrap sec">
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>
   <div class="areas">${theoQuan.map(([q, n]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${n} tin</span></a>`).join('')}</div>
@@ -173,12 +174,9 @@ function trangChu(ds) {
   });
 }
 
-function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
-  return trang({
-    path: p, title: tieuDe, desc: moTa,
-    body: `
-<section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › ${esc(h1)}</nav><h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
-<section class="wrap list-layout xem-bang" data-list ${loc}>
+// danh sách + bộ lọc: Trang chủ (dưới Hàng cần bán gấp), trang từng loại, trang quận dùng chung
+function khungDanhSach(ds, loc) {
+  return `<section class="wrap list-layout xem-bang" data-list ${loc}>
   <button class="btn nut-loc" type="button" data-mo-loc aria-expanded="false">Bộ lọc</button>
   <aside class="filters">${timKiem('search-side')}
     <label class="fld"><span>Sắp xếp</span><select name="sort" data-sort>
@@ -190,9 +188,18 @@ function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
     <p class="count"><b data-count>${ds.length}</b> tin<span> phù hợp</span></p>
     ${NUT_KIEU}
     <div class="grid" data-grid>${ds.map(the).join('')}</div>
+    <p class="xem-them"><button class="btn" type="button" data-xem-them hidden></button></p>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>
-</section>`,
+</section>`;
+}
+
+function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1, dau = '' }) {
+  return trang({
+    path: p, title: tieuDe, desc: moTa,
+    body: `${dau}
+<section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › ${esc(h1)}</nav><h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
+${khungDanhSach(ds, loc)}`,
   });
 }
 
@@ -232,9 +239,9 @@ async function main() {
   const urls = [''];
 
   ghi('index.html', trangChu(ds));
-  ghi('nha-dat/index.html', trangDanhSach(ds, { p: 'nha-dat/', h1: 'Mua bán nhà đất Hà Nội',
+  // không kèm bộ lọc thì về Trang chủ: Tất cả và Trang chủ đã gộp làm một
+  ghi('nha-dat/index.html', trangDanhSach(ds, { p: 'nha-dat/', dau: `<script>if (!location.search && !location.hash) location.replace(${JSON.stringify(url(''))});</script>`, h1: 'Mua bán nhà đất Hà Nội',
     tieuDe: `Mua bán nhà đất Hà Nội – ${ds.length} tin | ${cfg.name}`, moTa: 'Nhà phố, chung cư, tập thể đang bán tại các quận Hà Nội. Lọc theo quận, loại nhà, khoảng giá.' }));
-  urls.push('nha-dat/');
 
   const khuVuc = QUAN.map(q => [q, ds.filter(x => x.d === q)]);
   ghi('khu-vuc/index.html', trang({ path: 'khu-vuc/', title: `Nhà đất theo quận Hà Nội | ${cfg.name}`, desc: 'Danh sách nhà đất đang bán theo từng quận Hà Nội.',
@@ -251,7 +258,7 @@ async function main() {
   for (const x of ds) { ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
   ghi('404.html', trang({ path: '404.html', title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
-    body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('nha-dat/')}">Xem các căn đang bán →</a></p></section>
+    body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('')}">Xem các căn đang bán →</a></p></section>
 <script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */
 if (/\\/tin\\/(?:[^/]*-)?[a-z]{2,5}\\d{3,6}\\/?$/i.test(location.pathname)) { document.title = 'Đang tải thông tin căn nhà…'; document.querySelector('[data-404]').innerHTML = '<div class="dang-tai" role="status"><div class="o-cho anh"></div><h1>Đang tải ảnh và giá căn nhà…</h1><p data-loi>Anh/chị chờ vài giây nhé.</p><div class="o-cho"></div><div class="o-cho ngan"></div></div>'; }</script>` }));
 

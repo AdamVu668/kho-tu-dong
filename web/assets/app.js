@@ -66,6 +66,8 @@
     if (params.get('sort')) sortSel.value = params.get('sort');
     if (fixedQuan) { form.elements.quan.value = fixedQuan; form.elements.quan.closest('.fld').hidden = true; }
 
+    // hiện 20 căn một lần, bấm Xem thêm; quay lại từ trang một căn thì vẫn giữ số đã mở
+    var MOT = 20, soHien = (history.state || {}).hien || MOT, nutThem = $('[data-xem-them]', list), chuTrang = list.hasAttribute('data-trang-chu');
     var h1 = $('.page-head h1'), h1Goc = h1 ? h1.textContent : '', H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội', 'hang-gap': 'Hàng cần bán gấp' };
     // hàng nút theo từng tab: bấm Nhà phố ra loại hình, Chung cư ra số phòng, Tập thể ra tầng và hiện trạng (người dùng chốt 25/12)
     var oCon = $('[data-loc-con]', list), con = params.get('con') || '', dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), oQ = form.elements.q;
@@ -73,10 +75,10 @@
       chungcu: [['1n', '1N/Studio'], ['1nc', '1N+'], ['2n', '2N'], ['2nc', '2N+'], ['3n', '3N'], ['4n', '4PN+'], ['dup', 'Duplex/Penthouse']], tapthe: [['t1', 'Tầng 1'], ['t23', 'Tầng 2-3'], ['t45', 'Tầng 4-5'], ['coi', 'Đã cơi nới'], ['goc', 'Nguyên bản']] };
     var GOI_Y = innerWidth > 960 ? { nhapho: 'Tên phố, ngõ, quận, loại hình', chungcu: 'Tên dự án, tòa nhà, quận', tapthe: 'Tên phố, quận, tầng' } : { nhapho: 'VD: mặt phố Đống Đa', chungcu: 'VD: Vinhomes Skylake', tapthe: 'VD: Thái Thịnh tầng 1' };
     var coCon = function (c, v) { return v === 'gap' ? c.dataset.gap === '1' : CON.nhapho.some(function (x) { return x[0] === v; }) ? c.dataset.kieuNha === v : (' ' + (c.dataset.con || '') + ' ').indexOf(' ' + v + ' ') >= 0; };
-    var dsGoiY = document.createElement('datalist'), mucGoiY = null; dsGoiY.id = 'goi-y-tu-khoa'; form.appendChild(dsGoiY); oQ.setAttribute('list', dsGoiY.id);
+    var dsGoiY = document.createElement('datalist'), mucGoiY = null; dsGoiY.id = 'goi-y-tu-khoa'; form.appendChild(dsGoiY); oQ.setAttribute('list', dsGoiY.id); var oTim = $('.tim-gon input'); if (oTim) oTim.setAttribute('list', dsGoiY.id);
     // gợi ý khi gõ: nhà phố ra loại hình + quận, tên phố; chung cư ra dự án, tòa nhà; tập thể ra tên phố
     var veGoiY = function (muc) {
-      if (mucGoiY === muc) return; mucGoiY = muc; oQ.placeholder = GOI_Y[muc] || 'VD: nhà mặt phố Đống Đa'; var co = {}, them = function (t) { t = t.trim(); if (t.length > 2) co[t] = 1; };
+      if (mucGoiY === muc) return; mucGoiY = muc; oQ.placeholder = GOI_Y[muc] || 'VD: mặt phố Đống Đa'; var co = {}, them = function (t) { t = t.trim(); if (t.length > 2) co[t] = 1; };
       cards.forEach(function (c) {
         if (muc && c.dataset.cat !== muc) return; var ten = $('h3 a', c).textContent, pho = $('.pho', c), quan = $$('option', form.elements.quan).filter(function (o) { return o.value === c.dataset.quan; })[0];
         if (c.dataset.cat === 'chungcu') return ten.replace(/^Căn hộ /, '').split(/ - |, /).forEach(them);
@@ -87,7 +89,7 @@
     oCon.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var v = b.dataset.con, muc = mucCua(form.elements.loai.value);
       if (muc === 'nhapho' && v && v !== 'gap') { form.elements.loai.value = v; con = ''; } else { form.elements.loai.value = muc; con = v; }
-      apply(); var m = $('button[data-con="' + v + '"]', oCon); if (m) m.focus({ preventScroll: true });
+      soHien = MOT; apply(); var m = $('button[data-con="' + v + '"]', oCon); if (m) m.focus({ preventScroll: true });
     });
     var apply = function () {
       var khoa = hieu(oQ.value, dsQuan), quan = form.elements.quan.value, loai = form.elements.loai.value;
@@ -99,7 +101,7 @@
       var so = function (k) { var v = form.elements[k].value.trim().replace(',', '.'); return v === '' ? null : /^\d+(\.\d+)?$/.test(v) ? +v : NaN; }, tu = so('tu'), den = so('den'), go = tu != null || den != null;
       var loi = tu !== tu || den !== den ? 'Giá chỉ gõ số, ví dụ 5 hoặc 7,5' : tu != null && den != null && tu > den ? 'Giá từ đang lớn hơn giá đến' : '', oLoi = $('.loi-gia', form); oLoi.hidden = !loi; oLoi.textContent = loi; if (loi) go = false;
       if (go) { gMin = tu; gMax = den; }
-      var n = 0, dem = {}, tong = 0; veGoiY(muc);
+      var n = 0, thu = 0, dem = {}, tong = 0; veGoiY(muc);
       cards.forEach(function (c) {
         var gia = c.dataset.gia === '' ? null : +c.dataset.gia;
         var ok = khopKhoa(c, khoa) && (!quan || c.dataset.quan === quan)
@@ -108,36 +110,41 @@
         ok = ok && (!loai || c.dataset.cat === loai || c.dataset.kieuNha === loai || (loai === 'hang-gap' && c.dataset.gap === '1')) && (!con || coCon(c, con));
         c.hidden = !ok; if (ok) n++;
       });
+      var p = new URLSearchParams();
+      ['q', 'quan', 'loai', 'gia', 'tu', 'den'].forEach(function (k) { var v = form.elements[k].value; if (v && !(k === 'quan' && fixedQuan)) p.set(k, v); });
+      if (con) p.set('con', con);
+      if (sortSel.value !== 'moi') p.set('sort', sortSel.value);
+      var ghim = !chuTrang || p.toString();   // hàng gấp lên đầu mỗi tab; Trang chủ đã có mục riêng phía trên
       var s = sortSel.value, key = function (c, k) { var v = c.dataset[k]; return v === '' ? null : +v; };
       cards.slice().sort(function (a, b) {
         if (s === 'gia-tang') return (key(a, 'gia') ?? 1e9) - (key(b, 'gia') ?? 1e9);
         if (s === 'gia-giam') return (key(b, 'gia') ?? -1) - (key(a, 'gia') ?? -1);
         if (s === 'dt-giam') return (key(b, 'dt') ?? 0) - (key(a, 'dt') ?? 0);
-        return b.dataset.ngay.localeCompare(a.dataset.ngay);
-      }).forEach(function (c) { grid.appendChild(c); });
+        return (ghim ? (b.dataset.gap ? 1 : 0) - (a.dataset.gap ? 1 : 0) : 0) || b.dataset.ngay.localeCompare(a.dataset.ngay);
+      }).forEach(function (c) { grid.appendChild(c); if (!c.hidden && ++thu > soHien) c.hidden = true; });
+      nutThem.hidden = n <= soHien; nutThem.textContent = 'Xem thêm ' + Math.min(MOT, n - soHien) + ' căn'; list.classList.add('san');
       oCon.hidden = !CON[muc]; if (CON[muc]) { var dang = con || (loai === muc ? '' : loai); oCon.innerHTML = [['', 'Tất cả']].concat(CON[muc]).map(function (x) { return '<button type="button" data-con="' + x[0] + '" aria-pressed="' + (x[0] === dang) + '">' + x[1] + ' <i>' + (x[0] ? dem[x[0]] || 0 : tong) + '</i></button>'; }).join(''); }
       $('[data-count]', list).textContent = n;
       $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? muc === m.dataset.muc : !loai); if (dung) m.setAttribute('aria-current', 'page'); else m.removeAttribute('aria-current'); });   // mục đang xem
       if (h1 && !fixedQuan) h1.textContent = H1[loai] || (muc === 'nhapho' ? form.elements.loai.selectedOptions[0].text + ' Hà Nội' : h1Goc);
       $('[data-empty]', list).hidden = n > 0;
-      var p = new URLSearchParams();
-      ['q', 'quan', 'loai', 'gia', 'tu', 'den'].forEach(function (k) { var v = form.elements[k].value; if (v && !(k === 'quan' && fixedQuan)) p.set(k, v); });
-      if (con) p.set('con', con);
-      if (s !== 'moi') p.set('sort', s);
-      history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+      // Trang chủ mà đang lọc thì link là trang danh sách: tải lại, gửi link đi vẫn ra đúng kết quả
+      history.replaceState({ hien: soHien }, '', (fixedQuan ? location.pathname : p.toString() ? SITE.base + 'nha-dat/' : SITE.base) + (p.toString() ? '?' + p : ''));
     };
     // điện thoại: bộ lọc gập lại để khách thấy nhà ngay, bấm nút mới mở
     var nutLoc = $('[data-mo-loc]', list), moLoc = function (mo) { list.classList.toggle('mo-loc', mo); nutLoc.setAttribute('aria-expanded', String(mo)); };
     if (nutLoc) nutLoc.addEventListener('click', function () { moLoc(!list.classList.contains('mo-loc')); });
-    form.addEventListener('submit', function (e) { e.preventDefault(); apply(); if (nutLoc) moLoc(false); });
+    var locMoi = function () { soHien = MOT; apply(); };
+    nutThem.addEventListener('click', function () { var i = soHien; soHien += MOT; apply(); var a = $$('.card:not([hidden]) h3 a', grid)[i]; if (a) a.focus({ preventScroll: true }); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); locMoi(); if (nutLoc) moLoc(false); });
     form.addEventListener('change', function (e) {
       if (e.target.name === 'loai') con = '';
       if (e.target.name === 'gia') form.elements.tu.value = form.elements.den.value = '';   // chọn mức có sẵn thì bỏ giá gõ tay
       if ((e.target.name === 'tu' || e.target.name === 'den') && e.target.value.trim()) form.elements.gia.value = '';
-      apply();
+      locMoi();
     });
-    form.elements.q.addEventListener('input', apply);
-    sortSel.addEventListener('change', apply);
+    form.elements.q.addEventListener('input', locMoi);
+    sortSel.addEventListener('change', locMoi);
     apply();
     locLai = function () { cards = $$('.card', grid); mucGoiY = null; apply(); };
   }
@@ -207,10 +214,10 @@
     if (!x) {
       if (o404) {   // đã đọc xong bảng hàng mà không có: lúc này mới nói đã bán, kèm các căn cùng quận
         var gan = ds.filter(function (y) { return location.pathname.indexOf('-' + M.slug(y.d) + '-') >= 0; }); if (gan.length < 3) gan = ds;
-        document.title = 'Căn này đã bán hoặc tạm dừng'; main.innerHTML = '<section class="wrap sec xem-bang"><div class="da-ban">Căn này đã bán hoặc tạm dừng. Anh/chị xem các căn đang bán bên dưới nhé.</div><div class="grid">' + gan.slice(0, 8).map(M.the).join('') + '</div><p style="text-align:center;margin-top:18px"><a href="' + SITE.base + 'nha-dat/">Xem tất cả →</a></p></section>'; return;
+        document.title = 'Căn này đã bán hoặc tạm dừng'; main.innerHTML = '<section class="wrap sec xem-bang"><div class="da-ban">Căn này đã bán hoặc tạm dừng. Anh/chị xem các căn đang bán bên dưới nhé.</div><div class="grid">' + gan.slice(0, 8).map(M.the).join('') + '</div><p style="text-align:center;margin-top:18px"><a href="' + SITE.base + '">Xem tất cả →</a></p></section>'; return;
       }
       var p = document.createElement('p'); p.className = 'da-ban wrap';
-      p.innerHTML = 'Căn này đã bán hoặc tạm dừng. <a href="' + SITE.base + 'nha-dat/">Xem các căn khác →</a>'; main.prepend(p); return;
+      p.innerHTML = 'Căn này đã bán hoặc tạm dừng. <a href="' + SITE.base + '">Xem các căn khác →</a>'; main.prepend(p); return;
     }
     var gia = $('.price.big', main);
     if (o404 || !gia || gia.textContent !== M.giaTxt(x)) {
