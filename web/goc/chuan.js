@@ -533,7 +533,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
   }
   // bài thô nói nhà DÍNH quy hoạch: bài đăng không nhắc, nhưng phải báo cho người duyệt biết
   // giấy viết tay, vi bằng: KHÔNG lấy lên web (người dùng chốt 24/12), kể cả chỉ một phần nhà
-  // nhà không sổ, chưa có sổ cũng bỏ (người dùng chốt 24/12). Riêng căn hộ dự án đang chờ ra sổ thì không tự bỏ, canXem báo ⚠ cho người dùng quyết
+  // nhà không sổ, chưa có sổ cũng bỏ (người dùng chốt 24/12). Riêng căn hộ dự án đang chờ ra sổ thì đăng được, giữ lại (người dùng chốt 24/12)
   function boPhapLy(tho, legal, cat) { const s = (String(tho || '') + '\n' + String(legal || '')).normalize('NFC');
     for (const m of s.matchAll(/(?<!\p{L})(?:(không|ko|chưa|chờ|đợi) (?:có |ra |làm |được cấp |cấp )?(?:sổ|bìa)(?: (?:đỏ|hồng))?(?!\p{L})(?! (?:chung|riêng|gửi|vướng|cầm|nợ))|(không|ko) có giấy tờ(?!\p{L}))/giu)) if (!(/^(?:chungcu|Chung cư)$/.test(cat || '') && /chờ|đợi|chưa/iu.test(m[1] || ''))) return s.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ').trim();
     for (const m of s.matchAll(/(?<!\p{L})(?:vi bằng|viết tay|giấy tay)(?!\p{L})/giu)) if (!/(?:không|ko|k)(?: phải| có| mua)?(?: mua bán| giấy tờ| giấy)?\s*$/iu.test(s.slice(Math.max(0, m.index - 30), m.index))) return s.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ').trim(); return ''; }
@@ -890,7 +890,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
     if (pho && n.loai === 'Mặt phố' && (trongNgoDC(x.goc) || thieuCham(x.goc, tho))) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (có số ngõ hoặc tên đường là tên ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');
     if (pho && /^Nhà riêng/.test(n.loai || '') && thangPho(x.goc) && !thieuCham(x.goc, tho)) L.push('Địa chỉ kho không có số ngõ (thường là mặt phố) nhưng bài tả nhà trong ngõ. Xem lại loại hình.');
     if (x.qh) L.push(`Bài kho nói nhà dính quy hoạch (“${x.qh}”). Bài đăng không nhắc chuyện này, cân nhắc trước khi đăng.`);
-    const xau = tho.match(/(?:[^.\n]|\.(?=\d)){0,40}(?<!\p{L})(?:sổ chung|chung sổ|chưa có sổ|không có sổ|không sổ|vi bằng|giấy tờ viết tay|chờ sổ|(?<!không )(?<!không có )(?<!ko )tranh chấp|sử dụng chung|đồng sở hữu|thuộc (?:\d+ )?hộ khác)(?!\p{L})(?:[^.\n]|\.(?=\d)){0,40}/iu); if (xau) L.push(`Pháp lý: bài kho có câu “${xau[0].trim()}”.`);
+    const xau = tho.match(/(?:[^.\n]|\.(?=\d)){0,40}(?<!\p{L})(?:sổ chung|chung sổ|chưa có sổ|không có sổ|không sổ|vi bằng|giấy tờ viết tay|chờ sổ|(?<!không )(?<!không có )(?<!ko )tranh chấp|sử dụng chung|đồng sở hữu|thuộc (?:\d+ )?hộ khác)(?!\p{L})(?:[^.\n]|\.(?=\d)){0,40}/iu); if (xau && !(/^(?:chungcu|Chung cư)$/.test(x.cat || '') && /chờ sổ|chưa có sổ/iu.test(xau[0]) && !/vi bằng|viết tay|không có sổ|không sổ|sổ chung|chung sổ|tranh chấp|đồng sở hữu/iu.test(tho)))   /* căn hộ dự án chờ ra sổ: đăng được (người dùng chốt 24/12) */ L.push(`Pháp lý: bài kho có câu “${xau[0].trim()}”.`);
     if (!String(x.legal || '').trim()) L.push('Kho không ghi loại sổ. Hỏi lại trước khi đăng.');
     if (doi.length) L.push(`Máy đã sửa theo bài tả: ${doi.join('; ')}. Xem có đúng không.`);
     if (!gia) L.push('Chưa có giá.'); else if (kho && (gia > kho * 1.02 || gia < kho * 0.93)) L.push(`Giá đăng ${vn(gia)} tỷ lệch nhiều so với giá kho ${vn(kho)} tỷ.`);
