@@ -73,6 +73,7 @@ function tuBang(ds) {
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim();
     x.t = BO.tenPho(x.t); if (x.cat === 'nhapho') x.t = BO.loGocTen(x.t, x.bai);   // tên phố đúng, có lô góc thì lên tiêu đề (24/12)
     if (x.cat === 'nhapho' && BO.laBaGac(x.bai)) { x.t = BO.theoNgo(x.t, x.bai); x.bai = BO.theoNgo(x.bai); x.feats = x.feats.map(f => f === 'Ngõ ô tô' ? 'Ngõ 3 gác' : f).filter((f, i, a) => a.indexOf(f) === i); }   // ngõ theo bài tả, không theo ô kho
+    x.t = BO.gonTen(x.t); { const L = x.bai.split('\n'); L[0] = BO.gonTen(L[0]); x.bai = L.join('\n'); }   // tiêu đề tối đa 99 ký tự, cả tin cũ lẫn mới (người dùng chốt 24/12)
     const duong = x.t.replace(/(?<!\p{L})lô góc,?\s+/iu, '').replace(/^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|trong ngõ|ngõ|phố|liền kề)|to[àa](?: nhà)?(?: ccmn| văn phòng)?|tòa(?: nhà)?(?: ccmn| văn phòng)?|căn hộ(?: chung cư| tập thể)?|chung cư(?: mini)?|ccmn|khách sạn|tập thể|biệt thự|liền kề|đất|nhà)\s+(?=\p{Lu}|\d)/iu, '').replace(/^(?:cấp 4|lô góc|mặt phố)\s+/iu, '').replace(/^(?:căn hộ )?(?:chung cư|tập thể|cấp 4)$/iu, '');
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
