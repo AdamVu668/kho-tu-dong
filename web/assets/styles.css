@@ -56,7 +56,16 @@ h3 { font-size: 1.08rem; }
 .fld { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); font-weight: 500; }
 .fld input, .fld select, .fld textarea { font: inherit; font-size: 1rem; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; width: 100%; }
 .fld input:focus, .fld select:focus, .fld textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-.fld-gia > div { display: flex; align-items: center; gap: 8px; } .fld-gia i { font-style: normal; } .fld-gia input { min-width: 0; }
+/* khoảng giá: bấm mở ra các mức của tab đang xem, dòng cuối là Từ [ ] đến [ ] tỷ */
+.gia-mo { position: relative; font: inherit; font-size: 1rem; color: var(--ink); text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 10px 34px 10px 12px; min-height: 46px; background: #fff; cursor: pointer; } .gia-mo::after, .tim-mo i { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .gia-mo::after { position: absolute; right: 14px; top: calc(50% - 7px); } .gia-mo[aria-expanded=true]::after { transform: rotate(225deg); top: calc(50% - 3px); }
+.gia-bang { border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; } .gia-bang button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; } .gia-bang button[aria-pressed=true] { background: var(--accent-soft); font-weight: 700; }
+.gia-go { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; color: var(--ink); font-size: 1rem; } .gia-go input { flex: 1; width: 0; min-width: 0; min-height: 44px; padding: 8px; text-align: center; } .gia-bang .loi-gia { display: block; padding: 0 12px 10px; }
+.ht { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; } .ht label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: .95rem; } .ht input { width: 20px; height: 20px; accent-color: var(--brand); }
+/* ô tìm: ✕ xoá nhanh, mũi tên mở danh sách tên phố / tên tòa */
+.o-tim { position: relative; display: block; flex: 1; min-width: 0; color: var(--ink); } .o-tim input { width: 100%; padding-right: 92px !important; text-overflow: ellipsis; } .o-tim > button { position: absolute; top: 0; height: 100%; max-height: 50px; width: 44px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 1.1rem; line-height: 1; padding: 0; cursor: pointer; } .tim-mo { right: 2px; } .tim-xoa { right: 44px; } .tim-mo i { display: block; margin: -4px auto 0; }
+.tim-ds { position: absolute; z-index: 15; left: 0; min-width: 100%; width: min(330px, 100vw - 32px); top: calc(100% + 4px); max-height: min(340px, 52vh); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,36,51,.2); } .tim-ds button { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; } .tim-ds button:hover, .tim-ds button:focus { background: var(--accent-soft); outline: 0; } .tim-ds i { flex: none; white-space: nowrap; font-style: normal; color: var(--muted); font-size: .88rem; } .tim-ds p { margin: 0; padding: 12px 14px; color: var(--muted); }
+/* Trang chủ và danh sách chung một thân */
+.o-ds > .chi-chu, .o-chu > .chi-ds { display: none; } .cho-loc [data-grid], .cho-loc .count { visibility: hidden; }
 .loi-gia { color: #b42318; font-weight: 600; font-size: .85rem; }
 .search { display: grid; gap: 12px; background: #fff; border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); }
 .search-hero { grid-template-columns: repeat(3, 1fr); align-items: end; color: var(--ink); }
@@ -66,8 +75,9 @@ h3 { font-size: 1.08rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
 .card { background: var(--card); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; transition: transform .15s; }
 .card:hover { transform: translateY(-2px); }
-.card-img { position: relative; aspect-ratio: 4/3; display: grid; place-items: center; overflow: hidden; }
-.card-img img { width: 100%; height: 100%; object-fit: cover; }
+/* ảnh nằm trong khung bằng vị trí tuyệt đối: iPhone, Android đời cũ tính chiều cao theo % khác nhau nên từng bị đẩy lệch, che mất ảnh. Máy không có aspect-ratio thì dùng ::before */
+.card-img { position: relative; display: block; overflow: hidden; } .card-img::before { content: ""; display: block; padding-top: 75%; }
+.card-img img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; } .card-img .mo { object-fit: cover; filter: brightness(.8); } .xem-bang .card-img .mo { display: none; } .xem-bang .card-img img { object-fit: cover; }
 .tag { position: absolute; top: 10px; left: 10px; background: rgba(15,61,62,.88); color: #fff; font-size: .78rem; padding: 3px 10px; border-radius: 999px; }
 .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
 .card-body h3 { margin-bottom: 4px; }
@@ -98,7 +108,7 @@ h3 { font-size: 1.08rem; }
 .xem-bang .grid { display: block; background: #fff; border-radius: 0 0 12px 12px; overflow: hidden; box-shadow: var(--shadow); }
 .xem-bang .card { position: relative; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); transition: none; }
 .xem-bang .card:hover { transform: none; background: var(--bg); }
-.xem-bang .card-img { grid-column: 1; grid-row: 1 / 3; width: 64px; aspect-ratio: 1; border-radius: 8px; }
+.xem-bang .card-img { grid-column: 1; grid-row: 1 / 3; width: 64px; border-radius: 8px; } .xem-bang .card-img::before { padding-top: 100%; }
 .xem-bang .ph-icon { width: 30px; height: 30px; }
 .xem-bang .tag { display: none; }
 .xem-bang .card-body { display: contents; }
@@ -151,11 +161,11 @@ h3 { font-size: 1.08rem; }
 .mh-note { margin: 0; padding: 8px 12px; background: #fff; width: 100%; font-size: .86rem; color: #555; }
 /* mọi ảnh trong bài cùng một khung; ảnh dọc, ảnh ngang đều hiện trọn, không kéo giãn, hai bên là chính ảnh đó làm mờ */
 .khung { position: relative; width: 100%; height: 560px; overflow: hidden; background: #1c2526; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: zoom-in; } .khung:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.o-anh { position: absolute; inset: 0; overflow: hidden; will-change: transform; } .o-anh .nen { position: absolute; inset: -30px; width: calc(100% + 60px); max-width: none; height: calc(100% + 60px); object-fit: cover; filter: blur(18px) brightness(.72); }
-.o-anh .g-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .o-anh img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+.o-anh { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; will-change: transform; } .o-anh .nen { position: absolute; top: -30px; left: -30px; width: calc(100% + 60px); max-width: none; height: calc(100% + 60px); object-fit: cover; filter: blur(18px) brightness(.72); }
+.o-anh .g-main { position: absolute; top: 0; left: 0; max-width: none; width: 100%; height: 100%; object-fit: contain; } .o-anh img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .g-di, .g-dong { position: absolute; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; font-family: inherit; font-size: 1.9rem; line-height: 1; padding: 0 0 4px; cursor: pointer; } .g-di { top: calc(50% - 22px); left: 12px; } .g-di.sau { left: auto; right: 12px; } .g-dong { display: none; top: 12px; right: 12px; font-size: 1.1rem; padding: 0; }
 .g-so { position: absolute; z-index: 2; right: 12px; bottom: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: .85rem; padding: 3px 10px; border-radius: 999px; }
-.gallery.toan.toan { position: fixed; inset: 0; margin: 0; z-index: 60; border-radius: 0; background: #000; display: flex; flex-direction: column; } .toan .khung { flex: 1; height: auto; background: #000; cursor: default; } .toan .o-anh .nen, .toan .mh-note { display: none; } .toan .g-dong { display: block; } .toan .thumbs { background: #000; } html.khoa { overflow: hidden; }
+.gallery.toan.toan { position: fixed; top: 0; right: 0; bottom: 0; left: 0; margin: 0; z-index: 60; border-radius: 0; background: #000; display: flex; flex-direction: column; } .toan .khung { flex: 1; height: auto; background: #000; cursor: default; } .toan .o-anh .nen, .toan .mh-note { display: none; } .toan .g-dong { display: block; } .toan .thumbs { background: #000; } html.khoa { overflow: hidden; }
 .lui { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; min-height: 40px; padding: 0 14px; margin-right: 12px; border-radius: 10px; cursor: pointer; }
 a, button, select, input { touch-action: manipulation; } .khung button { touch-action: pan-y; } .card:active { background: var(--accent-soft); }
 .bang-lh { width: min(330px, 92vw); border: 0; border-radius: 18px; padding: 26px 24px 16px; text-align: center; background: #fff; color: #142433; } .bang-lh::backdrop { background: rgba(10,25,26,.55); } .bang-lh p { margin: 0; } .bang-lh b { display: block; font-size: 1.7rem; } .bang-lh img { margin: 10px auto 4px; } .bang-lh small { display: block; margin-bottom: 14px; color: #5c6b78; } .bang-lh .g-dong { display: block; background: #eef1f2; color: #142433; }
@@ -163,7 +173,7 @@ a, button, select, input { touch-action: manipulation; } .khung button { touch-a
 .ph-note { position: absolute; bottom: 12px; margin: 0; color: var(--muted); font-size: .9rem; }
 .thumbs { position: relative; height: 84px; overflow: hidden; background: #fff; width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .thumbs button { border: 0; padding: 0; cursor: pointer; position: absolute; top: 8px; left: calc(50% - 48px); width: 96px; height: 68px; border-radius: 8px; overflow: hidden; touch-action: pan-y; opacity: .62; } .thumbs button[aria-current] { opacity: 1; box-shadow: 0 0 0 3px var(--accent); }
-.thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.thumbs img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .detail-grid { display: grid; grid-template-columns: 1fr 360px; gap: 32px; margin-top: 24px; }
 .detail-grid h2 { margin-top: 28px; }
 .price-row { display: flex; align-items: baseline; gap: 14px; }
@@ -266,7 +276,7 @@ a, button, select, input { touch-action: manipulation; } .khung button { touch-a
 @media (min-width: 961px) { .btn.nut-loc { display: none; } }   /* nút Bộ lọc chỉ dành cho điện thoại */
 /* Trang chủ gộp với Tất cả: ô tìm một dòng, 3 ô loại nhà, hàng gấp, rồi tất cả nhà */
 .hero-gon { padding: 30px 0 28px; } .hero-gon h1 { font-size: clamp(1.4rem, 3.4vw, 2.2rem); margin: 0 0 4px; } .hero-gon .hero-sub { margin: 0 0 16px; font-size: 1rem; }
-.tim-gon { display: flex; gap: 8px; max-width: 760px; margin: 0 0 14px; } .tim-gon input { flex: 1; min-width: 0; min-height: 50px; padding: 0 16px; border: 0; border-radius: 10px; background: #fff; color: #17202a; font: inherit; } .tim-gon input:focus { outline: 3px solid var(--accent); }
+.tim-gon { display: flex; gap: 8px; max-width: 760px; margin: 0 0 14px; } .tim-gon input { flex: 1; min-width: 0; min-height: 50px; padding: 0 16px; border: 0; border-radius: 10px; background: #fff; color: #17202a; font: inherit; } .tim-gon input:focus { outline: 3px solid var(--accent); } .tim-gon > .btn { max-height: 50px; }
 .muc-gap { padding-bottom: 0; } .muc-gap:has([data-moi] > .empty) { display: none; } .dau-ds { margin-top: 34px; margin-bottom: 0; } .dau-ds h2 { margin: 0; } .dau-ds + .list-layout { margin-top: 14px; }
 [data-list]:not(.san) .card:nth-child(n+21) { display: none; }
 .xem-them { text-align: center; margin: 18px 0 0; } .xem-them .btn { min-height: 48px; padding: 0 26px; background: var(--card); color: var(--ink); border: 1px solid var(--line); } .xem-them .btn[hidden] { display: none; }

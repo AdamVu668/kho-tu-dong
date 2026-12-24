@@ -76,7 +76,7 @@ textarea{resize:vertical;min-height:90px}
 .th.busy::after{content:"Đang xử lý…";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:12px;font-weight:700}
 .hint{font-size:12.5px;color:var(--text3);margin:8px 0 0}
 .genbtn{margin-top:8px;border:0;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13.5px;font-family:inherit;padding:8px 12px;cursor:pointer}
-.bar{position:fixed;left:0;right:0;bottom:0;padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+.bar{z-index:20;position:fixed;left:0;right:0;bottom:0;padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
   background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:.5px solid var(--sep)}
 .bar .in{max-width:640px;margin:0 auto}
 .btn{width:100%;height:52px;border:0;border-radius:999px;background:linear-gradient(180deg,#14A383,#0E7C66);color:#fff;font-weight:800;font-size:17px;font-family:inherit;cursor:pointer;box-shadow:0 8px 18px -8px rgba(14,124,102,.7)}
@@ -342,7 +342,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
         <div class="thumbs" id="thumbs"></div>
         <p class="adlg" id="anhMsg" role="status" hidden></p>
         <div class="abo" id="anhBo" hidden></div>
-        <div class="toggles" id="anhTayBox" hidden><label class="tg"><input type="checkbox" id="anhTay">Tôi đã xem từng ảnh: không có người, không có mặt tiền nhà</label> <button type="button" class="lnk" id="anhLai">Kiểm lại ảnh</button></div>
+        <div class="toggles" id="anhTayBox" hidden><label class="tg"><input type="checkbox" id="anhTay">Tôi đã xem từng ảnh: không lộ mặt tiền, số nhà. Ảnh ngoài đường, ngõ, phố dùng được</label> <button type="button" class="lnk" id="anhLai">Kiểm lại ảnh</button></div>
         <p class="hint">Bấm ✏️ ở góc ảnh để sửa ảnh bằng Gemini (xoá người, vật thừa, làm sáng, góc rộng 0.5x). <button type="button" class="lnk" id="gmSetBtn">Cài đặt Gemini</button></p>
         <p class="hint">Ảnh đầu tiên là ảnh bìa. Bấm ◀ để đưa ảnh lên trước, ✕ để bỏ. Máy tự bỏ <b>ảnh có người</b>, <b>ảnh chụp mặt tiền nhà</b>, ảnh lộ số nhà và giấy tờ. Tối đa 12 ảnh, ảnh tự nén nhỏ trước khi gửi.</p>
       </div>
@@ -838,12 +838,13 @@ const soiKy = async u => CHUAN.xemKy((await anhB64(u.replace(/=w800$/, "=w1600")
 let ANHBO = [], ANHCHAY = null, ANHLOI = "";
 const chuaKiem = () => IMGS.filter(i=>(i.src||i.id) && !i.ok);
 function veAnh(){
-  const n = chuaKiem().length, m = $("#anhMsg");
+  const n = chuaKiem().length, m = $("#anhMsg"), tay = n && $("#anhTay").checked;   // đã tự xem và tích ô thì hết chữ đỏ ngay
   $("#anhBo").hidden = !ANHBO.length;
   $("#anhBo").innerHTML = ANHBO.map((im,i)=>`<figure><img src="${linkAnh(im)}" alt="" referrerpolicy="no-referrer"><figcaption>${im.bo}</figcaption><button type="button" data-giu="${i}">Máy nhầm, dùng lại</button></figure>`).join("");
   const boTxt = ANHBO.length ? `Đã bỏ ${ANHBO.length} ảnh: ${[...new Set(ANHBO.map(i=>i.bo.toLowerCase()))].join(", ")}. ` : "";
   m.hidden = !IMGS.length && !ANHBO.length; $("#anhTayBox").hidden = !n || !!ANHCHAY;
   if(ANHCHAY){ m.className = "adlg"; m.textContent = "Đang kiểm ảnh có người, ảnh mặt tiền…"; }
+  else if(tay){ m.className = "adlg xong"; m.textContent = boTxt + `Đã tự xem ${n} ảnh. Đăng được.`; }
   else if(n){ m.className = "adlg do"; m.textContent = boTxt + `⚠ Còn ${n} ảnh chưa kiểm${ANHLOI?" ("+ANHLOI+")":""}. ${CACH_MA}`; }
   else { m.className = "adlg xong"; m.textContent = boTxt + (IMGS.length ? "Ảnh còn lại đều đạt." : ""); }
 }
@@ -857,7 +858,8 @@ async function kiemAnhForm(){
   })(); veAnh(); await ANHCHAY; ANHCHAY = null; drawThumbs(); veAnh();
 }
 $("#anhBo").onclick = e => { const b = e.target.closest("[data-giu]"); if(!b) return; const im = ANHBO.splice(+b.dataset.giu,1)[0]; delete im.bo; im.ok = 1; IMGS.push(im); drawThumbs(); veAnh(); };
-$("#anhLai").onclick = () => kiemAnhForm();
+$("#anhLai").onclick = () => { IMGS.forEach(im => delete im.ok); $("#anhTay").checked = false; kiemAnhForm(); };
+$("#anhTay").onchange = () => veAnh();
 
 /* ---------- viết bài tự động ---------- */
 const fmt = v => String(v).replace(".", ",");
@@ -984,7 +986,7 @@ async function editPost(src, id){
     F.type = d.type||""; F.mode = d.mode||"Cho thuê"; F.d = d.d||""; F.legal = d.legal||""; F.feats = (d.feats||[]).filter(f=>!GAP.includes(f) && !HT.includes(f)); F.ht = HT.find(h=>(d.feats||[]).includes(h))||""; { const m = /tầng\s*(\d+)/i.exec(d.lvl||""), n = m ? +m[1] : 0; F.tang = n===1 ? TANG[0] : n===2||n===3 ? TANG[1] : n===4||n===5 ? TANG[2] : ""; } F.gap = GAP.filter((v,i)=>(d.feats||[]).includes(v) || (!i && d.f0))   /* giữ cả nhãn không có nút bấm: Văn phòng, Đất… */;
     ["t","price","area","floors","front","cdt","addr","rooms","lvl","desc","bai"].forEach(k=>$("#"+k).value = d[k]==null ? "" : d[k]);
     $("#xm").checked = !!d.xm;
-    IMGS = (d.imgs||[]).map(id=>({id})); drawThumbs(); layout(); kiemAnhForm();
+    IMGS = (d.imgs||[]).map(id=>({id, ok:1})); drawThumbs(); layout(); veAnh();   // ảnh đã nằm trên bài là đã duyệt rồi, chỉ ảnh thêm mới phải kiểm
     $("#send").textContent = "Lưu thay đổi";
     scrollTo({top:0,behavior:"smooth"});
   }catch(e){ $("#editTxt").textContent = "Không tải được bài: " + e.message; }
@@ -1118,7 +1120,7 @@ function pendCard(x){
     <div class="gal">${x.imgs.concat(x.more||[]).map(id=>`<div class="gi" data-img="${id}"><img src="https://lh3.googleusercontent.com/d/${id}=w500" loading="lazy" alt="">
       <span class="ord"></span><button type="button" class="cov" data-cov aria-label="Đặt làm ảnh bìa">★</button><button type="button" class="gmk" data-gmk aria-label="Sửa ảnh bằng Gemini">✏️</button>${(x.nhan||{})[id]?`<span class="lbl">${esc(x.nhan[id])}</span>`:""}</div>`).join("") || `<p class="hint">Không có ảnh</p>`}</div>
     <p class="kq" role="status"></p>
-    <div class="toggles tayBox" hidden><label class="tg"><input type="checkbox" class="tay">Tôi đã xem từng ảnh: không có người, không có mặt tiền nhà</label></div>
+    <div class="toggles tayBox" hidden><label class="tg"><input type="checkbox" class="tay">Tôi đã xem từng ảnh: không lộ mặt tiền, số nhà. Ảnh ngoài đường, ngõ, phố dùng được</label></div>
     <div class="pa"><button type="button" class="genbtn" data-kanh>🔎 Kiểm và chọn ảnh</button></div>
     <p class="hint" style="margin:6px 0 0">Ảnh có số là ảnh sẽ đăng. Ảnh có người, mặt tiền nhà, số nhà bị chặn, không chọn được. Ảnh chụp rộng dọc ngõ, phố, công viên, toà cao tầng thì dùng được, đẹp và sáng thì làm ảnh bìa (rồi mới tới phòng khách, phòng ngủ); nhìn rõ một nhà, cổng, cửa hay biển thì bỏ. Dưới 3 ảnh thì web tự thêm ảnh minh họa, có ghi rõ "Ảnh minh họa". Chạm ảnh để chọn / bỏ, bấm ★ để đặt làm ảnh bìa. Số sau tên phòng là điểm đẹp AI chấm (1–10).</p>
     <p class="kinfo">📍 Trên kho: <b>${esc(x.diaChi||x.goc||"")}</b> · mã ${esc(x.ma||"")} · <a href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a></p>

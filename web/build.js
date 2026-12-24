@@ -15,7 +15,7 @@ const BASE = (process.env.BASE_PATH || cfg.basePath || '/').replace(/\/?$/, '/')
 const SITE = (process.env.SITE_URL || cfg.siteUrl || '').replace(/\/$/, '');
 const QUAN = ['Hoàn Kiếm', 'Ba Đình', 'Đống Đa', 'Hai Bà Trưng', 'Cầu Giấy', 'Thanh Xuân', 'Tây Hồ', 'Nam Từ Liêm',
   'Bắc Từ Liêm', 'Hà Đông', 'Long Biên', 'Hoàng Mai', 'Thanh Trì'];
-const GIA = [['', 'Mọi mức giá'], ['go', 'Tự nhập từ … đến …'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
+const GIA = [['', 'Mọi mức giá'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
 
 // ảnh phố máy tự vẽ (ve-pho.js, nhánh anh-pho, web.yml chép vào web/anh-pho-tu-ve). Chưa có, sổ hỏng thì web vẫn dựng như cũ
 const TU_VE = path.join(ROOT, 'anh-pho-tu-ve'); cfg.matPho = {};
@@ -26,9 +26,12 @@ const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT,
 const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
 const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>
     <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
+// chung cư, tập thể có mức giá riêng (người dùng chốt 25/12); các mục còn lại dùng GIA
+const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
+  tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { hangGap, esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
-let LOAI = MOI_LOAI, COGAP = false;
+const { hangGap, esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+let LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
 async function docTin() {
@@ -44,7 +47,9 @@ async function docTin() {
 }
 
 /* ---------- khung trang ---------- */
-function trang({ title, desc, path: p, body, jsonld, anh, ma }) {
+// mở một căn thì LUÔN ở đầu trang: điện thoại hay giữ vị trí cuộn của trang trước, hoặc bản đồ cuối trang giành tiêu điểm rồi kéo xuống (người dùng báo 25/12)
+const DAU_TRANG = `<script>(function(){var cham=0,ve=function(){if(!cham&&(window.scrollY||window.pageYOffset)>0)scrollTo(0,0)},thoi=function(){cham=1};try{history.scrollRestoration='manual'}catch(e){}['touchstart','pointerdown','wheel','keydown'].forEach(function(n){addEventListener(n,thoi,{passive:true,capture:true})});['scroll','DOMContentLoaded','load','pageshow'].forEach(function(n){addEventListener(n,ve,{passive:true})});ve()})();</script>`;
+function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '' }) {
   const canon = SITE ? SITE + url(p) : '';
   const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}">📞 ${esc(cfg.hotline)}</a>`,
     cfg.zalo && `<a class="btn btn-zalo" href="${zaloHref(cfg.zalo)}">Zalo</a>`].filter(Boolean).join('');
@@ -66,7 +71,7 @@ ${anh ? `<meta property="og:image" content="${esc(anh)}">` : SITE ? `<meta prope
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="${url('assets/styles.css')}?v=${PB}">
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
@@ -83,7 +88,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
     <div class="top-cta">${lienHe || `<a class="btn btn-call" href="${url('lien-he/')}">Ký gửi / Tư vấn</a>`}</div>
   </div>
 </header>
-<main data-main>
+${ma ? DAU_TRANG : ''}<main data-main${lop ? ` class="${lop}"` : ''}>
 ${body}
 </main>
 <footer class="foot">
@@ -108,7 +113,7 @@ ${body}
   <div class="wrap copy">© ${new Date().getFullYear()} ${esc(cfg.name)}. Thông tin tin đăng mang tính tham khảo, vui lòng liên hệ để xác nhận.</div>
 </footer>
 <div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}">📞</a>` : ''}</div>
-<script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
+<script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
 <script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
@@ -126,52 +131,59 @@ const oLoai = ds => `<nav class="o-loai" aria-label="Chọn loại nhà">${BA_LO
 /* ---------- form tìm kiếm & form liên hệ ---------- */
 const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><select name="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`;
 const KIEU = ['Mặt phố', 'Nhà riêng', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Liền kề', 'Biệt thự', 'Khách sạn'];   // loại hình của nhà phố (bỏ Kho xưởng, thay Loại khác bằng mục hàng gấp: người dùng chốt 25/12)
-const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), ['hang-gap', 'Hàng kín/F0/Bán gấp'], ...LOAI.filter(([k]) => k !== 'nhapho')];
+// ô tìm: gõ chữ, ✕ xoá nhanh, ▾ mở danh sách tên phố / tên tòa đang có trên web, xếp theo chữ cái (người dùng chốt 25/12). Danh sách do app.js đổ vào
+const oTim = id => `<div class="o-tim" data-o-tim><input id="${id}" name="q" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Từ khóa" aria-expanded="false" aria-controls="${id}-ds" placeholder="VD: mặt phố Đống Đa"><button type="button" class="tim-xoa" data-tim-xoa aria-label="Xóa chữ đang tìm" hidden>✕</button><button type="button" class="tim-mo" data-tim-mo aria-label="Mở danh sách tên phố, tên tòa"><i></i></button><div class="tim-ds" id="${id}-ds" data-tim-ds hidden></div></div>`;
 const timKiem = (cls = '') => `<form class="search ${cls}" action="${url('nha-dat/')}" method="get">
-  <label class="fld fld-q"><span>Từ khóa</span><input name="q" autocomplete="off" placeholder="VD: mặt phố Đống Đa"></label>
+  <div class="fld fld-q"><span>Từ khóa</span>${oTim('tim-ds')}</div>
   ${chon('quan', [['', 'Tất cả quận']].concat(QUAN.map(q => [slug(q), q])), 'Quận')}
-  ${chon('loai', chonLoai(), 'Loại hình')}
-  ${chon('gia', GIA, 'Khoảng giá')}
-  <div class="fld fld-gia" hidden><div><input name="tu" inputmode="decimal" autocomplete="off" placeholder="Từ (tỷ)" aria-label="Giá từ, tỷ"><i>–</i><input name="den" inputmode="decimal" autocomplete="off" placeholder="Đến (tỷ)" aria-label="Giá đến, tỷ"></div><small class="loi-gia" role="alert" hidden></small></div>
+  <div data-khung-loai>${chon('chon', [['', 'Tất cả'], ...BA_LOAI], 'Loại hình')}<div class="ht" data-ht hidden><label><input type="checkbox" value="coi">Đã cơi nới</label><label><input type="checkbox" value="goc">Nguyên bản</label></div></div>
+  <div class="fld fld-gia"><span>Khoảng giá</span><button type="button" class="gia-mo" data-gia-mo aria-expanded="false">Mọi mức giá</button>
+    <div class="gia-bang" data-gia-bang hidden><div data-gia-muc></div><p class="gia-go"><label for="gia-tu">Từ</label><input id="gia-tu" name="tu" inputmode="decimal" autocomplete="off"><label for="gia-den">đến</label><input id="gia-den" name="den" inputmode="decimal" autocomplete="off"><span>tỷ</span></p><small class="loi-gia" role="alert" hidden></small></div></div>
   <button class="btn btn-primary" type="submit">Tìm nhà</button>
 </form>`;
 /* ---------- các trang ---------- */
-function trangChu(ds) {
+// Trang chủ và trang danh sách CÙNG MỘT THÂN: bấm Bán gấp, Nhà phố, Chung cư, Tập thể là đổi tại chỗ, không tải lại trang (người dùng chốt 25/12). chi-chu, chi-ds: phần chỉ hiện ở Trang chủ / ở danh sách
+const daDS = () => `<section class="page-head chi-ds"><div class="wrap"><h1 data-h1>Mua bán nhà đất Hà Nội</h1></div></section>`;
+function thanChung(ds) {
   const theoQuan = QUAN.map(q => [q, ds.filter(x => x.d === q).length]);
-  return trang({
-    path: '', title: `${cfg.name} – Mua bán nhà đất Hà Nội`,
-    desc: `Mua bán nhà phố, chung cư, tập thể tại Hà Nội. ${ds.length} tin đang bán, cập nhật hằng ngày, pháp lý rõ ràng.`,
-    jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: cfg.name, url: SITE || undefined,
-      telephone: cfg.hotline || undefined, address: { '@type': 'PostalAddress', addressLocality: 'Hà Nội', addressCountry: 'VN', streetAddress: cfg.diaChi || undefined } },
-    body: `
-<section class="hero hero-gon">
+  return `
+<section class="hero hero-gon chi-chu">
   <div class="wrap">
     <h1>Tìm nhà ở Hà Nội, <span>đúng giá – đúng pháp lý</span></h1>
     <p class="hero-sub"><span data-tong>${ds.length}</span> căn đang bán tại ${new Set(ds.map(x => x.d)).size} quận nội thành, cập nhật mỗi ngày.</p>
-    <form class="tim-gon" action="${url('nha-dat/')}" method="get" role="search"><input name="q" autocomplete="off" aria-label="Từ khóa" placeholder="VD: mặt phố Đống Đa"><button class="btn btn-primary" type="submit">Tìm nhà</button></form>
+    <form class="tim-gon" action="${url('nha-dat/')}" method="get" role="search">${oTim('tim-chu')}<button class="btn btn-primary" type="submit">Tìm nhà</button></form>
     ${oLoai(ds)}
   </div>
 </section>
-<section class="wrap sec muc-gap xem-bang" data-kieu-khung>
+<section class="wrap sec muc-gap xem-bang chi-chu" data-kieu-khung>
   <div class="sec-head"><h2>Hàng cần bán gấp</h2><a href="${url('nha-dat/?loai=hang-gap')}">Xem tất cả →</a></div>
   ${DAU_BANG}
   <div data-moi>${hangGap(ds)}</div>
 </section>
-<div class="wrap sec-head dau-ds"><h2>Tất cả nhà đang bán</h2></div>
-${khungDanhSach(ds, 'data-trang-chu')}
-<section class="wrap sec">
+<div class="wrap sec-head dau-ds chi-chu"><h2>Tất cả nhà đang bán</h2></div>
+${daDS()}
+${khungDanhSach(ds, 'data-chung data-trang-chu')}
+<section class="wrap sec chi-chu">
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>
   <div class="areas">${theoQuan.map(([q, n]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${n} tin</span></a>`).join('')}</div>
 </section>
-<section class="wrap sec why">
+<section class="wrap sec why chi-chu">
   <div><h3>Pháp lý kiểm tra trước</h3><p>Mỗi căn đều ghi rõ tình trạng sổ đỏ, sổ hồng hoặc hợp đồng mua bán.</p></div>
   <div><h3>Giá sát thị trường</h3><p>Hiển thị đơn giá theo m² để dễ so sánh giữa các căn cùng khu vực.</p></div>
   <div><h3>Dẫn xem tận nơi</h3><p>Đặt lịch xem nhà theo giờ của bạn, có người hỗ trợ tới khi công chứng.</p></div>
 </section>
-<section class="wrap sec cta">
+<section class="wrap sec cta chi-chu">
   <div class="cta-text"><h2>Bạn muốn bán hoặc ký gửi nhà?</h2><p>Để lại số điện thoại, chúng tôi gọi lại để định giá và đăng tin miễn phí.</p></div>
   ${formLienHe()}
-</section>`,
+</section>`;
+}
+function trangChu(ds) {
+  return trang({
+    lop: 'o-chu', path: '', title: `${cfg.name} – Mua bán nhà đất Hà Nội`,
+    desc: `Mua bán nhà phố, chung cư, tập thể tại Hà Nội. ${ds.length} tin đang bán, cập nhật hằng ngày, pháp lý rõ ràng.`,
+    jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: cfg.name, url: SITE || undefined,
+      telephone: cfg.hotline || undefined, address: { '@type': 'PostalAddress', addressLocality: 'Hà Nội', addressCountry: 'VN', streetAddress: cfg.diaChi || undefined } },
+    body: thanChung(ds),
   });
 }
 
@@ -188,24 +200,23 @@ function khungDanhSach(ds, loc) {
     <div class="loc-con" data-loc-con role="group" aria-label="Chọn loại chi tiết" hidden></div>
     <p class="count"><b data-count>${ds.length}</b> tin<span> phù hợp</span></p>
     ${NUT_KIEU}
-    <div class="grid" data-grid>${ds.map(the).join('')}</div>
+    <div class="grid" data-grid>${ds.map(theBang).join('')}</div>
     <p class="xem-them"><button class="btn" type="button" data-xem-them hidden></button></p>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>
 </section>`;
 }
 
-function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1, dau = '' }) {
+function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
   return trang({
     path: p, title: tieuDe, desc: moTa,
-    body: `${dau}
-<section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › ${esc(h1)}</nav><h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
+    body: `<section class="page-head"><div class="wrap"><h1 data-h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
 ${khungDanhSach(ds, loc)}`,
   });
 }
 
 function trangTin(x, ds) {
-  return trang({ path: 'tin/' + x.slug + '/', title: `${x.t} – ${giaTxt(x)} | ${cfg.name}`, desc: moTaTin(x), anh: x.anh[0], ma: x.id,
+  return trang({ path: 'tin/' + x.slug + '/', title: `${x.t} – ${giaTxt(x)} | ${cfg.name}`, desc: moTaTin(x), anh: x.anh[0], ma: x.id, h: x.h,
     jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateListing', name: x.t, description: x.bai.replace(/\n+/g, ' '),
       url: SITE ? SITE + url('tin/' + x.slug + '/') : undefined, datePosted: x.ngay || undefined, image: x.anh.length ? x.anh : undefined,
       offers: x.price && x.cat !== 'chothue' ? { '@type': 'Offer', price: Math.round(x.price * 1e9), priceCurrency: 'VND' } : undefined,
@@ -241,8 +252,8 @@ async function main() {
 
   ghi('index.html', trangChu(ds));
   // không kèm bộ lọc thì về Trang chủ: Tất cả và Trang chủ đã gộp làm một
-  ghi('nha-dat/index.html', trangDanhSach(ds, { p: 'nha-dat/', dau: `<script>if (!location.search && !location.hash) location.replace(${JSON.stringify(url(''))});</script>`, h1: 'Mua bán nhà đất Hà Nội',
-    tieuDe: `Mua bán nhà đất Hà Nội – ${ds.length} tin | ${cfg.name}`, moTa: 'Nhà phố, chung cư, tập thể đang bán tại các quận Hà Nội. Lọc theo quận, loại nhà, khoảng giá.' }));
+  ghi('nha-dat/index.html', trang({ lop: 'o-ds cho-loc', path: 'nha-dat/', title: `Mua bán nhà đất Hà Nội – ${ds.length} tin | ${cfg.name}`, desc: 'Nhà phố, chung cư, tập thể đang bán tại các quận Hà Nội. Lọc theo quận, loại nhà, khoảng giá.',
+    body: `<script>if (!location.search && !location.hash) location.replace(${JSON.stringify(url(''))});</script>` + thanChung(ds) }));
 
   const khuVuc = QUAN.map(q => [q, ds.filter(x => x.d === q)]);
   ghi('khu-vuc/index.html', trang({ path: 'khu-vuc/', title: `Nhà đất theo quận Hà Nội | ${cfg.name}`, desc: 'Danh sách nhà đất đang bán theo từng quận Hà Nội.',

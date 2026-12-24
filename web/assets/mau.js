@@ -13,6 +13,8 @@ const telHref = s => 'tel:' + String(s).replace(/[^\d+]/g, '');
 const zaloHref = s => 'https://zalo.me/' + String(s).replace(/\D/g, '');
 // ảnh Google trả đúng cỡ xin. PHẢI có referrerpolicy=no-referrer, thiếu thì Google chặn
 const co = (u, c) => /lh3\.googleusercontent\.com/.test(u) ? u.replace(/=[^/=]*$/, '') + '=' + c : u;
+// dấu của một tin trên bảng hàng: khác dấu là tin đã đổi. Trình duyệt chỉ soạn lại đúng tin đổi, không soạn lại cả bảng
+const bam = g => { const s = JSON.stringify(g); let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const LOAI = [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể'], ['chothue', 'Cho thuê']], TEN_LOAI = Object.fromEntries(LOAI);
 const giaMoi = (t, x) => x.cat !== 'chothue' && x.price > 0 ? t.replace(/(Giá chào\s+)\d+(?:[.,]\d+)?(?=\s*tỷ)/giu, (m, d) => d + String(x.price).replace('.', ',')) : t;   // đổi giá: câu "Giá chào" theo ô Giá
 // Tin dưới 3 ảnh thật: bù cho đủ 3 bằng ẢNH THẬT, mới, đẹp, gọn của nhà tương tự trong kho (người dùng chốt 23/12, thay cho ảnh AI), luôn ghi rõ "Ảnh minh họa". Ảnh ở web/anh-minh-hoa
@@ -71,7 +73,10 @@ function nhomCon(x, g) {
   if (x.cat === 'chungcu') {
     if (/duplex|penthouse|thông tầng/iu.test([g.t, x.t, g.rooms, f.join(' '), s.split('\n')[0]].join(' ')) || /căn (?:hộ )?(?:duplex|penthouse|thông tầng)/iu.test(s)) return ['dup'];
     const n = +(/^(\d+) ngủ/.exec(x.rooms) || [])[1] || (/studio/iu.test([g.t, g.rooms, s].join(' ')) ? 1 : 0); if (!n) return [];
-    return [Math.min(n, 4) + 'n'];
+    if (n >= 3) return [Math.min(n, 4) + 'n'];
+    // "2N+" là 2 ngủ cộng 1 phòng đa năng: 2n = cả hai loại, 2nt = 2 ngủ thường, 2nc = 2N+
+    const cong = /\d\s*(?:n|pn|ngủ|phòng ngủ)\s*\+\s*(?:1\s*)?(?=$|[,.;\n)]|\d\s*(?:wc|vs))/iu.test(String(g.rooms || '')) || /\d\s*(?:n|pn|ngủ|phòng ngủ)\s*\+\s*(?:1(?=\s*(?:$|[,.;\n)]|\(?đa năng))|(?=[),]))/iu.test(s) || /(?<!\p{L})phòng (?:đa năng|làm việc riêng)/iu.test(s);
+    return [n + 'n', n + (cong ? 'nc' : 'nt')];
   }
   if (x.cat !== 'tapthe') return [];
   const m = /tầng\s*(\d+)/iu.exec(g.lvl || ''), t = m ? +m[1] : TANG[x.id] || 0, ra = t === 1 ? ['t1'] : t === 2 || t === 3 ? ['t23'] : t === 4 || t === 5 ? ['t45'] : [];
@@ -80,16 +85,27 @@ function nhomCon(x, g) {
   const ht = f.includes(HT[0]) ? 'coi' : f.includes(HT[1]) ? 'goc' : /nguyên bản|chưa cơi nới/iu.test(s) ? 'goc' : /cơi nới|chuồng cọp|(?:đã|được) (?:cơi|nới) /iu.test(s) || (tren && dung >= tren * 1.25) ? 'coi' : '';
   return ht ? ra.concat(ht) : ra;
 }
+// 🔎 tên trong danh sách ở ô tìm (người dùng chốt 25/12): nhà phố, tập thể là tên phố; chung cư là tên tòa, không kèm địa chỉ
+const TOA_GOI = { DDCC1988: 'ROX Center', DDCC3443: 'M3-M4 Nguyễn Chí Thanh – Tòa A', DDCC5867: 'M3-M4 Nguyễn Chí Thanh' };
+function tenTim(x) {
+  if (x.cat === 'chungcu') {
+    if (TOA_GOI[x.id]) return TOA_GOI[x.id];
+    const k = BO.tenToa.BANG[x.id] ? BO.tenToa.tim(x.id) : null, m = k ? null : /^Căn hộ (?:((?:Tòa|Tháp|Sảnh|Nhà) \S+)(?: - | ))?(.+)$/u.exec(x.t), khoi = k ? k.khoi : m && m[1], ten = k ? k.ten : m ? m[2] : '';
+    return ten ? ten.split(', ')[0] + (khoi ? ' – ' + khoi : '') : '';
+  }
+  const p = x.diaChi.endsWith(', ' + x.d) ? x.diaChi.slice(0, -x.d.length - 2) : '';
+  return p.replace(/,\s*lô góc$/iu, '').replace(/^ngõ (?:ô tô|ba gác|3 gác)\s+/iu, '').trim();
+}
 // tin trong Google Trang tính (đã duyệt) -> tin cho web. Chữ qua bộ lọc của app FB A-Z (loc.js)
 // 🔥 2 dấu người dùng bấm ở trang Đăng tin (25/12), lưu chung ô Đặc điểm: tách riêng ra x.gap, không để lẫn vào đặc điểm nhà
 const GAP = ['Hàng kín/F0', 'Bán gấp'];
 // nhãn nền đỏ, mỗi căn một nhãn, ưu tiên Bán gấp. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
 const nhanGap = (x, c = '') => (x.gap || []).length ? `<span class="gap${c}${x.gap.includes('Bán gấp') ? ' gap-ban' : ''}">${x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0]}</span>` : '';
 function tuBang(ds) {
-  return ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(BO.kieuNha.sua).map(g => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
+  return ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
       ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f) && !HT.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
-    x.nguon = g;
+    x.nguon = g; x.h = h;
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim();
@@ -104,7 +120,7 @@ function tuBang(ds) {
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
     x.t = BO.kieuNha.hien(x.t, x.ro); { const L = BO.kieuNha.than(x.bai, x.ro).split('\n'); L[0] = BO.kieuNha.hien(L[0], x.ro); x.bai = L.join('\n'); }   // ghi rõ "Tòa CCMN" hay "Tòa CHDV" (người dùng chốt 24/12), link giữ như cũ
-    x.con = nhomCon(x, x.nguon); delete x.nguon;
+    x.con = nhomCon(x, x.nguon); x.pho = tenTim(x); delete x.nguon;
     return x;
   }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []);
 }
@@ -121,12 +137,20 @@ function gopTrung(ra, x) {
   const y = ra[i], hon = (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
   ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: GAP.filter(v => giu.gap.includes(v) || bo.gap.includes(v)), trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] }; return ra;
 }
-function the(x) {
+// ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
+function anhThe(x, bang) {
+  const cc = 'loading="lazy" decoding="async"';
+  if (!x.anh[0]) { const m = minhHoa(x)[0]; return `<img class="ro" src="${esc(m)}" alt="${nhanMH(m)}" ${cc}><span class="mh">${nhanMH(m)}</span>`; }
+  const a = x.anh[0], g = /lh3\.googleusercontent\.com/.test(a);
+  return `${g && !bang ? `<img class="mo" src="${esc(co(a, 'w40'))}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<img class="ro" src="${esc(co(a, bang ? 'w200' : 'w600'))}" alt="${esc(x.t)}" ${cc} referrerpolicy="no-referrer">`;
+}
+const theBang = x => the(x, true);
+function the(x, bang) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
   const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '';
-  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || [])].join(' ')))}">
+  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || [])].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
-    ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="${nhanMH(minhHoa(x)[0])}" loading="lazy" decoding="async"><span class="mh">${nhanMH(minhHoa(x)[0])}</span>`}
+    ${anhThe(x, bang)}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}
   </a>
   <div class="card-body">
@@ -142,10 +166,11 @@ function the(x) {
 }
 
 // Trang chủ: mục "Hàng cần bán gấp", 6 căn một trang, vuốt ngang xem trang sau (người dùng chốt 25/12)
-function hangGap(ds) {
-  const g = ds.filter(x => (x.gap || []).length), tr = []; for (let i = 0; i < g.length; i += 6) tr.push(g.slice(i, i + 6));
+const hangGap = ds => khungGap(ds.filter(x => (x.gap || []).length).map(theBang));
+function khungGap(g) {   // g: các thẻ (chữ HTML)
+  const tr = []; for (let i = 0; i < g.length; i += 6) tr.push(g.slice(i, i + 6));
   if (!g.length) return `<p class="empty">Hiện chưa có căn nào cần bán gấp.</p>`;
-  return `<div class="luot" data-luot tabindex="0" role="group" aria-label="Hàng cần bán gấp, vuốt ngang để xem thêm">${tr.map(t => `<div class="grid">${t.map(the).join('')}</div>`).join('')}</div>${tr.length > 1 ? `<div class="luot-nut"><button type="button" data-luot-di="-1" aria-label="Trang trước">‹</button><span data-luot-so aria-live="polite">1 / ${tr.length}</span><button type="button" data-luot-di="1" aria-label="Trang sau">›</button></div>` : ''}`;
+  return `<div class="luot" data-luot tabindex="0" role="group" aria-label="Hàng cần bán gấp, vuốt ngang để xem thêm">${tr.map(t => `<div class="grid">${t.join('')}</div>`).join('')}</div>${tr.length > 1 ? `<div class="luot-nut"><button type="button" data-luot-di="-1" aria-label="Trang trước">‹</button><span data-luot-so aria-live="polite">1 / ${tr.length}</span><button type="button" data-luot-di="1" aria-label="Trang sau">›</button></div>` : ''}`;
 }
 
 const formLienHe = (tin = '') => `<form class="lead" data-tin="${esc(tin)}">
@@ -187,8 +212,8 @@ function thanTin(x, ds) {
       <h2>Mô tả</h2>
       <div class="desc">${moTa.map((l, i) => `<p>${esc(i ? (/^-\s*(?:tầng|tum|hầm|trệt|sân thượng)/iu.test(l) ? '- ' : '+ ') + l.replace(/^[\s+•*–-]+/, '') : l)}</p>`).join('')}</div>
       <h2>Vị trí</h2>
-      <div class="map"><iframe title="Bản đồ ${esc(x.t)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-        src="https://maps.google.com/maps?q=${encodeURIComponent((x.diaChi || x.d) + ', Hà Nội')}&z=15&output=embed"></iframe></div>
+      <div class="map"><iframe title="Bản đồ ${esc(x.t)}" referrerpolicy="no-referrer-when-downgrade"
+        data-src="https://maps.google.com/maps?q=${encodeURIComponent((x.diaChi || x.d) + ', Hà Nội')}&z=15&output=embed"></iframe></div>
       <p class="note">Vị trí trên bản đồ là khu vực tương đối; địa chỉ chính xác được cung cấp khi hẹn xem nhà.</p>
     </div>
     <aside class="side">
@@ -199,11 +224,11 @@ function thanTin(x, ds) {
       </div>
     </aside>
   </div>
-  ${lq.length ? `<div class="sec"><div class="sec-head"><h2>Có thể bạn quan tâm</h2></div><div class="grid">${lq.map(the).join('')}</div></div>` : ''}
+  ${lq.length ? `<div class="sec"><div class="sec-head"><h2>Có thể bạn quan tâm</h2></div><div class="grid">${lq.map(y => the(y)).join('')}</div></div>` : ''}
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
+return { bam, GAP, theBang, khungGap, hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);
