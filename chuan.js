@@ -482,14 +482,17 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     const s = String(tho || '').normalize('NFC'), y = Object.assign({}, x), doi = []; if (s.length < 40) return { x: y, doi };
     if (x.legal === 'Sổ hồng' && /sổ đỏ/iu.test(s) && !/sổ hồng/iu.test(s)) { y.legal = 'Sổ đỏ'; doi.push('sổ hồng → sổ đỏ'); }
     const TT = '(?:(?:khu |nhà |căn hộ |căn )?(?:tập thể(?! thao| dục)|ktt(?!\\p{L}))|(?:khu|chung cư) tt(?!\\p{L}))', laTT = new RegExp('(?:^|\\n)\\P{L}*(?:bán |chung cư )?' + TT + '|(?<!\\p{L})(?:căn(?: hộ)?|nhà|thuộc|nằm (?:tại|trong)) ' + TT, 'iu');
-    if (x.cat === 'chungcu' && (laTT.test(s) || (/(?<!\p{L})(?:tập thể(?! thao)|ktt|tt)(?!\p{L})/iu.test(String(x.goc || '')) && !/chung cư(?! mini| cũ)/iu.test(String(x.goc) + s))) && !/(?<!\p{L})(?:hầm gửi xe|cư dân|chủ đầu tư)(?!\p{L})/iu.test(s)
+    // dòng đầu bài hoặc dòng kho ghi thẳng "tập thể", "Nhà A TT…" thì LUÔN là Tập thể, dù bài có nhắc cư dân, hầm gửi xe (người dùng chốt 24/12: bài ghi bán gì thì xếp loại đó)
+    const g0 = String(x.goc || '').normalize('NFC'), dong1 = s.split('\n').find(l => l.trim()) || '', CC = /chung cư(?! mini| cũ| tt| tập thể)|(?<!\p{L})ccmn(?!\p{L})/iu;
+    const ghiTT = (/^\P{L}*(?:cần )?(?:bán )?(?:gấp )?(?:căn hộ |căn góc |căn |nhà )?(?:khu )?tập thể(?! thao| dục)/iu.test(dong1) || /(?<!\p{L})(?:tập thể(?! thao)|ktt|tt)(?!\p{L})/iu.test(g0)) && !CC.test(dong1) && !CC.test(g0);
+    if (x.cat === 'chungcu' && (ghiTT || laTT.test(s) || (/(?<!\p{L})(?:tập thể(?! thao)|ktt|tt)(?!\p{L})/iu.test(String(x.goc || '')) && !/chung cư(?! mini| cũ)/iu.test(String(x.goc) + s))) && (ghiTT || !/(?<!\p{L})(?:hầm gửi xe|cư dân|chủ đầu tư)(?!\p{L})/iu.test(s))
       || (x.cat === 'nhapho' && /^\P{L}*(?:bán )?(?:căn hộ |nhà )?tập thể tầng \d/iu.test(s))) { doi.push('loại: ' + (x.cat === 'chungcu' ? 'chung cư' : 'nhà phố') + ' → tập thể'); y.cat = 'tapthe'; y.type = ''; y.floors = ''; y.front = ''; return { x: y, doi }; }
     if (x.cat !== 'nhapho') return { x: y, doi };
     const t = soTang(x, s); if (+t && +t !== +x.floors) { y.floors = t; doi.push('số tầng: ' + (x.floors || '?') + ' → ' + t); }
     // câu nói CHÍNH căn nhà là gì; "ra mặt phố", "cách mặt phố", "phù hợp xây CCMN" không tính
-    const NGOAI = /(?:quanh|tập trung|ra|gần|cách|sát|cạnh|sau|đến|tới|kề|lên|thành|xây|làm|mở|hợp|khu)\s*(?:[\p{L}\d]+\s+){0,3}$/iu, la = (re) => [...s.matchAll(re)].some(m => !NGOAI.test(s.slice(Math.max(0, m.index - 40), m.index).split(/[\n.;:–]/).pop()));
+    const NGOAI = /(?:quanh|tập trung|ra|gần|cách|sát|cạnh|sau|đến|tới|kề|lên|thành|xây|làm|mở|hợp|khu)\s*(?:[\p{L}\d]+\s+){0,3}$/iu, la = (re, s0 = s) => [...s0.matchAll(re)].some(m => !NGOAI.test(s0.slice(Math.max(0, m.index - 40), m.index).split(/[\n.;:–]/).pop()));
     const matPho = la(/(?<!\p{L})(?:mặt phố|mặt đường|mp(?!\p{L}))/giu), NGO = /(?:nhất|đầu|trong|mặt|trước|cuối|thông) ngõ|(?<!\p{L})ngõ (?:ô tô|oto|rộng|thông|trước|nông|3 gác|ba gác|xe)/iu, trongNgo = NGO.test(s);   // "2 mặt ngõ" là mặt phụ của nhà mặt phố, không tính
-    const nhieuPhong = /(?<!\d)([1-9]\d)\s*(?:phòng|p(?!\p{L})|căn)(?: hộ)?[^\n.]{0,25}(?:khép kín|khép|full|cho thuê)/iu.test(s) || /(?:tổng|gồm|chia)\s*(?:là\s*)?[1-9]\d\s*(?:phòng|căn)/iu.test(s) || /(?<!\d)(?:[5-9]|[1-9]\d)\s*căn hộ(?:\s+dịch vụ)?\s+(?:khép kín|full)/iu.test(s), ccmn = la(/(?<!\p{L})(?:ccmn|chung cư mini|chdv|căn hộ dịch vụ|tòa căn hộ|toà căn hộ)(?!\p{L})/giu);
+    const nhieuPhong = /(?<!\d)([1-9]\d)\s*(?:phòng|p(?!\p{L})|căn)(?: hộ)?[^\n.]{0,25}(?:khép kín|khép|full|cho thuê)/iu.test(s) || /(?:tổng|gồm|chia)\s*(?:là\s*)?[1-9]\d\s*(?:phòng|căn)/iu.test(s) || /(?<!\d)(?:[5-9]|[1-9]\d)\s*căn hộ(?:\s+dịch vụ)?\s+(?:khép kín|full)/iu.test(s), ccmn = la(/(?<!\p{L})(?:ccmn|chung cư mini|chdv|căn hộ dịch vụ|tòa căn hộ|toà căn hộ)(?!\p{L})/giu, s.replace(/\(\s*(?:chdv|ccmn)\s*\)/giu, '').replace(/(?:cải tạo|xây|làm|phù hợp|tiềm năng)[^\n:]{0,30}:\s*\n(?:[ \t]*[•\-+*⁃][^\n]*(?:\n|$))+/giu, ''));   // "có thể cải tạo thành: • Căn hộ dịch vụ", "làm căn hộ dịch vụ (CHDV)" là gợi ý, chưa phải CCMN (24/12)
     const deO = /nhà dân xây|gia đình|nhà cũ|bán đất|phòng thờ|p\.?\s?thờ|phòng ngủ|khách\s*(?:\+|,|và)\s*(?:phòng\s*)?bếp|(?<!\p{L})\d\s*(?:pn|ngủ)(?!\p{L})/iu.test(s), vp = la(/(?<!\p{L})(?:tòa|toà|building)(?: nhà)?[^\n.,]{0,15}văn phòng/giu);
     const dc = trongNgoDC(x.goc) || thieuCham(x.goc, s), ks = /cho khách sạn thuê|(?:đang|để|tiếp tục)[^\n.]{0,20}(?:vận hành|kinh doanh|làm|cho thuê làm) khách sạn|khách sạn[^\n.]{0,20}đang (?:vận hành|kinh doanh)|quầy lễ tân/iu.test(s), coKS = /khách sạn|(?<!\p{L})(?:ks|hotel)(?!\p{L})/iu.test(s);
     const bt = /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?biệt thự(?! liền)/iu.test(s), lk = /(?:^|\n)\P{L}*(?:bán )?nhà liền kề/iu.test(s);
@@ -501,6 +504,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     else if ((k === 'Nhà riêng' || k === 'Mặt phố') && lk) k = 'Liền kề';
     else if (k === 'Nhà riêng' && dat) k = 'Đất/C4';
     else if (k === 'Nhà riêng' && /(?<!\d)(?:[5-9]|[1-9]\d)\s*căn hộ(?:\s+dịch vụ)?\s+(?:khép kín|full)/iu.test(s)) k = 'Toà CCMN';
+    else if (k === 'Nhà riêng' && /(?:nhà|tòa|toà|đang|xây \d+ tầng)[^\n.]{0,20}thiết kế (?:làm |kiểu |theo kiểu )?(?:chung cư mi ?ni|ccmn)(?!\p{L})|(?:chung cư mi ?ni|ccmn) (?:gồm|có) \d+ (?:phòng|căn)/iu.test(s)) k = 'Toà CCMN';   // "nhà xây 5 tầng thiết kế làm chung cư mini"; "phù hợp xây CCMN" thì không tính
     else if (k === 'Nhà riêng' && ccmn && (nhieuPhong || /dòng tiền|doanh thu/iu.test(s))) k = 'Toà CCMN';
     else if (k === 'Nhà riêng' && matPho && !trongNgo && !dc && /(?:^|\n)\P{L}*(?:bán )?(?:nhà )?mặt phố|vị trí mặt phố|sở hữu mặt phố/iu.test(s)) k = 'Mặt phố';
     else if (k === 'Toà văn phòng' && !vp) k = matPho && !trongNgo && !dc ? 'Mặt phố' : deO ? 'Nhà riêng' : k;
@@ -529,7 +533,10 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
   }
   // bài thô nói nhà DÍNH quy hoạch: bài đăng không nhắc, nhưng phải báo cho người duyệt biết
   // giấy viết tay, vi bằng: KHÔNG lấy lên web (người dùng chốt 24/12), kể cả chỉ một phần nhà
-  function boPhapLy(tho, legal) { const s = (String(tho || '') + '\n' + String(legal || '')).normalize('NFC'); for (const m of s.matchAll(/(?<!\p{L})(?:vi bằng|viết tay|giấy tay)(?!\p{L})/giu)) if (!/(?:không|ko|k)(?: phải| có| mua)?(?: mua bán| giấy tờ| giấy)?\s*$/iu.test(s.slice(Math.max(0, m.index - 30), m.index))) return s.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ').trim(); return ''; }
+  // nhà không sổ, chưa có sổ cũng bỏ (người dùng chốt 24/12). Riêng căn hộ dự án đang chờ ra sổ thì không tự bỏ, canXem báo ⚠ cho người dùng quyết
+  function boPhapLy(tho, legal, cat) { const s = (String(tho || '') + '\n' + String(legal || '')).normalize('NFC');
+    for (const m of s.matchAll(/(?<!\p{L})(?:(không|ko|chưa|chờ|đợi) (?:có |ra |làm |được cấp |cấp )?(?:sổ|bìa)(?: (?:đỏ|hồng))?(?!\p{L})(?! (?:chung|riêng|gửi|vướng|cầm|nợ))|(không|ko) có giấy tờ(?!\p{L}))/giu)) if (!(/^(?:chungcu|Chung cư)$/.test(cat || '') && /chờ|đợi|chưa/iu.test(m[1] || ''))) return s.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ').trim();
+    for (const m of s.matchAll(/(?<!\p{L})(?:vi bằng|viết tay|giấy tay)(?!\p{L})/giu)) if (!/(?:không|ko|k)(?: phải| có| mua)?(?: mua bán| giấy tờ| giấy)?\s*$/iu.test(s.slice(Math.max(0, m.index - 30), m.index))) return s.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ').trim(); return ''; }
   function nhacQH(tho) { const s = String(tho || '').normalize('NFC'); for (const m of s.matchAll(/(?:dính|vướng|nằm trong|vào|mất|cắt|lấn|xén)[^\n.,;]{0,25}(?:qu[iy] hoạch|(?<!\p{L})QH(?!\p{L}))|(?:qu[iy] hoạch|(?<!\p{L})QH(?!\p{L}))[^\n.,;]{0,25}(?:mất|lấy|cắt|xén)/giu)) if (!/(?:không|ko|chưa|chẳng|hết)[^\n.,;]{0,15}$/iu.test(s.slice(0, m.index)) && !/(?:không|ko|chưa)/iu.test(m[0])) return m[0].trim(); return ''; }
   // ---------- 1. đọc dòng thông số kho: "25.35 Vũ Ngọc Phan 59 5 4.1 17.2 tỷ Đống Đa" ----------
   const so = (s) => +String(s).replace(',', '.');
@@ -829,7 +836,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
     // người ở chỗ công cộng (sảnh, hành lang, sân chung cư, phố) thì làm mờ; người TRONG NHÀ thì bỏ ảnh, trừ khi cắt được cho mất hẳn (người dùng chốt 24/12). AI không nói rõ là chỗ công cộng thì coi như trong nhà
     const chung = !!k && k.chung === true, vung = k ? docVung(k.vung).map(o => o.kieu === 'nguoi' && chung ? { ...o, kieu: 'nguoi_chung' } : o) : [];
     if (k && !chung && vung.some(o => o.kieu === 'nguoi')) k.nguoi = true;
-    return !k || typeof k.nguoi !== 'boolean' || typeof k.mat_tien !== 'boolean' || typeof k.so_nha !== 'boolean' ? null : { bo: k.nguoi ? 'Có người' : k.mat_tien ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / biển' : '', ...(k.tho === true ? { tho: true } : {}), ...(vung.length ? { vung } : {}) };
+    return !k || typeof k.nguoi !== 'boolean' || typeof k.mat_tien !== 'boolean' || typeof k.so_nha !== 'boolean' ? null : { bo: k.nguoi ? 'Có người' : k.mat_tien ? 'Mặt tiền nhà' : k.so_nha ? 'Lộ số nhà / biển' : '', ...(k.nguoi && (k.mat_tien || k.so_nha) ? { khac: true } : {}), ...(k.tho === true ? { tho: true } : {}), ...(vung.length ? { vung } : {}) };
   }
   // xem kỹ nhiều ảnh trong 1 lần hỏi, đỡ tốn lượt AI; thiếu / lệch 1 tấm là coi như chưa kiểm cả lô (người dùng đồng ý thử 23/12)
   const LENH_KY_LO = LENH_KY.replace('Look at this ONE photo very carefully, corner by corner:', 'You get several photos, numbered in order. Judge EACH photo on its own, never from the others. Look at every single photo very carefully, corner by corner:')
@@ -857,19 +864,20 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
         xong.add(i); } }));
     }
   }
-  // Chọn ảnh trong số ĐẠT của TOÀN BỘ ảnh kho (người dùng chốt 23/12): mỗi loại phòng 1 tấm đẹp nhất trước, còn thiếu thì lấy tiếp ảnh đạt khác cho đủ 6. Ảnh lỗi không bao giờ lấy, thà ít ảnh.
-  // Ảnh bìa: ảnh ngoài đường chụp rộng → phòng khách → phòng ngủ, phải đẹp và sáng (điểm từ 7). Cùng là phòng khách / phòng ngủ thì ưu tiên ảnh đứng từ cửa nhìn vào thấy cả phòng (vao).
+  // Chọn ảnh trong số ĐẠT của TOÀN BỘ ảnh kho (người dùng chốt lại 24/12): phòng khách, phòng ngủ, cầu thang, sân phơi, bếp trước, mỗi loại 1 tấm sáng đẹp nhất; rồi thêm GÓC CHỤP KHÁC của các phòng đó; rồi phòng còn lại; sau cùng mới tới ngoài nhà, chỗ công cộng. Tối đa 6, tối thiểu 3 (chonKy ở run.js sửa ảnh lỗi cho đủ).
+  // Ảnh bìa: phòng khách → phòng ngủ → phòng khác, phải đẹp và sáng (điểm từ 7 trước); không có ảnh trong nhà mới dùng ảnh ngoài đường. Cùng là phòng khách / phòng ngủ thì ưu tiên ảnh đứng từ cửa nhìn vào thấy cả phòng (vao).
   // Ảnh có bàn thờ (tho) TUYỆT ĐỐI không làm bìa; chỉ còn toàn ảnh bàn thờ thì không lấy ảnh nào, web dùng ảnh minh họa (người dùng chốt 23/12). Trả về vị trí, ảnh bìa đứng đầu
   function chonAnh(kq, toiDa = 6) {
-    const hon = (k) => k.diem + (k.vao ? .5 : 0) - (k.tho ? 1.5 : 0), UT = ['phong_khach', 'phong_ngu', 'bep', 'san_thuong', 'cau_thang', 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], BIA = ['canh_quan', 'phong_khach', 'phong_ngu'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
+    const hon = (k) => k.diem + (k.vao ? .5 : 0) - (k.tho ? 1.5 : 0), CHINH = ['phong_khach', 'phong_ngu', 'cau_thang', 'san_thuong', 'bep'], UT = [...CHINH, 'wc', 'thang_may', 'gara', 'phong_trong', 'khac_trong_nha'], BIA = ['phong_khach', 'phong_ngu'], hang = (k) => { const i = UT.indexOf(k.loai); return i < 0 ? 99 : i; };
     const u = kq.map((k, i) => ({ ...k, i })).filter(k => !k.bo && !['kem', 'ngoai_troi', 'nguoi', 'mat_tien', 'giay_to'].includes(k.loai) && k.diem >= 4).sort((a, b) => hon(b) - hon(a)), dep = u.filter(k => k.diem >= 5), kv = dep.filter(k => k.loai === 'canh_quan'), ra = [];
     const lay = (ds, han, toi = toiDa) => { for (const k of ds) if (ra.length < toi && !ra.includes(k) && ra.filter(x => x.loai === k.loai).length < han) ra.push(k); };
     const nha = dep.filter(k => k.loai !== 'canh_quan');
-    lay(kv, 1); for (const l of UT) lay(nha.filter(k => k.loai === l), 1);
-    lay(nha, 2); lay(kv, 2); lay(nha, 99);              // thiếu thì bù bằng ảnh đạt khác, kể cả cùng loại phòng
+    for (const l of CHINH) lay(nha.filter(k => k.loai === l), 1);
+    lay(nha.filter(k => CHINH.includes(k.loai)), 2); for (const l of UT) lay(nha.filter(k => k.loai === l), 1);
+    lay(kv, 1); lay(nha, 99); lay(kv, 2);              // thiếu thì bù bằng ảnh đạt khác, kể cả 3-4 tấm cùng loại phòng
     lay(kv, 3, 3); lay(u.filter(k => k.loai !== 'canh_quan'), 99, 3);   // vẫn dưới 3 ảnh mới lấy thêm ảnh khu vực thứ 3, ảnh 4 điểm
     if (ra.length && ra.every(k => k.tho)) { const k = u.find(x => !x.tho); if (k) ra.splice(ra.length >= toiDa ? ra.length - 1 : ra.length, 1, k); }   // luôn có 1 tấm không bàn thờ để làm bìa
-    const sach = ra.filter(k => !k.tho); let bia = null; for (const san of [7, 5]) for (const l of BIA) bia = bia || sach.filter(k => k.loai === l && k.diem >= san && (l !== 'canh_quan' || san === 7)).sort((a, b) => (b.vao === true) - (a.vao === true) || b.diem - a.diem)[0]; bia = bia || sach.filter(k => k.loai !== 'canh_quan').sort((a, b) => b.diem - a.diem)[0] || sach[0]; if (!bia) return [];
+    const sach = ra.filter(k => !k.tho); let bia = null; for (const san of [7, 5]) for (const l of BIA) bia = bia || sach.filter(k => k.loai === l && k.diem >= san).sort((a, b) => (b.vao === true) - (a.vao === true) || b.diem - a.diem)[0]; bia = bia || sach.filter(k => k.loai !== 'canh_quan').sort((a, b) => b.diem - a.diem)[0] || sach[0]; if (!bia) return [];
     return ra.sort((a, b) => (b === bia) - (a === bia) || hang(a) - hang(b) || b.diem - a.diem).map(k => k.i);
   }
   // ⚠ những điều người duyệt phải tự kiểm. Căn có mục nào ở đây thì dù bật Tự động đăng cũng KHÔNG tự lên web (người dùng chốt 20/12)
