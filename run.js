@@ -874,6 +874,7 @@ const chay = async () => {
         { loai: x.type, tang: x.floors, gia: x.price, ten: x.t, anh: anh.filter(a => a.chon).length, chua: nhan ? 0 : anh.length });
       x.giu = canXem.length ? 1 : 0; if (x.giu) console.log(`  ⚠ Cần xem lại: ${canXem.length} mục`);
       if (x.giu && cfg.mode === 'auto' && !cfg.coGiu) { console.log('  Đang Tự động đăng mà Google Apps Script chưa biết giữ căn lại: CHƯA gửi căn này.'); continue; }
+      if (x.cat === 'chungcu') { const k = CHUAN.tenToa.web(CHUAN.tenToa.tach(x.goc)); if (k) { x.t = k; console.log('  Tên toà: ' + k); } else console.log('  ⚠ Chưa đọc được tên toà từ dòng kho'); }   // "Căn hộ Tòa B - 283 Khương Trung" (24/12)
       x.t = CHUAN.gonTen(x.t);   // tiêu đề tối đa 99 ký tự (người dùng chốt 24/12)
       const { anh: _, anhTat: _t, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }

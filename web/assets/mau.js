@@ -60,8 +60,7 @@ function nhaTuongTu(x, so) {
 }
 function docPhong(x) {
   if (x.cat !== 'chungcu' && x.cat !== 'tapthe') return '';
-  const s = slug([x.rooms, x.bai].join(' . ')), n = /(?:^|-)([1-6])-?(?:n(?=\d|-|$)|pn|phong-ngu|ngu)(?![a-z])/.exec(s), v = /(?:^|-|n)([1-6])-?(?:wc|vs|ve-sinh)(?![a-z])/.exec(s);
-  return n ? n[1] + ' ngủ' + (v ? ', ' + v[1] + ' vệ sinh' : '') : '';
+  return BO.docPhong([x.rooms, x.bai || x.desc].filter(Boolean).join('.\n'), true);   // đọc cả "hai phòng ngủ", "2 nhà vệ sinh", "+ WC khép kín" (24/12)
 }
 // tin trong Google Trang tính (đã duyệt) -> tin cho web. Chữ qua bộ lọc của app FB A-Z (loc.js)
 function tuBang(ds) {
@@ -71,6 +70,10 @@ function tuBang(ds) {
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim();
+    // 🏢 chung cư: tiêu đề có tên toà "Căn hộ Tòa B - 283 Khương Trung" (người dùng chốt 24/12, app\mo-dun\ten-toa.js)
+    if (x.cat === 'chungcu') { const k = BO.tenToa.BANG[x.id] && BO.tenToa.web(BO.tenToa.tim(x.id)); if (k) x.t = k; if (k || /\d|Tòa|Tháp/.test(x.t)) x.bai = x.bai.replace(/^Bán căn hộ[^\n]*/u, 'Bán ' + x.t.replace(/^Căn hộ/, 'căn hộ chung cư') + ', ' + x.d); }
+    { const n = /sửa (?:lại )?thành (\d) phòng ngủ/iu.exec(x.bai); if (n) x.bai = x.bai.replace(/^(\+ Diện tích[^\n]*?)\d phòng ngủ/mu, '$1' + n[1] + ' phòng ngủ'); }   // chủ đã sửa số phòng: dòng diện tích ghi số phòng hiện tại
+    if (BO.tenToa.PHO[x.id]) { x.t = 'Tập thể ' + BO.tenToa.PHO[x.id]; x.bai = x.bai.replace(/^Bán[^\n]*/u, 'Bán căn hộ tập thể ' + BO.tenToa.PHO[x.id] + ', ' + x.d); }
     x.t = BO.tenPho(x.t); if (x.cat === 'nhapho') x.t = BO.loGocTen(x.t, x.bai);   // tên phố đúng, có lô góc thì lên tiêu đề (24/12)
     if (x.cat === 'nhapho' && BO.laBaGac(x.bai)) { x.t = BO.theoNgo(x.t, x.bai); x.bai = BO.theoNgo(x.bai); x.feats = x.feats.map(f => f === 'Ngõ ô tô' ? 'Ngõ 3 gác' : f).filter((f, i, a) => a.indexOf(f) === i); }   // ngõ theo bài tả, không theo ô kho
     x.t = BO.gonTen(x.t); { const L = x.bai.split('\n'); L[0] = BO.gonTen(L[0]); x.bai = L.join('\n'); }   // tiêu đề tối đa 99 ký tự, cả tin cũ lẫn mới (người dùng chốt 24/12)
