@@ -11,7 +11,7 @@
     if (am >= 3) { const d = K.filter(x => x.split(' ').length === am && lech1(x, k)); if (d.length === 1 && KD.get(d[0]).length === 1) return KD.get(d[0])[0]; }
     return '';
   }
-  const TRUOC = /(?:(?<!\p{L})(?:phố|đường|ngõ(?:\s+[\d./]+)?|nhà riêng|nhà|ccmn|tập thể|ngõ ô tô|căn hộ|chung cư|mặt ngõ|đất)\s+(?:tại\s+)?)$/iu;
+  const TRUOC = /(?:(?<!\p{L})(?:phố|đường|ngõ(?:\s+[\d./]+)?|nhà riêng|nhà|ccmn|chdv|tập thể|ngõ ô tô|căn hộ|chung cư|mặt ngõ|đất)\s+(?:tại\s+)?)$/iu;
   function sua(chu) {
     return String(chu == null ? '' : chu).normalize('NFC').replace(/(?<![\p{L}\d])\p{Lu}[\p{L}]*(?: \p{Lu}[\p{L}]*){1,9}(?![\p{L}])/gu, (m, i, c) => {
       if (CO.has(m.toLowerCase())) return m; const hoa = m === m.toUpperCase(), tr = TRUOC.test(c.slice(Math.max(0, i - 30), i)), am = m.split(' ').length; const dung = (r) => hoa ? r.toUpperCase() : r;
@@ -342,16 +342,31 @@
   const DAU = { [R]: 'Nhà riêng', [V]: 'Toà văn phòng', [C]: 'Toà CCMN', [D]: 'Đất', [M]: 'Nhà mặt phố', [K]: 'Liền kề' };
   const BO = /^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|liền kề|cấp 4)|(?:to[àa]|tòa)(?: nhà)?(?: ccmn| văn phòng)?|liền kề|biệt thự|khách sạn|ccmn|đất|nhà)\s+/iu;
   const thuong = (s) => s.replace(/^./u, c => c.toLowerCase());
-  function sua(x) {
+  const RO = { BDNP8353: 'CHDV' }, MINI = /(?<!\p{L})(?:chung cư mini|ccmn)(?!\p{L})/iu, DV = /(?<!\p{L})(?:căn hộ dịch vụ|chdv)(?!\p{L})/iu;
+  const NHAN = /^(?:ngõ[^,.]*|lô góc|thang máy|gara ô tô|mặt phố|kinh doanh|thuê ở|dòng tiền|căn hộ(?: dịch vụ| cao cấp)?|chung cư mini|văn phòng|homestay|cửa hàng|liền kề)$/iu;
+  function ro(x) {
+    if (!x || x.type !== 'Toà CCMN') return ''; if (RO[x.ma]) return RO[x.ma]; const f = x.feats || [];
+    const s = String(x.bai || '').normalize('NFC').split('\n').slice(1).map(l => l.replace(/^[+\s]+|[.\s]+$/g, '')).filter(l => !l.split(/,\s*/).every(p => NHAN.test(p.trim()))).join('\n').replace(/[^\n.]*(?:phù hợp|có thể|tiềm năng|cải tạo|khu vực)[^\n.]*/giu, '');
+    return MINI.test(s) ? 'CCMN' : DV.test(s) || f.includes('Căn hộ dịch vụ') ? 'CHDV' : 'CCMN';
+  }
+  const hoa = (m, r) => m === m.toUpperCase() && /\p{L}{3}/u.test(m) && !/^ccmn$/iu.test(m) ? r.toUpperCase() : /^\p{Lu}/u.test(m) && !/^CCMN$/.test(m) ? r[0].toUpperCase() + r.slice(1) : r;
+  function than(t, r) {
+    if (typeof t !== 'string' || !r) return t;
+    return t.split('\n').map((l, i) => !i || /phù hợp|thích hợp|khu vực|có thể|cải tạo/iu.test(l) ? l : r === 'CHDV' ? l.replace(/(?<!\p{L})(?:căn hộ )?chung cư mini(?!\p{L})|(?<!\p{L})CCMN(?!\p{L})/giu, m => hoa(m, 'căn hộ dịch vụ'))
+      : l.replace(/(?<!\p{L})(t[oòóỏ]?[aàáả]\s+(?:nhà\s+)?)căn hộ dịch vụ(?!\p{L})/giu, (m, a) => a + hoa(m.slice(a.length), 'chung cư mini')).replace(/^(\+?\s*)căn hộ dịch vụ(?!\p{L})/iu, (m, a) => a + 'Chung cư mini').replace(/^(\+?\s*ngõ[^.\n]*, )căn hộ dịch vụ(?=\s*[.,]|$)/iu, '$1chung cư mini')).join('\n');
+  }
+  const sua = (x) => { const y = xep(x); return y && y.type === 'Toà CCMN' ? { ...y, ro: ro(y) } : y; };
+  function xep(x) {
     const k = x && x.cat === 'nhapho' && BANG[String(x.ma).toUpperCase()]; if (!k || x.type !== k[0]) return x;
     const dau = k[2] || DAU[k[1]], y = { ...x, type: k[1], t: dau + ' ' + String(x.t || '').normalize('NFC').replace(BO, '') }, L = String(x.bai || '').normalize('NFC').split('\n');
     if (/^bán\s/iu.test(L[0])) L[0] = 'Bán ' + thuong(dau) + ' ' + L[0].replace(/^bán\s+/iu, '').replace(BO, '');
     if (k[1] === D) { y.floors = ''; const i = L.findIndex(l => /^\+ Diện tích/u.test(l)); if (i > 0) L[i] = L[i].replace(/,\s*\d+\s*tầng(?!\p{L})/iu, ''); }
     y.bai = L.join('\n'); return y;
   }
-  const hien = (s) => typeof s !== 'string' ? s : s.replace(/(?<!\p{L})(t)(?:oà|òa|oa)(\s+)(?:nhà\s+)?(?:CCMN|chung cư mini)(?!\s*\/|\p{L})/giu, (m, t, c) => (/^\S+\s+(?:NHÀ\s+)?(?:CCMN|CHUNG CƯ MINI)$/u.test(m) && /^TO?[ÀÒ]/u.test(m) ? 'TÒA' : t + 'òa') + c + 'CCMN/CHDV');
-  const goc = (s) => typeof s !== 'string' ? s : s.replace(/(?<!\p{L})(t)(òa|oà)(\s+CCMN)\/CHDV/giu, (m, t, a, c) => t + (a === a.toUpperCase() ? 'OÀ' : 'oà') + c);
-  const api = { BANG, sua, hien, goc };
+  const LOAI2 = /(?<!\p{L})(t)(o)?([òóàaáo]{1,2}|òa|oà)(\s+)(?:nhà\s+)?(?:CCMN\/CHDV|CCMN|CHDV|chung cư mini|căn hộ dịch vụ|căn hộ cho thuê)(?!\p{L})/giu;
+  const hien = (s, r) => typeof s !== 'string' ? s : s.replace(LOAI2, (m, t, o, v, c) => (/^T\p{Lu}/u.test(m) ? 'TÒA' : t + 'òa') + c + (r || 'CCMN'));
+  const goc = (s) => typeof s !== 'string' ? s : s.replace(/(?<!\p{L})(t)(òa|oà)(\s+)(?:CCMN\/CHDV|CCMN|CHDV)(?!\p{L})/giu, (m, t, a, c) => t + (a === a.toUpperCase() ? 'OÀ' : 'oà') + c + 'CCMN');
+  const api = { BANG, sua, ro, than, hien, goc };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.KieuNha = api;
 })(typeof window === 'object' ? window : globalThis);
 
@@ -403,7 +418,7 @@
     const p = cc ? docPhong(ca, true) : {}, dongGia = [...L].reverse().find(l => /^[-+\s]*(?:chủ nhà chào giá|mức giá|giá)(?!\s*(?:trị|thuê))/iu.test(l) && /\d\s*(?:tỷ|tỉ)/iu.test(l)) || '';
     const g = /(\d+(?:[.,]\d+)?)\s*(?:tỷ|tỉ)(?!\p{L}|\s*\/)(?:\s*(\d{1,3})(?!\d|\s*m))?/iu.exec(dongGia), gia = g ? g[1].replace(',', '.') + ' tỷ' + (g[2] ? ' ' + g[2] : '') : F.gia ? String(Math.round(F.gia * 1000) / 1000) + ' tỷ' : '';
     if (!dt && !gia) return '';
-    ten = KN.hien(ten); const ghep = (ph) => ['Bán ' + ten, dt && 'DT ' + dt + 'm2', tang && tang + ' tầng', ph, gia && 'giá ' + gia].filter(Boolean).join(', ');
+    ten = KN.hien(ten, b.ro); const ghep = (ph) => ['Bán ' + ten, dt && 'DT ' + dt + 'm2', tang && tang + ' tầng', ph, gia && 'giá ' + gia].filter(Boolean).join(', ');
     let t = ghep([p.ngu && p.ngu + ' ngủ', p.vs && p.vs + ' vệ sinh'].filter(Boolean).join(' ')); if (t.length > MAX) t = ghep((p.ngu ? p.ngu + 'N' : '') + (p.vs ? p.vs + 'VS' : '')); return t.length > MAX ? gonTieuDe(t) : t;
   }
   const chuTron = (t) => String(t || '').normalize('NFC').toLowerCase().replace(/[^\p{L}]/gu, '');
