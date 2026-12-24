@@ -533,10 +533,9 @@ function parse(d) {
   else if (isCC) { cat = 'chungcu'; catName = 'Chung cư'; }
   else type = has('Khách sạn') || has('Nhà nghỉ') ? 'Khách sạn' : has('Biệt thự') ? 'Biệt thự'
     : has('Chung cư Mini') || has('Căn hộ dịch vụ') ? 'Toà CCMN' : has('Mặt phố') ? 'Mặt phố'
-    : has('Đất') || c4 ? 'Đất/C4' : has('Văn phòng') ? 'Toà văn phòng' : has('Liền kề') ? 'Liền kề'
-    : has('Kho xưởng') ? 'Kho xưởng' : 'Nhà riêng';
+    : has('Đất') || c4 ? 'Đất/C4' : has('Văn phòng') ? 'Toà văn phòng' : has('Liền kề') ? 'Liền kề' : 'Nhà riêng';   // bỏ loại Kho xưởng (người dùng chốt 25/12)
   const pre = { 'Mặt phố': 'Nhà mặt phố', 'Khách sạn': 'Khách sạn', 'Biệt thự': 'Biệt thự', 'Toà CCMN': 'Toà CCMN', 'Toà văn phòng': 'Toà văn phòng',
-    'Liền kề': 'Liền kề', 'Kho xưởng': 'Kho xưởng', 'Đất/C4': c4 && floors ? 'Nhà cấp 4' : 'Đất' }[type];
+    'Liền kề': 'Liền kề', 'Đất/C4': c4 && floors ? 'Nhà cấp 4' : 'Đất' }[type];
   const tieuDeKho = decodeKho(ten(d.title)).split('\n')[0];
   const rooms = isCC || isTT ? docPhong(tieuDeKho, d.content) : '';
   const noiDung = decodeKho(d.content);

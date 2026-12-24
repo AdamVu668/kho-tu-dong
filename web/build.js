@@ -26,7 +26,7 @@ const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT,
 const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
 const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>
     <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+const { hangGap, esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI;
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
@@ -123,8 +123,8 @@ const oLoai = ds => `<nav class="o-loai" aria-label="Chọn loại nhà">${BA_LO
 
 /* ---------- form tìm kiếm & form liên hệ ---------- */
 const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><select name="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`;
-const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn', 'Kho xưởng', 'Loại khác'];   // loại hình của nhà phố
-const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k === 'Toà CCMN' ? 'Tòa CCMN/CHDV' : k]), ...LOAI.filter(([k]) => k !== 'nhapho')];
+const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn'];   // loại hình của nhà phố (bỏ Kho xưởng, thay Loại khác bằng mục hàng gấp: người dùng chốt 25/12)
+const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k === 'Toà CCMN' ? 'Tòa CCMN/CHDV' : k]), ['hang-gap', 'Hàng kín/F0/Bán gấp'], ...LOAI.filter(([k]) => k !== 'nhapho')];
 const timKiem = (cls = '') => `<form class="search ${cls}" action="${url('nha-dat/')}" method="get">
   <label class="fld fld-q"><span>Từ khóa</span><input name="q" placeholder="Tên phố, dự án, toà nhà…"></label>
   ${chon('quan', [['', 'Tất cả quận']].concat(QUAN.map(q => [slug(q), q])), 'Quận')}
@@ -153,9 +153,9 @@ function trangChu(ds) {
   </div>
 </section>
 <section class="wrap sec xem-bang" data-kieu-khung>
-  <div class="sec-head"><h2>Tin mới cập nhật</h2><a href="${url('nha-dat/')}">Xem tất cả →</a></div>
+  <div class="sec-head"><h2>Hàng cần bán gấp</h2><a href="${url('nha-dat/?loai=hang-gap')}">Xem tất cả →</a></div>
   ${NUT_KIEU}
-  <div class="grid" data-moi>${ds.slice(0, 6).map(the).join('')}</div>
+  <div data-moi>${hangGap(ds)}</div>
 </section>
 <section class="wrap sec">
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>

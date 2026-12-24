@@ -48,6 +48,7 @@ h3{margin:0 0 10px;font-size:15px;letter-spacing:-.2px;display:flex;align-items:
 h3 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--accent);color:#fff;font-size:13px}
 label.f{display:block;margin-top:10px}
 label.f>span{display:block;font-size:13px;font-weight:700;color:var(--text2);margin-bottom:5px}
+#gapXem{float:right;color:var(--red);font-weight:800}
 label.f>span i{color:var(--red);font-style:normal}
 input[type=text],input[type=number],input[type=password],textarea{width:100%;border:0;background:var(--fill);color:var(--text);font-weight:500;font-size:16px;font-family:inherit;padding:11px 13px;border-radius:12px;outline:none}
 input:focus,textarea:focus{box-shadow:0 0 0 2px var(--accent)}
@@ -297,8 +298,9 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
         <div class="chips cat" id="catC"></div>
         <div id="modeBox" hidden style="margin-top:10px"><div class="chips" id="modeC"></div></div>
         <div id="typeBox" style="margin-top:12px"><label class="f" style="margin-top:0"><span>Loại hình</span></label><div class="chips" id="typeC"></div></div>
+        <div id="gapBox" style="margin-top:12px"><label class="f" style="margin-top:0"><span>Hàng kín/F0/Bán gấp</span></label><div class="chips" id="gapC"></div>
+          <p class="hint">Bấm nút nào thì chữ đó hiện màu đỏ cạnh tiêu đề, căn lên mục Hàng cần bán gấp ở trang chủ. Bấm lại để tắt.</p></div>
         <div class="toggles">
-          <label class="tg" id="f0Box"><input type="checkbox" id="f0">🔥 Hàng kín/F0</label>
           <label class="tg" id="xmBox" hidden><input type="checkbox" id="xm">Đã xác minh</label>
         </div>
       </div>
@@ -307,7 +309,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
         <h3><span class="n">2</span>Vị trí và thông số</h3>
         <label class="f" style="margin-top:0"><span>Quận <i>*</i></span></label><div class="chips" id="distC"></div>
         <div class="xtsel"><select id="xaSel" aria-label="Xã khác"></select><select id="tinhSel" aria-label="Tỉnh khác"></select></div>
-        <label class="f"><span>Tiêu đề <i>*</i></span><input type="text" id="t" placeholder="VD: Nhà riêng Kim Mã"></label>
+        <label class="f"><span>Tiêu đề <i>*</i><b id="gapXem" aria-live="polite"></b></span><input type="text" id="t" placeholder="VD: Nhà riêng Kim Mã"></label>
         <div class="grid2">
           <label class="f"><span id="priceLbl">Giá (tỷ)</span><input type="number" id="price" inputmode="decimal" step="0.01" placeholder="Bỏ trống = Thỏa thuận"></label>
           <label class="f"><span>Diện tích (m²) <i>*</i></span><input type="number" id="area" inputmode="decimal" step="0.1"></label>
@@ -628,8 +630,8 @@ const SHEET_URL = "https://script.google.com/macros/s/AKfycbwR5nnlfjnQiKR0tKx8Vf
 
 const CATS = [["Nhà phố","#0E7C66"],["Cho thuê","#E0741F"],["Chung cư","#2563EB"],["Tập thể","#7C3AED"]];
 const TYPES = {
-  "Nhà phố": ["Mặt phố","Nhà riêng","Đất/C4","Biệt thự","Khách sạn","Toà CCMN","Toà văn phòng","Liền kề","Kho xưởng","Loại khác"],
-  "Cho thuê": ["Mặt bằng KD","Tập thể","Nhà nguyên căn","Kho xưởng"]
+  "Nhà phố": ["Mặt phố","Nhà riêng","Đất/C4","Biệt thự","Khách sạn","Toà CCMN","Toà văn phòng","Liền kề"],
+  "Cho thuê": ["Mặt bằng KD","Tập thể","Nhà nguyên căn"]
 };
 const DISTS = ["Hoàn Kiếm","Đống Đa","Ba Đình","Cầu Giấy","Tây Hồ","Thanh Xuân","Hà Đông","Hai Bà Trưng","Long Biên","Hoàng Mai","Nam Từ Liêm","Bắc Từ Liêm","Thanh Trì"];
 const LEGAL = ["Sổ đỏ","Sổ hồng","HĐMB","Chờ sổ"];
@@ -638,11 +640,12 @@ const XA_HN = ["Phường Hoàn Kiếm","Phường Cửa Nam","Phường Ba Đì
   .sort((a,b)=>a.replace(/^(Phường|Xã) /,"").localeCompare(b.replace(/^(Phường|Xã) /,""),"vi"));
 /* 34 tỉnh, thành từ 12/6/2025, trừ Hà Nội, xếp A-Z */
 const TINH_VN = ["An Giang","Bắc Ninh","Cà Mau","Cao Bằng","Cần Thơ","Đà Nẵng","Đắk Lắk","Điện Biên","Đồng Nai","Đồng Tháp","Gia Lai","Hà Tĩnh","Hải Phòng","Huế","Hưng Yên","Khánh Hòa","Lai Châu","Lâm Đồng","Lạng Sơn","Lào Cai","Nghệ An","Ninh Bình","Phú Thọ","Quảng Ngãi","Quảng Ninh","Quảng Trị","Sơn La","Tây Ninh","Thái Nguyên","Thanh Hóa","TP Hồ Chí Minh","Tuyên Quang","Vĩnh Long"].sort((a,b)=>a.localeCompare(b,"vi"));
-const FEATS = ["Ngõ ô tô","Ngõ 3 gác","Ngõ xe máy","Gara ô tô","Kinh doanh","Cửa hàng","Thời trang","Lô góc","Thang máy","Thuê ở","Liền kề","View Hồ - Công viên","Nhà hàng","Nhà nghỉ","Căn hộ","Căn hộ cao cấp","Căn hộ tập thể","Căn hộ dịch vụ","Dòng tiền","HOMESTAY","Penthouse","Shophouse","Condotel","Officetel","Resort","Kho xưởng"];
+const FEATS = ["Ngõ ô tô","Ngõ 3 gác","Ngõ xe máy","Gara ô tô","Kinh doanh","Cửa hàng","Thời trang","Lô góc","Thang máy","Thuê ở","Liền kề","View Hồ - Công viên","Nhà hàng","Nhà nghỉ","Căn hộ","Căn hộ cao cấp","Căn hộ tập thể","Căn hộ dịch vụ","Dòng tiền","HOMESTAY","Penthouse","Shophouse","Condotel","Officetel","Resort"];
+const GAP = ["Hàng kín/F0","Bán gấp"];   // 2 dấu hàng gấp, lưu chung ô Đặc điểm trên Google (người dùng chốt 25/12)
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const store = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
-const F = { cat:"Nhà phố", type:"", mode:"Cho thuê", d:"", legal:"", feats:[] };
+const F = { cat:"Nhà phố", type:"", mode:"Cho thuê", d:"", legal:"", feats:[], gap:[] };
 let PIN = "", PHIEN = "", IMGS = [];   // IMGS: [{src:dataURL}]
 
 async function api(body){
@@ -733,6 +736,8 @@ function paint(){
   $$("#distC button").forEach(b=>b.classList.toggle("on", b.dataset.v===F.d));
   [["#xaSel",XA_HN],["#tinhSel",TINH_VN]].forEach(([id,ds])=>{ const el=$(id); if(!el) return; const on = ds.includes(F.d); el.value = on ? F.d : ""; el.classList.toggle("on", on); });
   $$("#legalC button").forEach(b=>b.classList.toggle("on", b.dataset.v===F.legal));
+  $$("#gapC button").forEach(b=>b.classList.toggle("on", F.gap.includes(b.dataset.v)));
+  $("#gapXem").textContent = F.cat==="Cho thuê" ? "" : GAP.filter(v=>F.gap.includes(v)).join(" · ");
   $$("#featC button").forEach(b=>b.classList.toggle("on", F.feats.includes(b.dataset.v)));
 }
 function layout(){
@@ -740,7 +745,7 @@ function layout(){
   if(F.cat===""){ F.cat="Nhà phố"; }
   $("#typeBox").hidden = !TYPES[c];
   if(TYPES[c]){ chips($("#typeC"), TYPES[c], "type"); if(!TYPES[c].includes(F.type)) F.type=""; }
-  $("#modeBox").hidden = !rent; $("#xmBox").hidden = !rent; $("#f0Box").hidden = c!=="Nhà phố";
+  $("#modeBox").hidden = !rent; $("#xmBox").hidden = !rent; $("#gapBox").hidden = rent;
   $("#houseBox").hidden = apt; $("#aptBox").hidden = !apt; $("#cdtBox").hidden = c!=="Chung cư"; $("#addrBox").hidden = c!=="Chung cư";
   $("#legalBox").hidden = rent; $("#legalC").hidden = rent;
   $("#featCard").hidden = apt;
@@ -759,6 +764,7 @@ $("#xaSel").onchange = e => { F.d = e.target.value; paint(); };
 $("#tinhSel").onchange = e => { F.d = e.target.value; paint(); };
 chips($("#legalC"), LEGAL, "legal", "#DC2626");
 chips($("#featC"), FEATS, "feats", "#4F46E5", true);
+chips($("#gapC"), GAP, "gap", "#D0021B", true);
 layout();
 
 /* ---------- ảnh: làm sáng + nét, nén ---------- */
@@ -919,7 +925,7 @@ $("#send").onclick = async () => {
     cat:F.cat, type:F.type, mode:F.cat==="Cho thuê"?F.mode:"", t:$("#t").value.trim(), d:F.d,
     price:$("#price").value===""?"":+$("#price").value, area:+$("#area").value||0, floors:$("#floors").value===""?"":+$("#floors").value, front:$("#front").value===""?"":+$("#front").value,   // gửi dạng SỐ: gửi chữ "4.1" thì Google đổi thành ngày tháng
     legal:F.cat==="Cho thuê"?"":F.legal, cdt:$("#cdt").value.trim(), addr:$("#addr").value.trim(), rooms:$("#rooms").value.trim(), lvl:"",
-    feats:F.feats, desc:$("#desc").value.trim(), bai:$("#bai").value.trim(), xm:$("#xm").checked, f0:$("#f0").checked
+    feats:F.feats.concat(F.cat==="Cho thuê" ? [] : GAP.filter(v=>F.gap.includes(v))), desc:$("#desc").value.trim(), bai:$("#bai").value.trim(), xm:$("#xm").checked, f0:F.cat!=="Cho thuê" && F.gap.includes(GAP[0])
   };
   if(!data.t) return msg("Điền tiêu đề giúp em.", "err");
   if(!data.d) return msg("Chọn quận, xã hoặc tỉnh.", "err");
@@ -954,7 +960,7 @@ $("#send").onclick = async () => {
 let confirmNoImg = false;
 function resetForm(){
   ["t","price","area","floors","front","cdt","addr","rooms","lvl","desc","bai"].forEach(id=>$("#"+id).value="");
-  $("#xm").checked = $("#f0").checked = false; Object.assign(F,{type:"",d:"",legal:"",feats:[]}); IMGS = []; ANHBO = []; ANHLOI = ""; $("#anhTay").checked = false; baiMsg(""); confirmNoImg = false; drawThumbs(); veAnh(); paint();
+  $("#xm").checked = false; Object.assign(F,{type:"",d:"",legal:"",feats:[],gap:[]}); IMGS = []; ANHBO = []; ANHLOI = ""; $("#anhTay").checked = false; baiMsg(""); confirmNoImg = false; drawThumbs(); veAnh(); paint();
   EDIT = null; $("#editBar").hidden = true; $("#send").textContent = "Đăng lên website";
   Object.assign(GEN,{src:null,info:null,hist:[],i:-1,n:0}); veGen();
   scrollTo({top:0,behavior:"smooth"});
@@ -971,9 +977,9 @@ async function editPost(src, id){
     EDIT = {src, id}; $("#editBar").hidden = false;
     $("#editTxt").textContent = "Đang sửa: " + d.t + (src==="kho" && d.diaChi ? " · kho: " + d.diaChi : "");
     F.cat = CATS.some(c=>c[0]===d.cat) ? d.cat : "Nhà phố"; layout();
-    F.type = d.type||""; F.mode = d.mode||"Cho thuê"; F.d = d.d||""; F.legal = d.legal||""; F.feats = (d.feats||[]).slice()   /* giữ cả nhãn không có nút bấm: Văn phòng, Đất… */;
+    F.type = d.type||""; F.mode = d.mode||"Cho thuê"; F.d = d.d||""; F.legal = d.legal||""; F.feats = (d.feats||[]).filter(f=>!GAP.includes(f)); F.gap = GAP.filter((v,i)=>(d.feats||[]).includes(v) || (!i && d.f0))   /* giữ cả nhãn không có nút bấm: Văn phòng, Đất… */;
     ["t","price","area","floors","front","cdt","addr","rooms","lvl","desc","bai"].forEach(k=>$("#"+k).value = d[k]==null ? "" : d[k]);
-    $("#xm").checked = !!d.xm; $("#f0").checked = !!d.f0;
+    $("#xm").checked = !!d.xm;
     IMGS = (d.imgs||[]).map(id=>({id})); drawThumbs(); layout(); kiemAnhForm();
     $("#send").textContent = "Lưu thay đổi";
     scrollTo({top:0,behavior:"smooth"});
@@ -1387,7 +1393,7 @@ $("#copyAll").onclick = async () => {
   const t = MINE.filter(x=>!x.hidden && x.ma).map(x=>`${x.t} – ${x.price===""?"Thỏa thuận":String(x.price).replace(".",",")+(x.cat==="Cho thuê"?" tr/tháng":" tỷ")}\n${WEB}#can/${x.ma}`).join("\n\n");
   if(await copyText(t)) { $("#copyAll").textContent = "Đã copy ✓"; setTimeout(()=>$("#copyAll").textContent="🔗 Copy tất cả link", 2000); }
 };
-const MUC_WEB = [["Trang chủ",""],["Nhà phố","nha-pho"],["Hàng kín/F0","nha-pho/hang-kin"],["Mặt phố","nha-pho/mat-pho"],["Nhà riêng","nha-pho/nha-rieng"],["Đất/C4","nha-pho/dat-c4"],["Biệt thự","nha-pho/biet-thu"],["Khách sạn","nha-pho/khach-san"],["Tòa CCMN/CHDV","nha-pho/toa-ccmn"],["Toà văn phòng","nha-pho/toa-van-phong"],["Liền kề","nha-pho/lien-ke"],["Kho xưởng","nha-pho/kho-xuong"],["Cho thuê","cho-thue"],["Chung cư","chung-cu"],["Tập thể","tap-the"],["Ký gửi nhà đất","ky-gui"],["Tư vấn/Dịch vụ","dich-vu"]]
+const MUC_WEB = [["Trang chủ",""],["Nhà phố","nha-pho"],["Hàng kín/F0/Bán gấp","nha-pho/hang-kin"],["Mặt phố","nha-pho/mat-pho"],["Nhà riêng","nha-pho/nha-rieng"],["Đất/C4","nha-pho/dat-c4"],["Biệt thự","nha-pho/biet-thu"],["Khách sạn","nha-pho/khach-san"],["Tòa CCMN/CHDV","nha-pho/toa-ccmn"],["Toà văn phòng","nha-pho/toa-van-phong"],["Liền kề","nha-pho/lien-ke"],["Cho thuê","cho-thue"],["Chung cư","chung-cu"],["Tập thể","tap-the"],["Ký gửi nhà đất","ky-gui"],["Tư vấn/Dịch vụ","dich-vu"]]
   .concat(DISTS.map(d=>["Nhà phố "+d, "nha-pho/"+d.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z0-9]+/g,"-")]));
 $("#copyMuc").onclick = () => {
   $("#mucList").innerHTML = MUC_WEB.map(([l,h])=>`<div class="row" style="padding:7px 0"><div class="tx"><b>${l}</b><small>${WEB}${h?"#"+h:""}</small></div><button type="button" data-cp="${WEB}${h?"#"+h:""}">Copy</button></div>`).join("");

@@ -15,7 +15,8 @@
       return;
     }
     var k = h.split('/'), loai = { 'nha-pho': 'nhapho', 'chung-cu': 'chungcu', 'tap-the': 'tapthe', 'cho-thue': 'chothue' }[k[0]];
-    if (loai) location.replace(SITE.base + 'nha-dat/?loai=' + loai + (k[1] ? '&q=' + encodeURIComponent(k[1]) : ''));
+    if (k[1] === 'hang-kin') location.replace(SITE.base + 'nha-dat/?loai=hang-gap');
+    else if (loai) location.replace(SITE.base + 'nha-dat/?loai=' + loai + (k[1] ? '&q=' + encodeURIComponent(k[1]) : ''));
     else if (/^(ky-gui|dich-vu|lien-he)$/.test(h)) location.replace(SITE.base + 'lien-he/');
   }
   theoLink(); addEventListener('hashchange', theoLink);
@@ -42,7 +43,7 @@
     if (params.get('sort')) sortSel.value = params.get('sort');
     if (fixedQuan) { form.elements.quan.value = fixedQuan; form.elements.quan.closest('.fld').hidden = true; }
 
-    var h1 = $('.page-head h1'), h1Goc = h1 ? h1.textContent : '', H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội' };
+    var h1 = $('.page-head h1'), h1Goc = h1 ? h1.textContent : '', H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội', 'hang-gap': 'Hàng cần bán gấp' };
     var apply = function () {
       var q = bo(form.elements.q.value), quan = form.elements.quan.value, loai = form.elements.loai.value;
       var g = (form.elements.gia.value || '').split('-'), gMin = g[0] ? +g[0] : null, gMax = g[1] ? +g[1] : null;
@@ -53,7 +54,7 @@
       var n = 0;
       cards.forEach(function (c) {
         var gia = c.dataset.gia === '' ? null : +c.dataset.gia;
-        var ok = (!q || c.dataset.text.indexOf(q) >= 0) && (!quan || c.dataset.quan === quan) && (!loai || c.dataset.cat === loai || c.dataset.kieuNha === loai)
+        var ok = (!q || c.dataset.text.indexOf(q) >= 0) && (!quan || c.dataset.quan === quan) && (!loai || c.dataset.cat === loai || c.dataset.kieuNha === loai || (loai === 'hang-gap' && c.dataset.gap === '1'))
           && (gMin == null || (gia != null && gia >= gMin)) && (gMax == null || (gia != null && (go ? gia <= gMax : gia < gMax)));
         c.hidden = !ok; if (ok) n++;
       });
@@ -87,6 +88,19 @@
     apply();
     locLai = function () { cards = $$('.card', grid); apply(); };
   }
+
+  /* ---------- Hàng cần bán gấp: 6 căn một trang, vuốt ngang hoặc bấm ‹ › ---------- */
+  function soTrang() {
+    var l = $('[data-luot]'), s = $('[data-luot-so]'); if (!l || !s) return;
+    var n = l.children.length, i = Math.min(n - 1, Math.round(l.scrollLeft / (l.clientWidth || 1)));
+    s.textContent = (i + 1) + ' / ' + n; $$('[data-luot-di]').forEach(function (b) { b.disabled = +b.dataset.luotDi < 0 ? i === 0 : i === n - 1; });
+  }
+  document.addEventListener('scroll', function (e) { if (e.target.matches && e.target.matches('[data-luot]')) soTrang(); }, true);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-luot-di]'), l = $('[data-luot]'); if (!b || !l) return;
+    l.scrollTo({ left: (Math.round(l.scrollLeft / l.clientWidth) + +b.dataset.luotDi) * l.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  addEventListener('resize', soTrang); soTrang();
 
   /* ---------- ảnh chi tiết ---------- */
   document.addEventListener('click', function (e) {
@@ -133,7 +147,8 @@
       Object.keys(co).forEach(function (k) { $('[data-grid]', list).appendChild(the(co[k])); });
       locLai();
     }
-    if (moi) { moi.innerHTML = ds.slice(0, 6).map(M.the).join(''); $('[data-tong]').textContent = ds.length; $$('[data-dem]').forEach(function (o) { o.textContent = ds.filter(function (x) { return x.cat === o.dataset.dem; }).length; }); }
+    if (moi) { var tamM = document.createElement('div'), chu = function (o) { return $$('.card', o).map(function (c) { return c.outerHTML; }).join(''); }; tamM.innerHTML = M.hangGap(ds); if (chu(tamM) !== chu(moi)) { moi.innerHTML = tamM.innerHTML; soTrang(); }   // không đổi gì thì để yên, khách đang vuốt không bị nhảy về đầu
+      $('[data-tong]').textContent = ds.length; $$('[data-dem]').forEach(function (o) { o.textContent = ds.filter(function (x) { return x.cat === o.dataset.dem; }).length; }); }
     var ma = SITE.ma || (o404 && maLink || '').toUpperCase(); if (!ma) return;
     var x = coMa(ds, ma), main = $('[data-main]');
     if (!x) {

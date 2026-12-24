@@ -63,10 +63,13 @@ function docPhong(x) {
   return BO.docPhong([x.rooms, x.bai || x.desc].filter(Boolean).join('.\n'), true);   // đọc cả "hai phòng ngủ", "2 nhà vệ sinh", "+ WC khép kín" (24/12)
 }
 // tin trong Google Trang tính (đã duyệt) -> tin cho web. Chữ qua bộ lọc của app FB A-Z (loc.js)
+// 🔥 2 dấu người dùng bấm ở trang Đăng tin (25/12), lưu chung ô Đặc điểm: tách riêng ra x.gap, không để lẫn vào đặc điểm nhà
+const GAP = ['Hàng kín/F0', 'Bán gấp'];
+const nhanGap = x => (x.gap || []).length ? ` <span class="gap">${x.gap.map(v => `<b>${v}</b>`).join(' ')}</span>` : '';
 function tuBang(ds) {
   return ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(BO.kieuNha.sua).map(g => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
-      ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^Căn hộ/.test(f)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
+      ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim();
@@ -95,18 +98,18 @@ function motNha(a, b) {
 function gopTrung(ra, x) {
   const i = ra.findIndex(y => motNha(y, x)); if (i < 0) return ra.push(x), ra;
   const y = ra[i], hon = (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
-  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] }; return ra;
+  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: GAP.filter(v => giu.gap.includes(v) || bo.gap.includes(v)), trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] }; return ra;
 }
 function the(x) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
   const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '';
-  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type) || 'loai-khac') : ''}" data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName].join(' ')))}">
+  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, ...(x.gap || [])].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="${nhanMH(minhHoa(x)[0])}" loading="lazy" decoding="async"><span class="mh">${nhanMH(minhHoa(x)[0])}</span>`}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}
   </a>
   <div class="card-body">
-    <h3><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a></h3>
+    <h3><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a>${nhanGap(x)}</h3>
     <p class="loc">📍 ${x.diaChi && x.d && x.diaChi !== x.d && x.diaChi.endsWith(', ' + x.d) ? `<span class="pho">${esc(x.diaChi.slice(0, -x.d.length))}</span>${esc(x.d)}` : esc(x.diaChi || x.d)}</p>
     <ul class="specs">${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="card-foot">
@@ -117,6 +120,12 @@ function the(x) {
 </article>`;
 }
 
+// Trang chủ: mục "Hàng cần bán gấp", 6 căn một trang, vuốt ngang xem trang sau (người dùng chốt 25/12)
+function hangGap(ds) {
+  const g = ds.filter(x => (x.gap || []).length), tr = []; for (let i = 0; i < g.length; i += 6) tr.push(g.slice(i, i + 6));
+  if (!g.length) return `<p class="empty">Hiện chưa có căn nào cần bán gấp. <a href="${url('nha-dat/')}">Xem tất cả nhà đang bán →</a></p>`;
+  return `<div class="luot" data-luot tabindex="0" role="group" aria-label="Hàng cần bán gấp, vuốt ngang để xem thêm">${tr.map(t => `<div class="grid">${t.map(the).join('')}</div>`).join('')}</div>${tr.length > 1 ? `<div class="luot-nut"><button type="button" data-luot-di="-1" aria-label="Trang trước">‹</button><span data-luot-so aria-live="polite">1 / ${tr.length}</span><button type="button" data-luot-di="1" aria-label="Trang sau">›</button></div>` : ''}`;
+}
 
 const formLienHe = (tin = '') => `<form class="lead" data-tin="${esc(tin)}">
   <h3>${tin ? 'Hẹn xem nhà / hỏi thêm' : 'Để lại thông tin, chúng tôi gọi lại'}</h3>
@@ -148,7 +157,7 @@ function thanTin(x, ds) {
   </div>
   <div class="detail-grid">
     <div>
-      <h1>${esc(x.t)}</h1>
+      <h1>${esc(x.t)}${nhanGap(x)}</h1>
       <p class="loc">📍 ${esc(x.diaChi || x.d)}</p>
       <div class="price-row"><span class="price big">${giaTxt(x)}</span>${giaM2(x) ? `<span class="ppm">~ ${giaM2(x)}</span>` : ''}</div>
       <h2>Thông tin chính</h2>
@@ -173,7 +182,7 @@ function thanTin(x, ds) {
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
+return { hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);
