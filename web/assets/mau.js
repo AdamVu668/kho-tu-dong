@@ -71,8 +71,7 @@ function nhomCon(x, g) {
   if (x.cat === 'chungcu') {
     if (/duplex|penthouse|thông tầng/iu.test([g.t, x.t, g.rooms, f.join(' '), s.split('\n')[0]].join(' ')) || /căn (?:hộ )?(?:duplex|penthouse|thông tầng)/iu.test(s)) return ['dup'];
     const n = +(/^(\d+) ngủ/.exec(x.rooms) || [])[1] || (/studio/iu.test([g.t, g.rooms, s].join(' ')) ? 1 : 0); if (!n) return [];
-    const cong = /\d\s*(?:n|pn|ngủ|phòng ngủ)\s*\+\s*(?:1\s*)?(?=$|[,.;\n)]|\d\s*(?:wc|vs))/iu.test(String(g.rooms || '')) || /\d\s*(?:n|pn|ngủ|phòng ngủ)\s*\+\s*1(?=\s*(?:$|[,.;\n)]|\(?đa năng))/iu.test(s) || /(?<!\p{L})phòng (?:đa năng|làm việc riêng)/iu.test(s);
-    return [n >= 4 ? '4n' : n === 3 ? '3n' : n + 'n' + (cong ? 'c' : '')];
+    return [Math.min(n, 4) + 'n'];
   }
   if (x.cat !== 'tapthe') return [];
   const m = /tầng\s*(\d+)/iu.exec(g.lvl || ''), t = m ? +m[1] : TANG[x.id] || 0, ra = t === 1 ? ['t1'] : t === 2 || t === 3 ? ['t23'] : t === 4 || t === 5 ? ['t45'] : [];
@@ -84,7 +83,8 @@ function nhomCon(x, g) {
 // tin trong Google Trang tính (đã duyệt) -> tin cho web. Chữ qua bộ lọc của app FB A-Z (loc.js)
 // 🔥 2 dấu người dùng bấm ở trang Đăng tin (25/12), lưu chung ô Đặc điểm: tách riêng ra x.gap, không để lẫn vào đặc điểm nhà
 const GAP = ['Hàng kín/F0', 'Bán gấp'];
-const nhanGap = x => (x.gap || []).length ? ` <span class="gap">${x.gap.map(v => `<b>${v}</b>`).join(' ')}</span>` : '';
+// nhãn nền đỏ, mỗi căn một nhãn, ưu tiên Bán gấp. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
+const nhanGap = (x, c = '') => (x.gap || []).length ? `<span class="gap${c}${x.gap.includes('Bán gấp') ? ' gap-ban' : ''}">${x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0]}</span>` : '';
 function tuBang(ds) {
   return ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(BO.kieuNha.sua).map(g => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
@@ -127,11 +127,11 @@ function the(x) {
   return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || [])].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${x.anh[0] ? `<img src="${esc(co(x.anh[0], 'w600'))}" alt="${esc(x.t)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<img src="${esc(minhHoa(x)[0])}" alt="${nhanMH(minhHoa(x)[0])}" loading="lazy" decoding="async"><span class="mh">${nhanMH(minhHoa(x)[0])}</span>`}
-    ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}
+    ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}
   </a>
   <div class="card-body">
-    <h3><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a>${nhanGap(x)}</h3>
-    <p class="loc">📍 ${x.diaChi && x.d && x.diaChi !== x.d && x.diaChi.endsWith(', ' + x.d) ? `<span class="pho">${esc(x.diaChi.slice(0, -x.d.length))}</span>${esc(x.d)}` : esc(x.diaChi || x.d)}</p>
+    <h3><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a></h3>
+    <p class="loc"><span class="dc">📍 ${x.diaChi && x.d && x.diaChi !== x.d && x.diaChi.endsWith(', ' + x.d) ? `<span class="pho">${esc(x.diaChi.slice(0, -x.d.length))}</span>${esc(x.d)}` : esc(x.diaChi || x.d)}</span>${nhanGap(x)}</p>
     <ul class="specs">${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="card-foot">
       <span class="price">${giaTxt(x)}</span>
@@ -170,16 +170,16 @@ function thanTin(x, ds) {
 
   return `
 <section class="wrap detail">
-  <nav class="crumb"><a href="${url('')}">Trang chủ</a> › <a href="${url('khu-vuc/' + slug(x.d) + '/')}">${esc(x.d)}</a> › ${esc(x.t)}</nav>
+  <nav class="crumb"><button type="button" class="lui" data-lui>‹ Quay lại</button><a href="${url('')}">Trang chủ</a> › <a href="${url('khu-vuc/' + slug(x.d) + '/')}">${esc(x.d)}</a> › ${esc(x.t)}</nav>
   <div class="gallery ph-${esc(x.cat)}" data-gallery>
-    <img class="g-main" src="${esc(hinh[0][0])}" alt="${esc(hinh[0][2] ? nhanMH(hinh[0][0]) : x.t)}" referrerpolicy="no-referrer"><span class="mh"${hinh[0][2] ? '' : ' hidden'}>${nhanMH(hinh[0][0])}</span>
-    ${hinh.length > 1 ? `<div class="thumbs">${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ` data-mh="${nhanMH(a)}"` : ''} aria-label="${mh ? nhanMH(a) : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
+    <div class="khung" data-khung tabindex="0" role="group" aria-label="Ảnh căn nhà, vuốt sang trái phải để xem">${hinh.map(([a, nho, mh], i) => `<div class="o-anh"${i ? ' hidden' : ''}><img class="nen" ${i ? 'data-src' : 'src'}="${esc(nho)}" alt="" aria-hidden="true" referrerpolicy="no-referrer" draggable="false"><img class="g-main" ${i ? 'data-src' : 'src'}="${esc(a)}" alt="${esc(mh ? nhanMH(a) : x.t + ', ảnh ' + (i + 1))}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}</div>`).join('')}${hinh.length > 1 ? `<button type="button" class="g-di" data-di="-1" aria-label="Ảnh trước">‹</button><button type="button" class="g-di sau" data-di="1" aria-label="Ảnh sau">›</button><span class="g-so" data-so aria-live="polite">1 / ${hinh.length}</span>` : ''}<button type="button" class="g-dong" data-dong aria-label="Đóng ảnh">✕</button></div>
+    ${hinh.length > 1 ? `<div class="thumbs" data-dai>${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ` data-mh="${nhanMH(a)}"` : ''} aria-label="${mh ? nhanMH(a) : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" referrerpolicy="no-referrer" draggable="false"></button>`).join('')}</div>` : ''}
     ${hinh.some(h => h[2]) ? `<p class="mh-note">${hinh.some(h => laAnhPho(h[0])) ? 'Ảnh tuyến phố minh họa là ảnh thật chụp ở phố này, không phải ngõ của căn nhà. ' : ''}${hinh.some(h => h[2] && !laAnhPho(h[0])) ? 'Ảnh có chữ “Ảnh minh họa” chỉ để tham khảo, không phải ảnh chụp căn này. ' : ''}${hinh.some(h => /mp-son-tay/.test(h[0])) ? 'Ảnh phố Sơn Tây đã chỉnh sửa từ ảnh của Phan Minh Tuấn, <a href="https://commons.wikimedia.org/wiki/File:Ph%E1%BB%91_S%C6%A1n_T%C3%A2y,_H%C3%A0_N%E1%BB%99i_001.JPG" rel="nofollow noopener" target="_blank">Wikimedia Commons</a>, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>. ' : ''} Anh chị liên hệ để xem nhà thực tế.</p>` : ''}
   </div>
   <div class="detail-grid">
     <div>
-      <h1>${esc(x.t)}${nhanGap(x)}</h1>
-      <p class="loc">📍 ${esc(x.diaChi || x.d)}</p>
+      <h1>${esc(x.t)}</h1>
+      <p class="loc">📍 ${esc(x.diaChi || x.d)}${nhanGap(x)}</p>
       <div class="price-row"><span class="price big">${giaTxt(x)}</span>${giaM2(x) ? `<span class="ppm">~ ${giaM2(x)}</span>` : ''}</div>
       <h2>Thông tin chính</h2>
       <table class="facts">${bang.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
@@ -194,7 +194,7 @@ function thanTin(x, ds) {
     <aside class="side">
       <div class="side-box">
         ${cfg.hotline ? `<a class="btn btn-primary btn-block" href="${telHref(cfg.hotline)}">📞 Gọi ${esc(cfg.hotline)}</a>` : ''}
-        ${cfg.zalo ? `<a class="btn btn-zalo btn-block" href="${zaloHref(cfg.zalo)}" target="_blank" rel="noopener">Nhắn Zalo</a>` : ''}
+        ${cfg.zalo ? `<a class="btn btn-zalo btn-block" href="${zaloHref(cfg.zalo)}">Nhắn Zalo</a>` : ''}
         ${formLienHe(x.t + ' (' + x.id + ')')}
       </div>
     </aside>

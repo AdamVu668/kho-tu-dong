@@ -15,7 +15,7 @@ const BASE = (process.env.BASE_PATH || cfg.basePath || '/').replace(/\/?$/, '/')
 const SITE = (process.env.SITE_URL || cfg.siteUrl || '').replace(/\/$/, '');
 const QUAN = ['Hoàn Kiếm', 'Ba Đình', 'Đống Đa', 'Hai Bà Trưng', 'Cầu Giấy', 'Thanh Xuân', 'Tây Hồ', 'Nam Từ Liêm',
   'Bắc Từ Liêm', 'Hà Đông', 'Long Biên', 'Hoàng Mai', 'Thanh Trì'];
-const GIA = [['', 'Mọi mức giá'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
+const GIA = [['', 'Mọi mức giá'], ['go', 'Tự nhập từ … đến …'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
 
 // ảnh phố máy tự vẽ (ve-pho.js, nhánh anh-pho, web.yml chép vào web/anh-pho-tu-ve). Chưa có, sổ hỏng thì web vẫn dựng như cũ
 const TU_VE = path.join(ROOT, 'anh-pho-tu-ve'); cfg.matPho = {};
@@ -28,7 +28,7 @@ const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button
     <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
 const { hangGap, esc, slug, giaTxt, url, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
-let LOAI = MOI_LOAI;
+let LOAI = MOI_LOAI, COGAP = false;
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
 async function docTin() {
@@ -40,14 +40,14 @@ async function docTin() {
   }
   if (!raw) throw new Error('Không đọc được Google Trang tính: ' + loi);
   const ds = tuBang(raw.items || raw); if (!ds.length) throw new Error('Không có tin nào. Giữ nguyên web cũ.');
-  LOAI = MOI_LOAI.filter(([k]) => k !== 'chothue' || ds.some(x => x.cat === k)); return ds;
+  COGAP = ds.some(x => x.gap.length); LOAI = MOI_LOAI.filter(([k]) => k !== 'chothue' || ds.some(x => x.cat === k)); return ds;
 }
 
 /* ---------- khung trang ---------- */
 function trang({ title, desc, path: p, body, jsonld, anh, ma }) {
   const canon = SITE ? SITE + url(p) : '';
   const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}">📞 ${esc(cfg.hotline)}</a>`,
-    cfg.zalo && `<a class="btn btn-zalo" href="${zaloHref(cfg.zalo)}" target="_blank" rel="noopener">Zalo</a>`].filter(Boolean).join('');
+    cfg.zalo && `<a class="btn btn-zalo" href="${zaloHref(cfg.zalo)}">Zalo</a>`].filter(Boolean).join('');
   return `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -76,6 +76,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
     <a class="logo" href="${url('')}"><span class="logo-mark">HH</span><span>${esc(cfg.name)}</span></a>
     <nav class="nav${p === '' ? ' nav-chu' : ''}" aria-label="Loại nhà">
       <a href="${url('')}" data-muc="">Trang chủ</a>
+      <a class="nav-gap" href="${url('nha-dat/?loai=hang-gap')}" data-muc="hang-gap"${COGAP ? '' : ' hidden'}>Bán gấp</a>
       ${BA_LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}" data-muc="${k}">${v}</a>`).join('\n      ')}
       <a class="nav-lh" href="${url('lien-he/')}">Liên hệ</a>
     </nav>
@@ -106,8 +107,8 @@ ${body}
   </div>
   <div class="wrap copy">© ${new Date().getFullYear()} ${esc(cfg.name)}. Thông tin tin đăng mang tính tham khảo, vui lòng liên hệ để xác nhận.</div>
 </footer>
-${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi hotline">📞</a>` : ''}
-<script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho } })};</script>
+<div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}">📞</a>` : ''}</div>
+<script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
 <script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
@@ -124,14 +125,14 @@ const oLoai = ds => `<nav class="o-loai" aria-label="Chọn loại nhà">${BA_LO
 
 /* ---------- form tìm kiếm & form liên hệ ---------- */
 const chon = (name, opts, label) => `<label class="fld"><span>${label}</span><select name="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`;
-const KIEU = ['Mặt phố', 'Nhà riêng', 'Liền kề', 'Biệt thự', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Khách sạn'];   // loại hình của nhà phố (bỏ Kho xưởng, thay Loại khác bằng mục hàng gấp: người dùng chốt 25/12)
-const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k === 'Toà CCMN' ? 'Tòa CCMN/CHDV' : k]), ['hang-gap', 'Hàng kín/F0/Bán gấp'], ...LOAI.filter(([k]) => k !== 'nhapho')];
+const KIEU = ['Mặt phố', 'Nhà riêng', 'Toà CCMN', 'Toà văn phòng', 'Đất/C4', 'Liền kề', 'Biệt thự', 'Khách sạn'];   // loại hình của nhà phố (bỏ Kho xưởng, thay Loại khác bằng mục hàng gấp: người dùng chốt 25/12)
+const chonLoai = () => [['', 'Tất cả loại'], ['nhapho', 'Nhà phố (tất cả)'], ...KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), ['hang-gap', 'Hàng kín/F0/Bán gấp'], ...LOAI.filter(([k]) => k !== 'nhapho')];
 const timKiem = (cls = '') => `<form class="search ${cls}" action="${url('nha-dat/')}" method="get">
   <label class="fld fld-q"><span>Từ khóa</span><input name="q" autocomplete="off" placeholder="VD: mặt phố Đống Đa"></label>
   ${chon('quan', [['', 'Tất cả quận']].concat(QUAN.map(q => [slug(q), q])), 'Quận')}
   ${chon('loai', chonLoai(), 'Loại hình')}
   ${chon('gia', GIA, 'Khoảng giá')}
-  <div class="fld fld-gia"><span>Hoặc giá từ … đến … (tỷ)</span><div><input name="tu" inputmode="decimal" autocomplete="off" placeholder="5" aria-label="Giá từ, tỷ"><i>–</i><input name="den" inputmode="decimal" autocomplete="off" placeholder="8" aria-label="Giá đến, tỷ"></div><small class="loi-gia" role="alert" hidden></small></div>
+  <div class="fld fld-gia" hidden><div><input name="tu" inputmode="decimal" autocomplete="off" placeholder="Từ (tỷ)" aria-label="Giá từ, tỷ"><i>–</i><input name="den" inputmode="decimal" autocomplete="off" placeholder="Đến (tỷ)" aria-label="Giá đến, tỷ"></div><small class="loi-gia" role="alert" hidden></small></div>
   <button class="btn btn-primary" type="submit">Tìm nhà</button>
 </form>`;
 /* ---------- các trang ---------- */
@@ -221,7 +222,7 @@ function trangLienHe() {
 <section class="wrap contact">
   <div class="contact-info">
     ${cfg.hotline ? `<p class="big-line">📞 <a href="${telHref(cfg.hotline)}">${esc(cfg.hotline)}</a></p>` : ''}
-    ${cfg.zalo ? `<p class="big-line">💬 <a href="${zaloHref(cfg.zalo)}" target="_blank" rel="noopener">Zalo ${esc(cfg.zalo)}</a></p>` : ''}
+    ${cfg.zalo ? `<p class="big-line">💬 <a href="${zaloHref(cfg.zalo)}">Zalo ${esc(cfg.zalo)}</a></p>` : ''}
     ${cfg.email ? `<p>✉️ <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></p>` : ''}
     <p>📍 ${esc(cfg.diaChi || 'Hà Nội')}</p>
     <h3>Ký gửi nhà đất</h3>

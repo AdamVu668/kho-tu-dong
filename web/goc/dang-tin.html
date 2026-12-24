@@ -631,7 +631,7 @@ const SHEET_URL = "https://script.google.com/macros/s/AKfycbwR5nnlfjnQiKR0tKx8Vf
 
 const CATS = [["Nhà phố","#0E7C66"],["Cho thuê","#E0741F"],["Chung cư","#2563EB"],["Tập thể","#7C3AED"]];
 const TYPES = {
-  "Nhà phố": ["Mặt phố","Nhà riêng","Đất/C4","Biệt thự","Khách sạn","Toà CCMN","Toà văn phòng","Liền kề"],
+  "Nhà phố": ["Mặt phố","Nhà riêng","Toà CCMN","Toà văn phòng","Đất/C4","Liền kề","Biệt thự","Khách sạn"],
   "Cho thuê": ["Mặt bằng KD","Tập thể","Nhà nguyên căn"]
 };
 const DISTS = ["Hoàn Kiếm","Đống Đa","Ba Đình","Cầu Giấy","Tây Hồ","Thanh Xuân","Hà Đông","Hai Bà Trưng","Long Biên","Hoàng Mai","Nam Từ Liêm","Bắc Từ Liêm","Thanh Trì"];
@@ -722,7 +722,7 @@ else { if(saved){ $("#pin").value = saved; unlock(saved); } goi({action:"tkCo"})
 
 /* ---------- nút chọn ---------- */
 function chips(el, list, key, color, multi){
-  el.innerHTML = list.map(v=>`<button type="button" data-v="${v}" ${color?`style="--c:${color}"`:""}>${v==="Toà CCMN"?"Tòa CCMN/CHDV":v}</button>`).join("");
+  el.innerHTML = list.map(v=>`<button type="button" data-v="${v}" ${color?`style="--c:${color}"`:""}>${v.replace("Toà","Tòa")}</button>`).join("");
   el.onclick = e => {
     const b = e.target.closest("button"); if(!b) return;
     const v = b.dataset.v;
@@ -1124,7 +1124,7 @@ function pendCard(x){
     <p class="kinfo">📍 Trên kho: <b>${esc(x.diaChi||x.goc||"")}</b> · mã ${esc(x.ma||"")} · <a href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a></p>
     <div class="meta"><b>${esc(x.d)}</b> · ${esc(x.area)} m²${x.floors?` · ${esc(x.floors)} tầng`:""}${x.front?` · MT ${esc(x.front)} m`:""}${x.legal?` · ${esc(x.legal)}`:""}${x.st?` · ${esc(x.st)}`:""} · giá kho ${String(x.giaKho).replace(".",",")} tỷ</div>
     ${x.goc2?`<details class="tho"><summary class="lnk">Xem bài thô của kho để đối chiếu</summary><pre>${esc(x.goc2)}</pre></details>`:""}
-    ${types.length?`<div class="chips ktype" style="margin:6px 0 4px">${types.map(t=>`<button type="button" data-kt="${t}" class="${t===x.type?"on":""}">${t==="Toà CCMN"?"Tòa CCMN/CHDV":t}</button>`).join("")}</div>`:""}
+    ${types.length?`<div class="chips ktype" style="margin:6px 0 4px">${types.map(t=>`<button type="button" data-kt="${t}" class="${t===x.type?"on":""}">${t.replace("Toà","Tòa")}</button>`).join("")}</div>`:""}
     <label class="f"><span>Tiêu đề</span><input type="text" class="kt" value="${esc(boLap(x.t))}"></label>
     <div class="grid2"><label class="f"><span>Giá đăng (tỷ)</span><input type="number" step="0.1" class="kp" value="${esc(x.price)}"></label>
       ${inf.cat==="nhapho"?`<label class="f"><span>Số tầng</span><input type="text" inputmode="decimal" class="ktg" value="${esc(inf.floors??"")}"></label>`:""}
@@ -1397,7 +1397,7 @@ $("#copyAll").onclick = async () => {
   const t = MINE.filter(x=>!x.hidden && x.ma).map(x=>`${x.t} – ${x.price===""?"Thỏa thuận":String(x.price).replace(".",",")+(x.cat==="Cho thuê"?" tr/tháng":" tỷ")}\n${WEB}#can/${x.ma}`).join("\n\n");
   if(await copyText(t)) { $("#copyAll").textContent = "Đã copy ✓"; setTimeout(()=>$("#copyAll").textContent="🔗 Copy tất cả link", 2000); }
 };
-const MUC_WEB = [["Trang chủ",""],["Nhà phố","nha-pho"],["Hàng kín/F0/Bán gấp","nha-pho/hang-kin"],["Mặt phố","nha-pho/mat-pho"],["Nhà riêng","nha-pho/nha-rieng"],["Đất/C4","nha-pho/dat-c4"],["Biệt thự","nha-pho/biet-thu"],["Khách sạn","nha-pho/khach-san"],["Tòa CCMN/CHDV","nha-pho/toa-ccmn"],["Toà văn phòng","nha-pho/toa-van-phong"],["Liền kề","nha-pho/lien-ke"],["Cho thuê","cho-thue"],["Chung cư","chung-cu"],["Tập thể","tap-the"],["Ký gửi nhà đất","ky-gui"],["Tư vấn/Dịch vụ","dich-vu"]]
+const MUC_WEB = [["Trang chủ",""],["Nhà phố","nha-pho"],["Hàng kín/F0/Bán gấp","nha-pho/hang-kin"],["Mặt phố","nha-pho/mat-pho"],["Nhà riêng","nha-pho/nha-rieng"],["Tòa CCMN","nha-pho/toa-ccmn"],["Tòa văn phòng","nha-pho/toa-van-phong"],["Đất/C4","nha-pho/dat-c4"],["Liền kề","nha-pho/lien-ke"],["Biệt thự","nha-pho/biet-thu"],["Khách sạn","nha-pho/khach-san"],["Cho thuê","cho-thue"],["Chung cư","chung-cu"],["Tập thể","tap-the"],["Ký gửi nhà đất","ky-gui"],["Tư vấn/Dịch vụ","dich-vu"]]
   .concat(DISTS.map(d=>["Nhà phố "+d, "nha-pho/"+d.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z0-9]+/g,"-")]));
 $("#copyMuc").onclick = () => {
   $("#mucList").innerHTML = MUC_WEB.map(([l,h])=>`<div class="row" style="padding:7px 0"><div class="tx"><b>${l}</b><small>${WEB}${h?"#"+h:""}</small></div><button type="button" data-cp="${WEB}${h?"#"+h:""}">Copy</button></div>`).join("");
