@@ -32,7 +32,7 @@ const NUT_KIEU = `<div class="thanh-ds"><div class="kieu" role="group" aria-labe
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho, gonAnh } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
@@ -277,7 +277,8 @@ async function main() {
   }
   for (const x of ds) { ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
-  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
+  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const so = {}; ds.forEach(x => { so[x.id] = gonAnh(x); }); ghi('anh-the.json', JSON.stringify(so)); }   // ảnh của từng căn, để vuốt ngay trên thẻ
+  ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
   ghi('404.html', trang({ path: '404.html', title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
     body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('')}">Xem các căn đang bán →</a></p></section>
 <script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */

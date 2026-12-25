@@ -125,7 +125,12 @@ h3 { font-size: 1.08rem; }
 .xem-bang .card:hover { transform: none; background: var(--bg); }
 .xem-bang .card-img { grid-column: 1; grid-row: 1 / 3; width: 64px; border-radius: 8px; } .xem-bang .card-img::before { padding-top: 100%; }
 .xem-bang .ph-icon { width: 30px; height: 30px; }
-.xem-bang .tag { display: none; }
+.xem-bang .tag, .xem-bang .tag-so, .xem-bang .di-the { display: none; }
+/* Dạng thẻ: vuốt ảnh ngay trên thẻ */
+.o-the { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: block; } .xem-bang .o-the { transform: none; }
+.tag-so { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: .8rem; line-height: 1.3; padding: 3px 9px; border-radius: 999px; } .gap-anh ~ .tag-so { top: 50px; }
+.di-the { position: absolute; top: calc(50% - 20px); left: 8px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; font-size: 1.7rem; line-height: 36px; text-align: center; opacity: 0; transition: opacity .15s; user-select: none; } .di-the.sau { left: auto; right: 8px; } .card-img:hover .di-the { opacity: 1; } .di-the:hover { background: rgba(0,0,0,.75); }
+.card-img { -webkit-user-drag: none; user-select: none; }
 .xem-bang .card-body { display: contents; }
 .xem-bang .card-body h3 { grid-column: 2; grid-row: 1; align-self: end; margin: 0; font-size: 1rem; }
 .xem-bang .card-body h3 a::after { content: ""; position: absolute; inset: 0; }

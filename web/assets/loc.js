@@ -278,7 +278,7 @@
     if (coKet && L.length > 5) { const g = L.filter((l, i) => !i || !MOI_XEM.test(l.normalize('NFC'))); if (g.length >= 4) t = g.join('\n'); }
     return t;
   }
-  const chotBai = (bai, x) => { bai = boSoCan(bai); let t = chotMot(boViTri(boNghe(bai, x), x), x); for (let i = 0; i < 4; i++) { const n = chotMot(t, x); if (n === t) break; t = n; } return t; };
+  const chotBai = (bai, x) => { bai = boSoCan(suaChinhTa(bai)); let t = chotMot(boViTri(boNghe(bai, x), x), x); for (let i = 0; i < 4; i++) { const n = chotMot(t, x); if (n === t) break; t = n; } return t; };
   function chotMot(bai, x) {
     const goc = String(bai == null ? '' : bai); if (!goc.trim()) return goc; x = x || {};
     let L = PHOS().sua(goc.replace(/tỽ/g, 'tỷ').replace(/diện tích trên sổ (\d+(?:[.,]\d+)?)\s*(m²|m2) thực tế \(trên sổ (\d+(?:[.,]\d+)?)\s*(?:m²|m2)\)/giu, (m, a, d, b) => (m[0] === 'D' ? 'Diện' : 'diện') + ' tích trên sổ ' + b + d + ', sử dụng thực tế ' + a + d)
@@ -389,6 +389,16 @@
     const giu = conLai.filter(l => !l.replace(/\.\s*$/, '').toLowerCase().split(/,\s+/).every(v => v.split(' ').length <= 3 && noi.includes(v.trim())));
     return dauCong([td, tom.length >= 2 ? tom.join(', ').replace(/^./u, c => c.toUpperCase()) + '.' : '', dt, gia, ...tang, ...giu, ...(tom.length === 1 && !giu.length ? [tom[0].replace(/^./u, c => c.toUpperCase()) + '.'] : []), pl].filter(Boolean).join('\n'));
   }
+  const suaChinhTa = (() => {
+    const B = [
+      ['ngo(?=\\s+\\d)', 'ngõ'], ['ngach(?=\\s+\\d)', 'ngách'], ['hem(?=\\s+\\d)', 'hẻm'], ['pho(?=\\s+\\p{Lu}\\p{L}*[^\\x00-\\x7F])', 'phố'], ['nha(?=\\s+\\d+\\s*(?:m²|m2|tầng))', 'nhà'],
+      ['sâm uất', 'sầm uất'], ['khép kin', 'khép kín'], ['mỗi (?:tẩng|tàng)', 'mỗi tầng'], ['môi tầng', 'mỗi tầng'], ['tầng tủm', 'tầng tum'], ['đại hộc', 'đại học'], ['đong tiền', 'dòng tiền'], ['tho[ảả][iả]? mái', 'thoải mái'], ['gường', 'giường'], ['giừơng', 'giường'], ['vỉ hè', 'vỉa hè'], ['tông số', 'tổng số'], ['nhà năm trong', 'nhà nằm trong'], ['thửa đạt', 'thửa đất'], ['mặt phố(?=\\d+\\s*m)', 'mặt phố '], ['cấp(?=\\d)', 'cấp '],
+      ['sta(?:r)?lake', 'Starlake'], ['trum\\s*towen', 'Trump Tower'], ['time city', 'Times City'], ['ap+r+(?:t)?ment', 'Apartment'], ['matster', 'master'], ['phenikaa?', 'Phenikaa'], ['cx5', 'CX5'], ['vf3', 'VF3'],
+      ['duong noi bo cua khu', 'đường nội bộ của khu'], ['khang trang, rong rai va co ham de xe rieng', 'khang trang, rộng rãi và có hầm để xe riêng'], ['an sinh dinh cao', 'an ninh tốt'], ['co bao ve truc', 'có bảo vệ trực'], ['nha co cay coi thoang mat', 'nhà có cây cối thoáng mát'], ['thang may nhap khau', 'thang máy nhập khẩu'], ['va ham de xe', 'và hầm để xe'], ['chu nha tang lai noi thot', 'chủ nhà tặng lại nội thất'], ['co ban lien tuong', 'cơ bản liền tường'],
+    ].map(([a, b]) => [new RegExp('(?<!\\p{L})' + a + '(?!\\p{Ll})', 'giu'), b]);
+    return (chu) => { const goc = String(chu == null ? '' : chu), n = goc.normalize('NFC'); let t = n.replace(/(?<!\p{L})(?:rất|tuyệt) phẩm\s+(\p{L})/giu, (m, c) => /^\p{Lu}/u.test(m) ? c.toUpperCase() : c).replace(/[\u200B\u2060\uFEFF]/g, '').replace(/ა/g, 'a').replace(/,\s*:\s*(?=\d)/g, ', ').replace(/^([+-])[ \t]{2,}/gmu, '$1 ');
+      for (const [re, b] of B) t = t.replace(re, (m) => /^\p{Lu}/u.test(b) ? b : m.length > 1 && m === m.toUpperCase() && /\p{L}{2}/u.test(m) ? b.toUpperCase() : /^\p{Lu}/u.test(m) ? b[0].toUpperCase() + b.slice(1) : b); return t === n ? goc : t; };
+  })();
   const { boSoCan, conSoCan } = (() => {
     const DV = '(?![\\p{L}\\d²³]|[.,/]\\d|\\s*[-–]\\s*\\d+(?:[.,]\\d+)?\\s*(?:m|tỷ|tr)|\\s*(?:m²|m2|m(?!\\p{L})|mét|%|tỷ|tỉ|triệu|tr(?!\\p{L})|nghìn|phòng|pn(?!\\p{L})|p(?!\\p{L})|n(?!\\p{L})|ngủ|vệ sinh|vs(?!\\p{L})|wc|tầng|căn|hộ|nhà|mặt|thoáng|người|khách|phút|năm|tháng|ngày|bước|xe|thang|sao|ô tô|oto|view|lô|sổ|chủ))';
     const TOA = '\\s*[,.–—-]?\\s*(?:thuộc\\s+|tại\\s+|ở\\s+|nằm\\s+(?:tại|ở|trong)\\s+|của\\s+)?(?:tòa|toà|tháp|block|chung cư|cc(?!\\p{L})|kđt|khu|dự án|tập thể|tt(?!\\p{L})|nhà\\s+\\p{L}?\\d|(?:CT|N|T|HH|VP|OCT|A|B|C|D|S|R|V|K)\\d)';
@@ -413,7 +423,7 @@
     const boSoCan = (chu) => { const goc = String(chu == null ? '' : chu); let dau = true; return goc.split(/\r?\n/).map(l => { if (!l.trim()) return l; const n = l.normalize('NFC'), t = dong(n, dau); dau = false; return t === n ? l : t; }).filter(l => l !== null).join('\n'); };
     return { boSoCan, conSoCan: (chu) => boSoCan(chu) !== String(chu == null ? '' : chu) };
   })();
-  function sach(chu) { return boTenKhu(sachGoc(quyUoc(boSoCan(boIcon(chu))))); }
+  function sach(chu) { return boTenKhu(sachGoc(quyUoc(boSoCan(suaChinhTa(boIcon(chu)))))); }
   function sachGoc(chu) {
     const goc = String(chu == null ? '' : chu); if (!goc.trim()) return goc;
     let dau = true, bo = false;
@@ -421,7 +431,7 @@
     return bo ? ra.replace(/\n{3,}/g, '\n\n').trim() : ra;
   }
   const laNoiBo = (dong) => sachDong(String(dong || '').normalize('NFC'), false) === null;
-  const api = { sach, boNghe, conNghe, boViTri, conViTri, laMatPho, nghiemTuc, haiDT, docSoTT, boIcon, dauCong, chuanChu, boSoChu, chotBai, locCuoi, boNhanKieu, loGocTen, khuon, diemManh, theoNgo, laBaGac, quyUoc, laNoiBo, laTapThe, boTenKhu, boSoCan, conSoCan };
+  const api = { sach, boNghe, conNghe, boViTri, conViTri, laMatPho, nghiemTuc, haiDT, docSoTT, boIcon, dauCong, chuanChu, boSoChu, chotBai, locCuoi, boNhanKieu, loGocTen, khuon, diemManh, theoNgo, laBaGac, quyUoc, laNoiBo, laTapThe, boTenKhu, boSoCan, conSoCan, suaChinhTa };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.LocBai = api;
 })(typeof window === 'object' ? window : this);
 
@@ -582,7 +592,7 @@ const hoa = s => s.replace(/^([^\p{L}\d]*)(\p{Ll})/u, (_, a, c) => a + c.toUpper
 window.LOC_TIN = {
   khuon: L.khuon, boNghe: L.boNghe, boViTri: L.boViTri, theoNgo: L.theoNgo, laBaGac: L.laBaGac, chuanChu: L.chuanChu, tenPho: window.TenPho.sua, loGocTen: L.loGocTen, gonTen: window.TieuDe.gonTieuDe, tenToa: window.TenToa, kieuNha: window.KieuNha, docPhong: (s, canHo) => window.TieuDe.chuPhong(window.TieuDe.docPhong(s, canHo)),
   ten(t, cat) {
-    t = lap(suaGo(t).trim()); if (cat === 'chungcu' || cat === 'tapthe') t = L.boSoCan(t);
+    t = lap(L.suaChinhTa(suaGo(t)).trim()); if (cat === 'chungcu' || cat === 'tapthe') t = L.boSoCan(t);
     if (cat === 'tapthe') { t = L.boTenKhu(t, true).replace(/^(?:căn hộ\s+)?tập thể\s*/iu, '').trim(); return ('Tập thể ' + t).trim(); }
     if (cat === 'chungcu') { const r = t.replace(/^(?:căn hộ|chung cư)\s*/iu, '').replace(/\s*chung cư\s+\d*\s*/iu, ' ').trim(); return r ? 'Căn hộ ' + r : 'Căn hộ chung cư'; }
     return t;
