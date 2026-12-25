@@ -150,7 +150,7 @@ function tuBang(ds) {
     x.nguon = g; x.h = h;
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
-    x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim(); if (x.cat === 'nhapho') x.bai = BO.tenPho(x.bai);   // tên phố đúng cả ở dòng giới thiệu khi chia sẻ link, trên Google
+    x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim(); if (x.cat === 'nhapho') x.bai = BO.boNghe(BO.tenPho(x.bai), x);   // nhà mặt phố không ghi rõ nghề đang kinh doanh (25/12); tên phố đúng cả ở dòng giới thiệu khi chia sẻ link, trên Google
     // 🏢 chung cư: tiêu đề có tên toà "Căn hộ Tòa B - 283 Khương Trung" (người dùng chốt 24/12, app\mo-dun\ten-toa.js)
     if (x.cat === 'chungcu') { const k = BO.tenToa.BANG[x.id] && BO.tenToa.web(BO.tenToa.tim(x.id)); if (k) x.t = k; if (k || /\d|Tòa|Tháp/.test(x.t)) x.bai = x.bai.replace(/^Bán căn hộ[^\n]*/u, 'Bán ' + x.t.replace(/^Căn hộ/, 'căn hộ chung cư') + ', ' + x.d); }
     { const n = /sửa (?:lại )?thành (\d) phòng ngủ/iu.exec(x.bai); if (n) x.bai = x.bai.replace(/^(\+ Diện tích[^\n]*?)\d phòng ngủ/mu, '$1' + n[1] + ' phòng ngủ'); }   // chủ đã sửa số phòng: dòng diện tích ghi số phòng hiện tại
