@@ -671,7 +671,7 @@ async function bamMk(mk, sdt){
 function vaoTrang(){
   $("#lockView").hidden = true; $("#appView").hidden = false; $("#bar").hidden = false;
   api({action:"khoGetSettings"}).then(s=>{ if(s.ok){ badge(s.pending); cnBadge(s.capNhat); } }).catch(()=>{});
-  moMaTuLink();
+  moMaTuLink(); goiApp();
 }
 function nhanPhien(t){ PHIEN = t; PIN = ""; store.set("hh_phien", t); store.set("hh_tk","1"); store.del("hh_pin"); $("#pin").value = ""; $("#tkMo").hidden = false; $$(".lk input[type=password]").forEach(i=>i.value=""); }
 const dangLam = async (f, bao, viec) => { const n = f.querySelector("button.btn"); if(n.disabled) return; n.disabled = true; try{ await viec(); }catch(e){ bao(loiMang(e)); } n.disabled = false; };
@@ -958,7 +958,7 @@ $("#send").onclick = async () => {
       : await api({action:"post", data, images:IMGS.map(i=>i.src)});
     if(!j.ok) throw new Error(j.error||"Đăng chưa được.");
     $("#prog i").style.width = "100%";
-    msg(EDIT ? "Đã lưu thay đổi. Khoảng 2 phút nữa web cập nhật." : `Đã đăng (${j.images} ảnh)${j.ma?` · Mã căn ${j.ma}`:""}. Khoảng 2 phút nữa bài hiện trên website.`, "ok");
+    msg(EDIT ? "Đã lưu thay đổi. Khoảng 2 phút nữa web cập nhật." : `Đã đăng (${j.images} ảnh)${j.ma?` · Mã căn ${j.ma}`:""}. Khoảng 2 phút nữa bài hiện trên website.` + baoApp(j.ma), "ok");
     resetForm();
   }catch(e){ msg(e.message==="Failed to fetch" ? "Mất kết nối, bấm Đăng lại." : e.message, "err"); }
   finally{ clearInterval(tick); $("#send").disabled = false; setTimeout(()=>{ $("#prog").hidden = true; $("#prog i").style.width = "0"; }, 1500); }
@@ -967,7 +967,7 @@ let confirmNoImg = false;
 function resetForm(){
   ["t","price","area","floors","front","cdt","addr","rooms","lvl","desc","bai"].forEach(id=>$("#"+id).value="");
   $("#xm").checked = false; Object.assign(F,{type:"",d:"",legal:"",feats:[],gap:[],tang:"",ht:""}); IMGS = []; ANHBO = []; ANHLOI = ""; $("#anhTay").checked = false; baiMsg(""); confirmNoImg = false; drawThumbs(); veAnh(); paint();
-  EDIT = null; $("#editBar").hidden = true; $("#send").textContent = "Đăng lên website";
+  EDIT = null; APP = null; $("#editBar").hidden = true; $("#send").textContent = "Đăng lên website";
   Object.assign(GEN,{src:null,info:null,hist:[],i:-1,n:0}); veGen();
   scrollTo({top:0,behavior:"smooth"});
 }
@@ -992,6 +992,32 @@ async function editPost(src, id){
   }catch(e){ $("#editTxt").textContent = "Không tải được bài: " + e.message; }
 }
 $("#editCancel").onclick = () => { resetForm(); msg(""); };
+
+/* ---------- 🌐 bài gửi từ app FB A-Z (25/12): app mở trang này (#tu-app), điền sẵn bài + ảnh, NGƯỜI DÙNG xem lại rồi tự bấm Đăng ---------- */
+// chỉ nhận từ đúng cửa sổ đã mở trang này, và app phải chạy ở máy mình / mạng nhà / Tailscale
+let APP = null;   // { nguon, goc, id }
+const NHA_APP = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d+){2}|[\w-]+(\.[\w-]+)*\.ts\.net)(:\d+)?$/;
+function goiApp(){ if(location.hash!=="#tu-app") return; history.replaceState(null, "", location.pathname); if(!window.opener) return msg("Chưa nhận được bài từ app. Mở app bằng trình duyệt trên máy tính rồi bấm Gửi lên web lại.", "err"); opener.postMessage({hh:"san-sang"}, "*"); }
+addEventListener("message", async e => {
+  if(!e.data || e.source!==window.opener || !NHA_APP.test(e.origin)) return;
+  if(e.data.hh==="da-noi" && APP && APP.id===e.data.id){ APP = null; return; }
+  if(e.data.hh!=="bai" || !e.data.bai || !(PIN||PHIEN) || EDIT) return;
+  const d = e.data.bai, chu = v => typeof v==="string" ? v : "", so = v => typeof v==="number" && v>0 ? v : "";
+  showView("new"); resetForm(); APP = {nguon:e.source, goc:e.origin, id:String(e.data.id||"")};
+  F.cat = CATS.some(c=>c[0]===d.cat) ? d.cat : "Nhà phố"; layout();
+  F.type = (TYPES[F.cat]||[]).includes(d.type) ? d.type : ""; F.d = DISTS.includes(d.d) ? d.d : ""; F.legal = LEGAL.includes(d.legal) ? d.legal : ""; F.gap = GAP.filter(v=>(Array.isArray(d.gap)?d.gap:[]).includes(v));
+  ["t","rooms","bai"].forEach(k=>$("#"+k).value = chu(d[k])); ["price","area","floors","front"].forEach(k=>$("#"+k).value = so(d[k]));
+  layout();
+  const thieu = [["tiêu đề",d.t],["quận",F.d],["loại nhà",F.type||!TYPES[F.cat]],["giá",so(d.price)],["diện tích",so(d.area)]].filter(x=>!x[1]).map(x=>x[0]);
+  msg("Bài từ app đã điền sẵn." + (thieu.length ? " Còn thiếu: " + thieu.join(", ") + "." : "") + " Xem lại từng ô rồi bấm Đăng.", thieu.length ? "err" : "ok");
+  const tep = (Array.isArray(e.data.anh)?e.data.anh:[]).filter(b=>b instanceof Blob && /^image\//.test(b.type)).slice(0,12), o = tep.map(()=>({src:""})); IMGS.push(...o); drawThumbs();
+  for(let k=0;k<tep.length;k++){ try{ o[k].src = await processImage(tep[k]); }catch(err){ const i = IMGS.indexOf(o[k]); if(i>=0) IMGS.splice(i,1); } drawThumbs(); }
+  if(tep.length) kiemAnhForm();
+});
+function baoApp(ma){   // báo mã căn về app để app nối bài, không lấy lại thành bài thứ hai
+  if(!APP) return ""; const a = APP; if(!ma || !a.nguon || a.nguon.closed){ APP = null; return " ⚠ App đã đóng nên chưa nối được bài: app có thể lấy tin này về thành bài thứ hai."; }
+  a.nguon.postMessage({hh:"da-dang", id:a.id, ma}, a.goc); return " Đã báo mã căn về app.";
+}
 
 /* ---------- DUYỆT KHO ---------- */
 let KS = null;
