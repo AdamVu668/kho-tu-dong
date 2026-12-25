@@ -267,7 +267,6 @@ function thanTin(x, ds) {
       <div class="price-row"><span class="price big">${giaTxt(x)}</span>${giaM2(x) ? `<span class="ppm">≈ ${giaM2(x)}</span>` : ''}</div>
       <h2>Thông tin chính</h2>
       <table class="facts">${bang.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
-      ${x.feats && x.feats.length ? `<ul class="chips">${x.feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       <h2>Mô tả</h2>
       <div class="desc">${moTa.map((l, i) => `<p>${esc(i ? (/^-\s*(?:tầng|tum|hầm|trệt|sân thượng)/iu.test(l) ? '- ' : '+ ') + l.replace(/^[\s+•*–-]+/, '') : l)}</p>`).join('')}</div>
       <h2>Vị trí</h2>
@@ -277,7 +276,7 @@ function thanTin(x, ds) {
     </div>
     <aside class="side">
       <div class="side-box">
-        ${cfg.hotline ? `<a class="btn btn-primary btn-block" href="${telHref(cfg.hotline)}">📞 Gọi ${esc(cfg.hotline)}</a>` : ''}
+        ${cfg.hotline ? `<a class="btn btn-primary btn-block" href="${telHref(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i>Gọi ${esc(cfg.hotline)}</a>` : ''}
         ${cfg.zalo ? `<a class="btn btn-zalo btn-block" href="${zaloHref(cfg.zalo)}">Nhắn Zalo</a>` : ''}
         ${formLienHe(x.t + ' (' + x.id + ')')}
       </div>

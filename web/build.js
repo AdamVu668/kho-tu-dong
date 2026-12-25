@@ -53,7 +53,7 @@ async function docTin() {
 const DAU_TRANG = `<script>(function(){var cham=0,ve=function(){if(!cham&&(window.scrollY||window.pageYOffset)>0)scrollTo(0,0)},thoi=function(){cham=1};try{history.scrollRestoration='manual'}catch(e){}['touchstart','pointerdown','wheel','keydown'].forEach(function(n){addEventListener(n,thoi,{passive:true,capture:true})});['scroll','DOMContentLoaded','load','pageshow'].forEach(function(n){addEventListener(n,ve,{passive:true})});ve()})();</script>`;
 function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '', nc }) {
   const canon = SITE ? SITE + url(p) : '';
-  const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}">📞 ${esc(cfg.hotline)}</a>`,
+  const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i>${esc(cfg.hotline)}</a>`,
     cfg.zalo && `<a class="btn btn-zalo" href="${zaloHref(cfg.zalo)}">Zalo</a>`].filter(Boolean).join('');
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -108,7 +108,7 @@ ${body}
   </div>
   <div class="wrap copy">© ${new Date().getFullYear()} ${esc(cfg.name)}. Để nắm bắt các thông tin trên Website chuẩn nhất tới hiện tại xin vui lòng liên hệ ${cfg.hotline ? `<a href="${telHref(cfg.hotline)}">Hotline</a>` : 'Hotline'} để xác nhận tình trạng và giá mới nhất.</div>
 </footer>
-<div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}">📞</a>` : ''}</div>
+<div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i></a>` : ''}</div>
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
 <script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
@@ -226,7 +226,7 @@ function trangLienHe() {
 <p>Cần tìm nhà theo tài chính, hẹn xem nhà hay muốn ký gửi bán – để lại thông tin, chúng tôi sẽ gọi lại.</p></div></section>
 <section class="wrap contact">
   <div class="contact-info">
-    ${cfg.hotline ? `<p class="big-line">📞 <a href="${telHref(cfg.hotline)}">${esc(cfg.hotline)}</a></p>` : ''}
+    ${cfg.hotline ? `<p class="big-line"><i class="ic-goi" aria-hidden="true"></i><a href="${telHref(cfg.hotline)}">${esc(cfg.hotline)}</a></p>` : ''}
     ${cfg.zalo ? `<p class="big-line">💬 <a href="${zaloHref(cfg.zalo)}">Zalo ${esc(cfg.zalo)}</a></p>` : ''}
     ${cfg.email ? `<p>✉️ <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></p>` : ''}
     <p>📍 ${esc(cfg.diaChi || 'Hà Nội')}</p>
