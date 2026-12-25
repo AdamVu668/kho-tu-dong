@@ -31,7 +31,7 @@
 @media (min-width: 861px) { .nc-hang { margin-bottom: 11px; } .nc-chip button { min-height: 40px; } }
 /* gõ giá từ … đến …; chữ 16px để iPhone không tự phóng to */
 .nc-go { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; } .nc-go input { flex: 1; min-width: 0; width: 60px; min-height: 42px; padding: 0 10px; border: 1px solid #cfd6db; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; text-align: center; } .nc-go input:focus { outline: 2px solid var(--brand); outline-offset: 0; } .nc-loi { display: block; margin-top: 6px; color: #b3261e; } .nc-loi[hidden] { display: none; }
-.nc-mo { width: 100%; min-height: 40px; margin-top: 7px; border: 1px dashed #b9c4ca; border-radius: 10px; background: none; color: var(--brand); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; } #nc-quan { margin-top: 7px; } #nc-quan[hidden] { display: none; }
+.nc-chip button[data-nc=quan][data-v=""] { grid-column: span 3; }   /* 1 ô dài + 13 quận vừa khít 4 cột */
 /* từng nhóm: tiêu đề bên trái, Sắp xếp bên phải; 8 căn một trang */
 .nc-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; } .nc-hd > div:first-child { min-width: 0; } .nc-nhom .nc-hd p { margin: 2px 0 0; } .nc-hd .o-xep { flex: none; } .nc-hd [data-xep-mo] { min-height: 44px; } .nc-ds { touch-action: pan-y pinch-zoom; align-items: stretch; }
 @media (max-width: 860px) { .nc-dau { position: sticky; top: var(--dau, 97px); z-index: 12; margin: 0 -16px; padding: 6px 16px; background: var(--bg); border-bottom: 1px solid var(--line); } .nc-dau h1 { font-size: 1.15rem; } .nc-nhom h3 { font-size: 1.08rem; } .nc-luoi { padding-top: 12px; } }
