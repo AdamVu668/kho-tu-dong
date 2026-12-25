@@ -139,6 +139,12 @@
       if (link !== location.pathname + location.search || (history.state || {}).hien !== soHien) try { history.replaceState(Object.assign({}, history.state, { hien: soHien }), '', link); } catch (e) { /* iPhone chặn khi đổi link quá 100 lần trong 30 giây */ }
     };
 
+    // bảng mở ra luôn thấy đủ (người dùng báo 25/12): dưới ô đủ chỗ thì mở xuống, không thì mở lên; cả hai đều chật thì cuộn trang, chật nữa thì cuộn trong bảng
+    var datBang = function (n, b) {
+      b.classList.remove('len'); b.style.maxHeight = ''; var can = b.offsetHeight + 12, cho = function () { var r = n.getBoundingClientRect(), t = $('.top').getBoundingClientRect(), k = window.visualViewport; return [(k ? k.height : innerHeight) - r.bottom, r.top - Math.max(0, t.bottom)]; }, c = cho();
+      if (c[0] < can && c[1] < can) { window.scrollBy(0, Math.min(can - c[0], Math.max(0, c[1]))); c = cho(); }
+      var to = Math.max(c[0], c[1]); b.classList.toggle('len', c[0] < can && c[1] > c[0]); if (to < can) b.style.maxHeight = Math.max(140, to - 12) + 'px';
+    };
     /* ô tìm: danh sách tên phố, tên tòa xếp theo chữ cái; chọn là ra đúng phố, tòa đó; ✕ xoá nhanh */
     var nutXoa = function (o) { $('[data-tim-xoa]', o).hidden = !$('input', o).value; };
     var dongTim = function () { $$('[data-tim-ds]').forEach(function (d) { d.hidden = true; }); $$('[data-o-tim] input').forEach(function (i) { i.setAttribute('aria-expanded', 'false'); }); };
@@ -148,7 +154,7 @@
       var ks = Object.keys(ten).filter(function (k) { return go.every(function (w) { return ('-' + k).indexOf('-' + w) >= 0; }); }).sort(function (a, b) { return ten[a].localeCompare(ten[b], 'vi', { numeric: true }); });
       if (loc && (!go.length || !ks.length)) return dongTim();
       dongTim(); d.textContent = ''; ks.forEach(function (k) { var b = document.createElement('button'), n = document.createElement('i'); b.type = 'button'; b.dataset.pho = k; b.textContent = ten[k]; n.textContent = dem[k] + ' căn'; b.appendChild(n); d.appendChild(b); });
-      if (!ks.length) d.innerHTML = '<p>Chưa có căn nào.</p>'; d.scrollTop = 0; d.hidden = false; i.setAttribute('aria-expanded', 'true');
+      if (!ks.length) d.innerHTML = '<p>Chưa có căn nào.</p>'; d.scrollTop = 0; d.hidden = false; i.setAttribute('aria-expanded', 'true'); if (!loc) datBang(i, d);
     };
     $$('[data-o-tim]').forEach(function (o) {
       var i = $('input', o), trong = form.contains(o);
@@ -184,7 +190,9 @@
 
     // điện thoại: bộ lọc gập lại để khách thấy nhà ngay, bấm nút mới mở
     var moLoc = function (mo) { list.classList.toggle('mo-loc', mo); nutLoc.setAttribute('aria-expanded', String(mo)); };
-    var moGia = function (mo) { $('[data-gia-bang]', form).hidden = !mo; $('[data-gia-mo]', form).setAttribute('aria-expanded', String(mo)); };
+    var moGia = function (mo) { var b = $('[data-gia-bang]', form), n = $('[data-gia-mo]', form); b.hidden = !mo; n.setAttribute('aria-expanded', String(mo)); if (mo) datBang(n, b); };
+    document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.fld-gia') && !$('[data-gia-bang]', form).hidden) moGia(false); });
+    form.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('[data-gia-bang]', form).hidden) { e.stopPropagation(); moGia(false); $('[data-gia-mo]', form).focus(); } });
     nutLoc.addEventListener('click', function () { moLoc(!list.classList.contains('mo-loc')); });
     var locMoi = function () { soHien = MOT; apply(); };
     oCon.addEventListener('click', function (e) {
@@ -264,6 +272,7 @@
       vung.addEventListener('click', function (e) {
         if (daKeo) { daKeo = false; e.preventDefault(); return; }
         var b = e.target.closest('button');
+        if (b && b.hasAttribute('data-tin-anh')) return;   // nút ⓘ: xử lý riêng, không phóng to ảnh
         if (b && b.dataset.di) return chuyen(+b.dataset.di);
         if (b && b.hasAttribute('data-dong')) return void history.back();
         if (b && nho.indexOf(b) >= 0) { var d = lech(nho.indexOf(b), 0); if (d) { if (Math.abs(d) > 1) o.forEach(function (x) { x._d = null; }); di(d); } return; }
@@ -276,6 +285,10 @@
     dat(0, 0); var truoc = function () { tai(1); tai(-1); }; if (n > 1) { if (document.readyState === 'complete') truoc(); else addEventListener('load', truoc); }
   }
   boAnh($('[data-gallery]'));
+  // ⓘ trên ảnh: hiện, ẩn dòng chú thích và nguồn ảnh minh họa
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tin-anh]'), kh = b && b.closest('[data-gallery]'); if (!kh) return; var t = $('[data-anh-tin]', kh); t.hidden = !t.hidden; $('.g-tin', kh).setAttribute('aria-expanded', String(!t.hidden)); if (t.hidden) $('.g-tin', kh).focus({ preventScroll: true });
+  });
   addEventListener('popstate', function () { var k = $('.gallery.toan'); if (k) k._dong(); });
   addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('.gallery.toan')) history.back(); });
 

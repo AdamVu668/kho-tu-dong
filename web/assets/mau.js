@@ -44,7 +44,7 @@ function anhMatPho(x) {
   return k ? [url('anh-tuyen-pho/' + MAT_PHO[k] + '.jpg')] : [];
 }
 // 🛣 ẢNH TUYẾN PHỐ KIỂU 2 (người dùng duyệt 25/12): ảnh Mapillary chụp dọc phố, AI chỉnh nắng, xoá chữ biển. Dùng cho MỌI nhà phố, tập thể cùng phố, cùng quận: mỗi căn 1 tấm, xếp SAU ảnh thật, căn 0 ảnh thì đứng đầu.
-// 'Phố|Quận': 'tệp người-chụp năm mã-ảnh'. Giấy phép CC BY-SA 4.0: BẮT BUỘC giữ dòng ghi nguồn dưới ảnh (nguonPho). Máy ghi bằng cong-cu/web-hoang-hiep/anh-tuyen-pho/kieu-2/xuat-web.js, đừng sửa tay
+// 'Phố|Quận': 'tệp người-chụp năm mã-ảnh', một phố nhiều ảnh thì nối bằng '; ' (người dùng chốt 25/12: các căn cùng phố không dùng trùng ảnh, xem chiaPho). Giấy phép CC BY-SA 4.0: BẮT BUỘC giữ dòng ghi nguồn dưới ảnh (nguonPho). Máy ghi bằng cong-cu/web-hoang-hiep/anh-tuyen-pho/kieu-2/xuat-web.js, đừng sửa tay
 // ML-DAU
 const ML = {
   'Xuân Đỉnh|Bắc Từ Liêm': 'ml-xuan-dinh-bac-tu-liem bemaps_hn_kien 2023 3253004594990888',
@@ -86,8 +86,9 @@ const ML = {
   'Yên Hòa|Cầu Giấy': 'ml-yen-hoa-cau-giay bemaps2_hn 2023 2001896613515823' };
 // ML-CUOI
 const phoML = (x) => { if (x.cat === 'chungcu') return ''; const t = slug(x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
-const anhML = (x) => { const k = phoML(x); return k ? [url('anh-tuyen-pho/' + ML[k].split(' ')[0] + '.jpg')] : []; };
-const nguonPho = (a) => { const v = Object.values(ML).map(v => v.split(' ')).find(v => a.endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh sáng và xoá chữ trên biển.` : ''; };
+const anhML = (x) => { const k = phoML(x), L = k ? ML[k].split('; ') : []; return k ? [url('anh-tuyen-pho/' + L[(x.mlSo || 0) % L.length].split(' ')[0] + '.jpg')] : []; };
+const chiaPho = (ds) => { const n = {}; for (const x of ds.slice().sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) { const k = phoML(x); if (k) { x.mlSo = n[k] || 0; n[k] = x.mlSo + 1; } } return ds; };   // căn đăng trước lấy ảnh 1, căn sau lấy ảnh 2, 3…; căn mới vào không làm đổi ảnh căn cũ
+const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh sáng và xoá chữ trên biển.` : ''; };
 const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-|ml-)/.test(a);
 const nhanMH = (a) => laAnhPho(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
@@ -144,13 +145,13 @@ const GAP = ['Hàng kín/F0', 'Bán gấp'];
 // nhãn nền đỏ, mỗi căn một nhãn, ưu tiên Bán gấp. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
 const nhanGap = (x, c = '') => (x.gap || []).length ? `<span class="gap${c}${x.gap.includes('Bán gấp') ? ' gap-ban' : ''}">${x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0]}</span>` : '';
 function tuBang(ds) {
-  return ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
+  return chiaPho(ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
       ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f) && !HT.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
     x.nguon = g; x.h = h;
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
-    x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim(); if (x.cat === 'nhapho') x.bai = BO.boNghe(BO.tenPho(x.bai), x);   // nhà mặt phố không ghi rõ nghề đang kinh doanh (25/12); tên phố đúng cả ở dòng giới thiệu khi chia sẻ link, trên Google
+    x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim(); if (x.cat === 'nhapho') x.bai = BO.boNghe(BO.tenPho(x.bai), x); x.bai = BO.boViTri(x.bai, x);   // nhà mặt phố không ghi rõ nghề đang kinh doanh (25/12); tên phố đúng cả ở dòng giới thiệu khi chia sẻ link, trên Google
     // 🏢 chung cư: tiêu đề có tên toà "Căn hộ Tòa B - 283 Khương Trung" (người dùng chốt 24/12, app\mo-dun\ten-toa.js)
     if (x.cat === 'chungcu') { const k = BO.tenToa.BANG[x.id] && BO.tenToa.web(BO.tenToa.tim(x.id)); if (k) x.t = k; if (k || /\d|Tòa|Tháp/.test(x.t)) x.bai = x.bai.replace(/^Bán căn hộ[^\n]*/u, 'Bán ' + x.t.replace(/^Căn hộ/, 'căn hộ chung cư') + ', ' + x.d); }
     { const n = /sửa (?:lại )?thành (\d) phòng ngủ/iu.exec(x.bai); if (n) x.bai = x.bai.replace(/^(\+ Diện tích[^\n]*?)\d phòng ngủ/mu, '$1' + n[1] + ' phòng ngủ'); }   // chủ đã sửa số phòng: dòng diện tích ghi số phòng hiện tại
@@ -164,7 +165,7 @@ function tuBang(ds) {
     x.t = BO.kieuNha.hien(x.t, x.ro); { const L = BO.kieuNha.than(x.bai, x.ro).split('\n'); L[0] = BO.kieuNha.hien(L[0], x.ro); x.bai = L.join('\n'); }   // ghi rõ "Tòa CCMN" hay "Tòa CHDV" (người dùng chốt 24/12), link giữ như cũ
     x.con = nhomCon(x, x.nguon); x.pho = tenTim(x); delete x.nguon;
     return x;
-  }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []);
+  }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []));
 }
 // Một nhà có 2 mã trên kho thì web chỉ hiện 1 lần: cùng loại, tên, quận, diện tích, số tầng, giá, mặt tiền gần bằng nhau VÀ bài viết giống nhau từ 80%.
 // Chung cư không gộp (cùng toà hay có nhiều căn y hệt nhau). Giữ thông tin tin có mặt tiền to hơn, bộ ảnh nhiều hơn; mã kia ghi vào x.trung để link cũ vẫn mở được.
@@ -239,9 +240,9 @@ function thanTin(x, ds) {
 <section class="wrap detail">
   <nav class="crumb"><button type="button" class="lui" data-lui>‹ Quay lại</button><a href="${url('')}">Trang chủ</a> › <a href="${url('khu-vuc/' + slug(x.d) + '/')}">${esc(x.d)}</a> › ${esc(x.t)}</nav>
   <div class="gallery ph-${esc(x.cat)}" data-gallery>
-    <div class="khung" data-khung tabindex="0" role="group" aria-label="Ảnh căn nhà, vuốt sang trái phải để xem">${hinh.map(([a, nho, mh], i) => `<div class="o-anh"${i ? ' hidden' : ''}><img class="nen" ${i ? 'data-src' : 'src'}="${esc(nho)}" alt="" aria-hidden="true" referrerpolicy="no-referrer" draggable="false"><img class="g-main" ${i ? 'data-src' : 'src'}="${esc(a)}" alt="${esc(mh ? nhanMH(a) : x.t + ', ảnh ' + (i + 1))}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}</div>`).join('')}${hinh.length > 1 ? `<button type="button" class="g-di" data-di="-1" aria-label="Ảnh trước">‹</button><button type="button" class="g-di sau" data-di="1" aria-label="Ảnh sau">›</button><span class="g-so" data-so aria-live="polite">1 / ${hinh.length}</span>` : ''}<button type="button" class="g-dong" data-dong aria-label="Đóng ảnh">✕</button></div>
+    <div class="khung" data-khung tabindex="0" role="group" aria-label="Ảnh căn nhà, vuốt sang trái phải để xem">${hinh.map(([a, nho, mh], i) => `<div class="o-anh"${i ? ' hidden' : ''}><img class="nen" ${i ? 'data-src' : 'src'}="${esc(nho)}" alt="" aria-hidden="true" referrerpolicy="no-referrer" draggable="false"><img class="g-main" ${i ? 'data-src' : 'src'}="${esc(a)}" alt="${esc(mh ? nhanMH(a) : x.t + ', ảnh ' + (i + 1))}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}</div>`).join('')}${hinh.length > 1 ? `<button type="button" class="g-di" data-di="-1" aria-label="Ảnh trước">‹</button><button type="button" class="g-di sau" data-di="1" aria-label="Ảnh sau">›</button><span class="g-so" data-so aria-live="polite">1 / ${hinh.length}</span>` : ''}${hinh.some(h => h[2]) ? '<button type="button" class="g-tin" data-tin-anh aria-expanded="false" aria-controls="anh-tin" aria-label="Chú thích, nguồn ảnh minh họa"></button>' : ''}<button type="button" class="g-dong" data-dong aria-label="Đóng ảnh">✕</button></div>
+    ${hinh.some(h => h[2]) ? `<div class="anh-tin" id="anh-tin" data-anh-tin hidden><p class="mh-note">${hinh.some(h => laAnhPho(h[0])) ? 'Ảnh tuyến phố minh họa là ảnh thật chụp ở phố này, không phải ngõ của căn nhà. ' : ''}${hinh.some(h => h[2] && !laAnhPho(h[0])) ? 'Ảnh có chữ “Ảnh minh họa” chỉ để tham khảo, không phải ảnh chụp căn này. ' : ''}${hinh.some(h => /mp-son-tay/.test(h[0])) ? 'Ảnh phố Sơn Tây đã chỉnh sửa từ ảnh của Phan Minh Tuấn, <a href="https://commons.wikimedia.org/wiki/File:Ph%E1%BB%91_S%C6%A1n_T%C3%A2y,_H%C3%A0_N%E1%BB%99i_001.JPG" rel="nofollow noopener" target="_blank">Wikimedia Commons</a>, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>. ' : ''} Anh chị liên hệ để xem nhà thực tế.</p>${hinh.map(h => h[2] ? nguonPho(h[0]) : '').filter(Boolean).slice(0, 1).map(n => `<p class="nguon-anh">${n}</p>`).join('')}<button type="button" data-tin-anh aria-label="Đóng chú thích">✕</button></div>` : ''}
     ${hinh.length > 1 ? `<div class="thumbs" data-dai>${hinh.map(([a, nho, mh], i) => `<button type="button" data-src="${esc(a)}"${mh ? ` data-mh="${nhanMH(a)}"` : ''} aria-label="${mh ? nhanMH(a) : 'Ảnh ' + (i + 1)}"><img src="${esc(nho)}" alt="" referrerpolicy="no-referrer" draggable="false"></button>`).join('')}</div>` : ''}
-    ${hinh.some(h => h[2]) ? `<p class="mh-note">${hinh.some(h => laAnhPho(h[0])) ? 'Ảnh tuyến phố minh họa là ảnh thật chụp ở phố này, không phải ngõ của căn nhà. ' : ''}${hinh.some(h => h[2] && !laAnhPho(h[0])) ? 'Ảnh có chữ “Ảnh minh họa” chỉ để tham khảo, không phải ảnh chụp căn này. ' : ''}${hinh.some(h => /mp-son-tay/.test(h[0])) ? 'Ảnh phố Sơn Tây đã chỉnh sửa từ ảnh của Phan Minh Tuấn, <a href="https://commons.wikimedia.org/wiki/File:Ph%E1%BB%91_S%C6%A1n_T%C3%A2y,_H%C3%A0_N%E1%BB%99i_001.JPG" rel="nofollow noopener" target="_blank">Wikimedia Commons</a>, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>. ' : ''} Anh chị liên hệ để xem nhà thực tế.</p>` : ''}${hinh.map(h => h[2] ? nguonPho(h[0]) : '').filter(Boolean).slice(0, 1).map(n => `<p class="nguon-anh">${n}</p>`).join('')}
   </div>
   <div class="detail-grid">
     <div>
