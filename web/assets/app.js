@@ -447,7 +447,21 @@
       .catch(function (e) { if (lan >= 4) throw e; return new Promise(function (ok) { setTimeout(ok, 2000 * lan); }).then(function () { return docTin(lan + 1); }); });
   }
   var o404 = $('[data-404]'), maLink = (/\/tin\/(?:[^/]*-)?([a-z]{2,5}\d{3,6})\/?$/i.exec(location.pathname) || [])[1], moi = $('[data-moi]');
-  if (!M || !SITE.sheetUrl || !(list || SITE.ma || (o404 && maLink))) return;
+  // trang Tìm nhà theo nhu cầu: hiện ngay các căn có lúc dựng web, đọc xong bảng hàng thì chỉ soạn lại căn khác dấu
+  var oNC = $('[data-nhu-cau]'), nc = null, ncDS = null;
+  var veNC = function (ds) { ncDS = ds; if (nc) nc.doi(ds); else { oNC.textContent = ''; nc = window.NhuCau.gan(oNC, M, ds, SITE.cfg); } };
+  var ncSan = oNC && M && window.NhuCau ? fetch(oNC.dataset.nhuCau).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(veNC).catch(function () { /* thì chờ bảng hàng */ }) : null;
+  function capNC(items) {
+    return ncSan.then(function () {
+      if (!ncDS) return veNC(M.tuBang(items)); var co = {}, cu = {}, doi, bo = {};
+      ncDS.forEach(function (x) { cu[x.id] = x; }); items.forEach(function (g) { co[g.ma] = 1; }); doi = items.filter(function (g) { return !cu[g.ma] || cu[g.ma].h !== M.bam(g); });
+      if (!doi.length && ncDS.every(function (x) { return co[x.id]; })) return;
+      var ra = doi.length ? M.tuBang(cungNha(items, doi)) : []; doi.forEach(function (g) { bo[g.ma] = 1; }); ra.forEach(function (x) { bo[x.id] = 1; (x.trung || []).forEach(function (m) { bo[m] = 1; }); });
+      var con = ncDS.filter(function (x) { return co[x.id] && !bo[x.id]; }), moi = con.concat(ra).sort(function (a, b) { return b.ts - a.ts; }), dau = function (d) { return d.map(function (x) { return x.id + x.h; }).join(); };
+      if (dau(moi) !== dau(ncDS)) veNC(moi);
+    });
+  }
+  if (!M || !SITE.sheetUrl || !(list || SITE.ma || ncSan || (o404 && maLink))) return;
   // link cũ sai tên nhưng căn đã có trang riêng: chuyển sang ngay, khỏi chờ bảng hàng
   if (o404 && maLink) fetch(SITE.base + 'can.json').then(function (r) { return r.json(); }).then(function (m) { var g = m[maLink.toUpperCase()]; if (g && location.pathname.indexOf('/tin/' + g + '/') < 0) location.replace(SITE.base + 'tin/' + g + '/'); }).catch(function () { /* thì chờ bảng hàng */ });
   var cham = o404 && maLink && setTimeout(function () { var p = $('[data-loi]', o404), h = (SITE.cfg || {}).hotline; if (p) p.innerHTML = 'Mạng hơi chậm, ảnh và giá sắp hiện ra.' + (h ? ' Cần gấp anh/chị gọi <a href="' + M.telHref(h) + '">' + h + '</a>.' : ''); }, 9000);
@@ -504,9 +518,10 @@
     return true;
   }
   docNho().then(function (n) {
-    var xong = n && (list ? (capDS(n.items), true) : capTin(n.items, false)); if (xong && Date.now() - n.luc < 3e5) return;
-    return docTin(1).then(function (items) { if (list) capDS(items); else capTin(items, true); });
+    var xong = n && (ncSan ? (capNC(n.items), true) : list ? (capDS(n.items), true) : capTin(n.items, false)); if (xong && Date.now() - n.luc < 3e5) return;
+    return docTin(1).then(function (items) { if (ncSan) return capNC(items); if (list) capDS(items); else capTin(items, true); });
   }).catch(function () {
+    if (ncSan) return ncSan.then(function () { if (!ncDS) oNC.innerHTML = '<p class="nc-trong">Mạng đang chậm, chưa tải được danh sách nhà. <button class="btn btn-primary" type="button" onclick="location.reload()">Tải lại</button></p>'; });
     clearTimeout(cham); if (!(o404 && maLink)) return; var h = (SITE.cfg || {}).hotline;
     o404.innerHTML = '<h1>Mạng đang chậm, chưa tải được căn này</h1><p><button class="btn btn-primary" type="button" onclick="location.reload()">Tải lại</button></p>' + (h ? '<p>Hoặc gọi <a href="' + M.telHref(h) + '">' + h + '</a> để hỏi căn này.</p>' : '');
   });

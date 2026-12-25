@@ -51,7 +51,7 @@ async function docTin() {
 /* ---------- khung trang ---------- */
 // mở một căn thì LUÔN ở đầu trang: điện thoại hay giữ vị trí cuộn của trang trước, hoặc bản đồ cuối trang giành tiêu điểm rồi kéo xuống (người dùng báo 25/12)
 const DAU_TRANG = `<script>(function(){var cham=0,ve=function(){if(!cham&&(window.scrollY||window.pageYOffset)>0)scrollTo(0,0)},thoi=function(){cham=1};try{history.scrollRestoration='manual'}catch(e){}['touchstart','pointerdown','wheel','keydown'].forEach(function(n){addEventListener(n,thoi,{passive:true,capture:true})});['scroll','DOMContentLoaded','load','pageshow'].forEach(function(n){addEventListener(n,ve,{passive:true})});ve()})();</script>`;
-function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '' }) {
+function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '', nc }) {
   const canon = SITE ? SITE + url(p) : '';
   const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}">📞 ${esc(cfg.hotline)}</a>`,
     cfg.zalo && `<a class="btn btn-zalo" href="${zaloHref(cfg.zalo)}">Zalo</a>`].filter(Boolean).join('');
@@ -74,7 +74,7 @@ ${anh ? `<meta property="og:image" content="${esc(anh)}">` : SITE ? `<meta prope
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="${url('assets/styles.css')}?v=${PB}">
+<link rel="stylesheet" href="${url('assets/styles.css')}?v=${PB}">${nc ? `<link rel="stylesheet" href="${url('assets/nhu-cau.css')}?v=${PB}">` : ''}
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
@@ -116,11 +116,12 @@ ${body}
 </footer>
 <div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}">📞</a>` : ''}</div>
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
-<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script><script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
+<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
 }
 
+const NC = 'tim-nha-theo-nhu-cau/';   // trang khách bấm chọn nhu cầu (người dùng duyệt 25/12)
 /* ---------- 3 loại nhà chính: thanh mục, và 3 ô lớn ở trang chủ trên điện thoại (người dùng chốt 25/12) ---------- */
 const BA_LOAI = [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể']];
 const HINH_LOAI = {
@@ -154,6 +155,7 @@ function thanChung(ds) {
     <h1>Tìm nhà ở Hà Nội, <span>đúng giá – đúng pháp lý</span></h1>
     <p class="hero-sub"><span data-tong>${ds.length}</span> căn đang bán tại ${new Set(ds.map(x => x.d)).size} quận nội thành, cập nhật mỗi ngày.</p>
     <form class="tim-gon" action="${url('nha-dat/')}" method="get" role="search">${oTim('tim-chu')}<button class="btn btn-primary" type="submit">Tìm nhà</button></form>
+    <a class="nut-nc" href="${url(NC)}"><span><b>Tìm nhà theo nhu cầu</b><small>Chọn số tiền, khu vực: web tìm căn hợp cho bạn</small></span><i aria-hidden="true">›</i></a>
     ${oLoai(ds)}
   </div>
 </section>
@@ -204,6 +206,7 @@ function khungDanhSach(ds, loc) {
     ${DAU_BANG}
     <div class="khung-luot" data-khung-luot><div class="grid" data-grid>${ds.map(theBang).join('')}</div></div>
     <nav class="so-trang" data-so-trang aria-label="Chuyển trang" hidden></nav>
+    <p class="cuoi-nc">Chưa thấy căn ưng ý? <a href="${url(NC)}">Tìm nhà theo nhu cầu</a></p>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>
 </section>`;
@@ -246,6 +249,14 @@ function trangLienHe() {
   });
 }
 
+// Tìm nhà theo nhu cầu: khách bấm chọn, máy khách tự lọc (assets/nhu-cau.js). nhu-cau.json là các căn lúc dựng web, app.js đọc bảng hàng mới rồi cập nhật
+const nhuCau = require('./assets/nhu-cau.js'), gonNC = x => ({ ...x, bai: '', anh: x.anh.slice(0, 3), ngu: nhuCau.phongNgu(x) });
+function trangNhuCau() {
+  return trang({ path: NC, nc: 1, title: `Tìm nhà theo nhu cầu | ${cfg.name}`, desc: 'Chọn mức tài chính, khu vực, loại nhà: xem ngay các căn phù hợp tại Hà Nội. Không cần để lại số điện thoại.',
+    body: `<div class="wrap"><div class="nc-dau"><h1>Tìm nhà theo nhu cầu</h1><p>Bấm chọn, kết quả hiện ngay. Không cần để lại số điện thoại.</p></div>
+<div data-nhu-cau="${url('nhu-cau.json')}?v=${LUC}"><p class="nc-trong" role="status">Đang tải…</p></div></div>` });
+}
+
 /* ---------- chạy ---------- */
 async function main() {
   const ds = await docTin();
@@ -271,6 +282,7 @@ async function main() {
   }
   for (const x of ds) { ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
+  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
   ghi('404.html', trang({ path: '404.html', title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
     body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('')}">Xem các căn đang bán →</a></p></section>
 <script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */
