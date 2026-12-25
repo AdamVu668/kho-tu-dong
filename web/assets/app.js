@@ -65,7 +65,7 @@
   if (list) {
     var form = $('form.search', list), grid = $('[data-grid]', list), sortSel = $('[data-sort]', list), oQ = form.elements.q, chonSel = form.elements.chon, oCon = $('[data-loc-con]', list), oTrang = $('[data-so-trang]', list), nutLoc = $('[data-mo-loc]', list);
     var fixedQuan = list.getAttribute('data-fixed-quan'), chung = list.hasAttribute('data-chung'), h1 = $('[data-h1]'), h1Goc = h1 ? h1.textContent : '';
-    var dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), MOT = 10;   // 10 căn một trang (người dùng chốt 25/12)
+    var dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), MOT = 8;   // 8 căn một trang (người dùng chốt 25/12)
     var H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội', 'hang-gap': 'Hàng cần bán gấp' };
     var KIEU = SITE.kieu || [], laKieu = function (v) { return KIEU.some(function (k) { return k[0] === v; }); }, GIA = SITE.gia || { '': [['', 'Mọi mức giá']] };
     // hàng nút dưới bộ lọc, và các lựa chọn ở ô Loại hình: tab nào ra loại của tab đó, "Tất cả" vẫn ở lại tab (người dùng chốt 25/12)
@@ -100,7 +100,7 @@
     };
     var nutTr = function (v, chu, ten, tat, dang) { return '<button type="button" data-tr="' + v + '" aria-label="' + ten + '"' + (tat ? ' disabled' : '') + (dang ? ' aria-current="page"' : '') + '>' + chu + '</button>'; };
 
-    // bày đúng 10 căn của trang đang xem: chỉ đụng tới các căn đổi chỗ, không lọc lại cả danh sách
+    // bày đúng 8 căn của trang đang xem: chỉ đụng tới các căn đổi chỗ, không lọc lại cả danh sách
     var raDs = [], bay = function () {
       var hien = raDs.slice(trang * MOT, (trang + 1) * MOT), giu = new Set(hien); tin.forEach(function (x) { var an = !giu.has(x); if (x.c.hidden !== an) x.c.hidden = an; });
       var dau = grid.firstElementChild; hien.forEach(function (x) { if (x.c === dau) dau = dau.nextElementSibling; else grid.insertBefore(x.c, dau); });
@@ -311,7 +311,7 @@
     }
   }
 
-  /* ---------- Hàng cần bán gấp: 10 căn một trang, vuốt ngang hoặc bấm ‹ › ---------- */
+  /* ---------- Hàng cần bán gấp: 8 căn một trang, vuốt ngang hoặc bấm ‹ › ---------- */
   function soTrang() {
     var l = $('[data-luot]'), s = $('[data-luot-so]'); if (!l || !s) return;
     var n = l.children.length, i = Math.min(n - 1, Math.round(l.scrollLeft / (l.clientWidth || 1)));
