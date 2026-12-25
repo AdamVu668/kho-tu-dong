@@ -162,6 +162,8 @@ let kyLoi = 0;
 // loại hình theo cả địa chỉ lẫn bài tả, để biết có phải nhà mặt phố trước khi lọc ảnh
 const loaiThat = x => { try { return CHUAN.theoNoiDung({ ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, t: x.t }, x.noiDungGoc || (x.info || {}).goc2 || '').x.type; } catch (e) { return x.type; } };
 const GOP_KY = process.env.GOP_KY === '1';      // xem kỹ 6 ảnh một lần: chỉ bật khi thu-gop.js với AI thật cho thấy không sót hơn xem từng tấm
+// CỨU ẢNH LỖI cho đủ 3 tấm: TẮT từ 25/12/2026 (người dùng chốt: ảnh lỗi thì bỏ, web tự bù ảnh tuyến phố Mapillary cho đủ 3, để tốn ít lượt AI và lên web nhanh). Muốn bật lại: CUU_ANH=1
+const CUU_ANH = process.env.CUU_ANH === '1';
 let daGhiHan = false; const ghiHan = e => { if (!daGhiHan && e && e.han && e.han.length) { daGhiHan = true; console.log('  Hạn mức Google báo: ' + e.han.join('; ')); } };
 const cho1280 = async b => (await sharp(b).rotate().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
 async function chonKy(nhan, buffers, loai) {
@@ -191,13 +193,13 @@ async function chonKy(nhan, buffers, loai) {
   const soiLo = GOP_KY && process.env.GEMINI_API_KEY && kyLoi < 4 ? async lo => { const cu = lo.every(i => daSoi.has(i)) ? lo.map(i => daSoi.get(i)) : await CHUAN.xemKyLo(await Promise.all(lo.map(i => cho1280(buffers[i]))), process.env.GEMINI_API_KEY); const ra = []; for (let j = 0; j < lo.length; j++) { if (!daSoi.has(lo[j])) { CHUAN.xetKD(cu[j], loai); daSoi.set(lo[j], cu[j].bo === 'Ảnh kinh doanh' ? { bo: cu[j].bo } : await xuLyLo(lo[j], cu[j])); } ra.push(daSoi.get(lo[j])); } return ra; } : null;
   let r = await CHUAN.locKy(nhan, chonAnh, soi, soiLo);
   // còn ít ảnh: thử cứu tối đa 3 tấm bị loại ngay từ lượt 1 vì lộ số nhà, biển, người… (ảnh đã từng bị xoá thì không)
-  if (!r.loi && r.chon.length < 4) {
+  if (CUU_ANH && !r.loi && r.chon.length < 4) {
     const thu = nhan.map((n, i) => ({ n, i })).filter(({ n, i }) => !daSoi.has(i) && !(n.kd && loai === 'Mặt phố') && /^(Lộ số nhà|Có người|Mặt tiền)/.test(n.bo || '') && n.phong && !['nguoi', 'mat_tien', 'giay_to', 'kem'].includes(n.phong) && n.diem >= 5).sort((a, b) => /^Lộ/.test(b.n.bo) - /^Lộ/.test(a.n.bo) || b.n.diem - a.n.diem).slice(0, 3);
     let duoc = 0; for (const { n, i } of thu) try { const k = await soi(i); if (!k.bo) { n.bo = ''; n.loai = n.phong; duoc++; } } catch (e) { break; }      // hết lượt lúc cứu thêm thì dùng các ảnh đã đạt
     if (duoc) r = { ...await CHUAN.locKy(nhan, chonAnh, soi), bo: r.bo };
   }
   // MỖI BÀI TỐI THIỂU 3 ẢNH THẬT TỪ KHO (người dùng chốt 24/12): còn dưới 3 thì sửa ảnh lỗi cho dùng được, kể cả làm mờ người trong nhà. Đủ 3 rồi thì không lấy ảnh có người trong nhà
-  if (!r.loi && r.chon.length < 3) {
+  if (CUU_ANH && !r.loi && r.chon.length < 3) {
     const phu = (o, ds) => ds.some(d => { const y = (o[0] + o[2]) / 2, x = (o[1] + o[3]) / 2; return y >= d[0] && y <= d[2] && x >= d[1] && x <= d[3]; });
     const ds = nhan.map((n, i) => ({ n, i })).filter(({ n, i }) => !r.chon.includes(i) && !(n.kd && loai === 'Mặt phố') && /^(Lộ số nhà|Có người|Mặt tiền|Ảnh đã bị xoá)/.test(n.bo || '') && n.phong && !['nguoi', 'mat_tien', 'giay_to', 'kem', 'ngoai_troi'].includes(n.phong) && n.diem >= 4).sort((a, b) => (a.n.phong === 'canh_quan') - (b.n.phong === 'canh_quan') || b.n.diem - a.n.diem).slice(0, 8);
     let duoc = 0; const can = 3 - r.chon.length;
@@ -724,7 +726,7 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
 /* ---------- Soát ảnh căn cũ (workflow "Soát ảnh căn cũ", ban đêm): đọc cả kho tìm lại các căn đang có, xét lại ảnh theo luật mới ---------- */
 // căn đang có 0 ảnh, rồi 1-2 ảnh trên web, tìm theo quận + diện tích + giá (danh sách công khai không có mã kho). Đọc không được thì thôi, soát ngẫu nhiên như cũ
 const khopWeb = (x, g) => x.d === g.d && +x.area === +g.area && x.price != null && Math.abs(x.price - g.price) < .05;
-async function dsItAnh() { const j = await lamLai('Google', async () => (await fetch(process.env.SHEET_URL + '?action=list', { signal: AbortSignal.timeout(60e3) })).json()); return (j.items || []).filter(g => (g.imgs || []).length < 3); }
+async function dsItAnh() { const j = await lamLai('Google', async () => (await fetch(process.env.SHEET_URL + '?action=list', { signal: AbortSignal.timeout(60e3) })).json()); return (j.items || []).filter(g => CUU_ANH ? (g.imgs || []).length < 3 : !(g.imgs || []).length); }      // 25/12: căn cũ còn 1-2 ảnh thì web bù ảnh phố, không tốn lượt AI xem lại; chỉ tìm ảnh thật cho căn 0 ảnh
 async function thieuAnh(ds, it) {
   try {
     const j = { items: it || await dsItAnh() }, nhom = [[], []];
@@ -844,7 +846,7 @@ const chay = async () => {
       const thuTu = ky.chon;   // chưa kiểm được thì không ảnh nào lên web (web dùng ảnh minh họa), chờ người xem
       if (!nhan && goc.length) console.log('  CHƯA KIỂM được ảnh: không chọn ảnh nào, vào trang Đăng tin để tự chọn.');
       if (nhan) console.log(`  AI: chọn ${thuTu.length}/${goc.length} ảnh: ${thuTu.map(i => TEN_LOAI[nhan[i].loai] + ' ' + nhan[i].diem).join(', ')}`);
-      if (thuTu.length < 3) console.log(`  ${x.t}: chỉ có ${thuTu.length} ảnh đẹp, web sẽ thêm ảnh minh họa`);
+      if (thuTu.length < 3) console.log(`  ${x.t}: có ${thuTu.length} ảnh đẹp, web tự bù ảnh tuyến phố cho đủ 3`);
       if (x.cat === 'chungcu' || x.cat === 'tapthe') {
         const toa = await aiToa(x);
         // tập thể: KHÔNG ghi tên khu, tên dãy, chỉ lấy tên đường

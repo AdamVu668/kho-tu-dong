@@ -30,7 +30,7 @@ const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { hangGap, esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+const { hangGap, esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
@@ -216,7 +216,7 @@ ${khungDanhSach(ds, loc)}`,
 }
 
 function trangTin(x, ds) {
-  return trang({ path: 'tin/' + x.slug + '/', title: `${x.t} – ${giaTxt(x)} | ${cfg.name}`, desc: moTaTin(x), anh: x.anh[0], ma: x.id, h: x.h,
+  return trang({ path: 'tin/' + x.slug + '/', title: `${x.t} – ${giaTxt(x)} | ${cfg.name}`, desc: moTaTin(x), anh: biaPho(x) ? (SITE || '') + biaPho(x) : x.anh[0], ma: x.id, h: x.h,
     jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateListing', name: x.t, description: x.bai.replace(/\n+/g, ' '),
       url: SITE ? SITE + url('tin/' + x.slug + '/') : undefined, datePosted: x.ngay || undefined, image: x.anh.length ? x.anh : undefined,
       offers: x.price && x.cat !== 'chothue' ? { '@type': 'Offer', price: Math.round(x.price * 1e9), priceCurrency: 'VND' } : undefined,

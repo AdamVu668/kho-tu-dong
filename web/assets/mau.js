@@ -85,15 +85,23 @@ const ML = {
   'Nguyễn Trãi|Thanh Xuân': 'ml-nguyen-trai-thanh-xuan phoenix_mapping_front 2023 327148259750439',
   'Yên Hòa|Cầu Giấy': 'ml-yen-hoa-cau-giay bemaps2_hn 2023 2001896613515823' };
 // ML-CUOI
-const phoML = (x) => { if (x.cat === 'chungcu') return ''; const t = slug(x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
-const anhML = (x) => { const k = phoML(x), L = k ? ML[k].split('; ') : []; return k ? [url('anh-tuyen-pho/' + L[(x.mlSo || 0) % L.length].split(' ')[0] + '.jpg')] : []; };
+const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
+// mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
+const khoML = (k) => { const L = ML[k].split('; ').map(v => v.split(' ')[0]); return ['', '-b', '-c'].flatMap(d => L.map(t => t + d)); };
+const thieuAnh = (x) => x.type === 'Mặt phố' || x.anh.length < 3;   // căn phải bù ảnh phố
+// nhà mặt phố: luôn 3 ảnh phố; căn khác: bù cho đủ 3, đủ rồi thì 1 ảnh phố làm bìa (người dùng chốt 25/12)
+const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k), n = x.type === 'Mặt phố' ? 3 : Math.max(1, 3 - x.anh.length); return Array.from({ length: n }, (_, i) => url('anh-tuyen-pho/' + L[((x.mlSo || 0) + i) % L.length] + '.jpg')); };
+// ⭐ ẢNH PHỐ MAPILLARY LÀM BÌA (người dùng chốt 25/12): căn đã có ảnh phố của riêng mình thì ảnh đó đứng đầu. Phố đông hơn số khung hình thì căn dư (đã đủ ảnh thật) để ảnh phố ở cuối như cũ.
+const biaPho = (x) => { const k = phoML(x); return k && (thieuAnh(x) || (x.mlSo || 0) < khoML(k).length) ? anhML(x)[0] : ''; };
+const nhoML = (a) => a.replace(/anh-tuyen-pho\/(ml-)/, 'anh-tuyen-pho/nho/$1');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
 const chiaPho = (ds) => { const n = {}; for (const x of ds.slice().sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) { const k = phoML(x); if (k) { x.mlSo = n[k] || 0; n[k] = x.mlSo + 1; } } return ds; };   // căn đăng trước lấy ảnh 1, căn sau lấy ảnh 2, 3…; căn mới vào không làm đổi ảnh căn cũ
-const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh sáng và xoá chữ trên biển.` : ''; };
+const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh sáng và xoá chữ trên biển.` : ''; };
 const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-|ml-)/.test(a);
 const nhanMH = (a) => laAnhPho(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
-  const ml = anhML(x), mp = ml.length ? ml : anhMatPho(x); if (so <= 0) return mp;   // đủ ảnh thật thì vẫn thêm 1 ảnh phố ở cuối
-  const duong = ml.concat(anhPho(x), mp).slice(0, 1); if (duong.length) return [...duong, ...nhaTuongTu(x, so - 1)];
+  const ml = anhML(x); if (ml.length) return ml;   // có ảnh phố Mapillary: không dùng ảnh nhà khác nữa
+  const mp = anhMatPho(x); if (so <= 0) return mp;   // đủ ảnh thật thì vẫn thêm 1 ảnh phố
+  const duong = anhPho(x).concat(mp).slice(0, 1); if (duong.length) return [...duong, ...nhaTuongTu(x, so - 1)];
   return nhaTuongTu(x, so);
 }
 function nhaTuongTu(x, so) {
@@ -183,7 +191,7 @@ function gopTrung(ra, x) {
 // ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
 function anhThe(x, bang) {
   const cc = 'loading="lazy" decoding="async"';
-  if (!x.anh[0]) { const m = minhHoa(x)[0]; return `<img class="ro" src="${esc(m)}" alt="${nhanMH(m)}" ${cc}><span class="mh">${nhanMH(m)}</span>`; }
+  if (!x.anh[0] || biaPho(x)) { const m = biaPho(x) || minhHoa(x)[0]; return `<img class="ro" src="${esc(bang ? nhoML(m) : m)}" alt="${nhanMH(m)}" ${cc}><span class="mh">${nhanMH(m)}</span>`; }
   const a = x.anh[0], g = /lh3\.googleusercontent\.com/.test(a);
   return `${g && !bang ? `<img class="mo" src="${esc(co(a, 'w40'))}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<img class="ro" src="${esc(co(a, bang ? 'w200' : 'w600'))}" alt="${esc(x.t)}" ${cc} referrerpolicy="no-referrer">`;
 }
@@ -233,7 +241,7 @@ function thanTin(x, ds) {
   const bang = [['Loại hình', BO.kieuNha.hien(x.type, x.ro) || x.catName], ['Khu vực', x.d], ['Địa chỉ', x.diaChi], ['Diện tích', x.area && so(x.area) + ' m²'],
     ['Số tầng', x.floors], ['Mặt tiền', x.front && so(x.front) + ' m'], ['Phòng', x.rooms], ['Pháp lý', x.legal],
     ['Đơn giá', giaM2(x)], ['Ngày đăng', ngayTxt(x.ngay)]].filter(r => r[1]);
-  const hinh = x.anh.map(a => [a, co(a, 'w240'), 0]).concat(minhHoa(x).map(a => [a, a, 1]));
+  const mh = minhHoa(x).map(a => [a, nhoML(a), 1]), that = x.anh.map(a => [a, co(a, 'w240'), 0]), bia = biaPho(x), hinh = bia ? mh.concat(that) : that.concat(mh);
   const moTa = BO.khuon(x.bai || x.desc || '', x).split(/\n+/).filter(Boolean);
 
   return `
@@ -271,7 +279,7 @@ function thanTin(x, ds) {
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { bam, GAP, theBang, khungGap, hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
+return { biaPho, bam, GAP, theBang, khungGap, hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);
