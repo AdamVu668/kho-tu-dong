@@ -154,7 +154,7 @@ function thanChung(ds) {
   </div>
 </section>
 ${daDS()}
-${khungDanhSach(ds, 'data-chung data-trang-chu', '<h2 class="dau-ds">Tất cả nhà đang bán</h2>')}
+${khungDanhSach(ds, 'data-chung data-trang-chu', `<h2 class="dau-ds">Tất cả nhà đang bán <span><i data-dem="">${ds.length}</i> căn</span></h2>`)}
 <section class="wrap sec chi-chu">
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>
   <div class="areas">${theoQuan.map(([q, n]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${n} tin</span></a>`).join('')}</div>

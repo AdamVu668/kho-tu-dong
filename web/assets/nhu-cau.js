@@ -147,7 +147,7 @@
       var g = G[k], c = XEP[k] || '', o = $('.o-xep', g.sec); g.ds = xep(g.goc, c); g.n = Math.ceil(g.ds.length / MOT); TR[k] = Math.min(TR[k] || 0, g.n - 1); g.grid.innerHTML = veThe(k, TR[k]); soTrang(k);
       if (o) { o.dataset.chieu = !c || c === 'moi' ? '' : /giam$/.test(c) ? 'giam' : 'tang'; o.querySelectorAll('[data-xep]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.xep === c)); }); }
     }
-    function soTrang(k) { var g = G[k]; g.nav.hidden = g.n < 2; g.nav.innerHTML = cc.so(TR[k], g.n); }
+    function soTrang(k) { var g = G[k]; if (!g.day) g.day = cc.day(g.nav, function (t) { doiTrang(k, t); }); g.day(TR[k], g.n); }
     function doiTrang(k, t) { TR[k] = t; G[k].grid.innerHTML = veThe(k, t); soTrang(k); }
     function dongXep(tru) { kq.querySelectorAll('.o-xep').forEach(function (o) { if (o !== tru) { $('.xep-ds', o).hidden = true; $('[data-xep-mo]', o).setAttribute('aria-expanded', 'false'); } }); }
     function ve() {

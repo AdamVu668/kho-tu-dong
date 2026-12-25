@@ -76,12 +76,47 @@
   }
 
   /* ---------- số trang: bảng hàng và trang Tìm nhà theo nhu cầu dùng chung ---------- */
-  function soTrangHtml(trang, soTr) {   // tối đa 5 ô số nên vừa cả điện thoại nhỏ
-    var c = trang + 1, so = [], nut = function (v, chu, ten, tat, dang) { return '<button type="button" data-tr="' + v + '" aria-label="' + ten + '"' + (tat ? ' disabled' : '') + (dang ? ' aria-current="page"' : '') + '>' + chu + '</button>'; };
-    if (soTr <= 5) for (var i = 1; i <= soTr; i++) so.push(i); else so = c <= 3 ? [1, 2, 3, 0, soTr] : c >= soTr - 2 ? [1, 0, soTr - 2, soTr - 1, soTr] : [1, 0, c, 0, soTr];
-    return nut(trang - 1, '‹', 'Trang trước', c === 1) + so.map(function (v) { return v ? nut(v - 1, v, 'Trang ' + v, false, v === c) : '<span>…</span>'; }).join('') + nut(trang + 1, '›', 'Trang sau', c === soTr);
+  // Dãy số trượt (người dùng dặn 26/12): vuốt trái phải trên dãy số, số nào dừng ở giữa là sang trang đó, không phải bấm. Bấm số vẫn được; bấm giữ ‹ › thì số tự lăn, thả ra là sang trang.
+  //   doi(k): đổi sang trang k. Trả về hàm ve(trang, soTr) để vẽ lại. Trượt thì dãy số đứng yên một chỗ trên màn hình để trượt tiếp được
+  function dayTrang(nav, doi) {
+    var lan = null, tr = 0, n = 0, giua = -1, tay = false, cham = false, hen = 0, giuHen = 0, chanBam = 0, chuot = null;
+    var nut = function (v, chu, ten) { return '<button type="button" data-tr="' + v + '" aria-label="' + ten + '">' + chu + '</button>'; };
+    var buoc = function () { var b = lan.children; return b.length > 1 ? b[1].offsetLeft - b[0].offsetLeft : 50; };
+    var toi = function (k, em) { lan.scrollTo({ left: k * buoc(), behavior: em && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' }); };
+    var to = function (k) { if (k === giua) return; if (lan.children[giua]) lan.children[giua].removeAttribute('aria-current'); giua = k; lan.children[k].setAttribute('aria-current', 'page'); $('.tr-dem', nav).textContent = 'Trang ' + (k + 1) + ' / ' + n; };
+    var oGiua = function () { return Math.max(0, Math.min(n - 1, Math.round(lan.scrollLeft / buoc()))); };
+    var xong = function () {   // số đã đứng yên
+      if (cham || chuot || giuHen) return; if (!tay) { if (lan.clientWidth && oGiua() !== tr) toi(tr); return; }
+      tay = false; var k = oGiua(); to(k); if (k === tr) return; var y = nav.getBoundingClientRect().top; doi(k); window.scrollBy(0, nav.getBoundingClientRect().top - y);
+    };
+    var cho = function () { clearTimeout(hen); hen = setTimeout(xong, 170); };
+    var dung = function () {
+      nav.innerHTML = nut(0, '‹', 'Trang trước') + '<div class="lan-tr">' + Array.from({ length: n }, function (_, i) { return nut(i, i + 1, 'Trang ' + (i + 1)); }).join('') + '</div>' + nut(1, '›', 'Trang sau') + '<small class="tr-dem" aria-hidden="true"></small>';
+      lan = $('.lan-tr', nav); giua = -1; lan.addEventListener('scroll', function () { if (tay) to(oGiua()); cho(); }, { passive: true });
+      lan.addEventListener('touchstart', function () { tay = cham = true; }, { passive: true }); ['touchend', 'touchcancel'].forEach(function (t) { lan.addEventListener(t, function () { cham = false; cho(); }, { passive: true }); });
+      lan.addEventListener('wheel', function (e) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) tay = true; }, { passive: true });
+      lan.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button === 0) chuot = { x: e.clientX, s: lan.scrollLeft, keo: false }; });
+      lan.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    };
+    // bấm giữ ‹ ›
+    nav.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest('button'); if (!b || b.parentNode !== nav || b.disabled || e.button) return; var h = b === nav.firstChild ? -1 : 1, dem = 0;
+      var chay = function () { var k = giua + h; if (k < 0 || k >= n) return; tay = true; to(k); toi(k); giuHen = setTimeout(chay, ++dem > 12 ? 55 : 130); }; clearTimeout(giuHen); giuHen = setTimeout(chay, 380);
+    });
+    nav.addEventListener('contextmenu', function (e) { if (e.pointerType !== 'mouse') e.preventDefault(); });
+    document.addEventListener('pointermove', function (e) { if (!chuot) return; var dx = e.clientX - chuot.x; if (!chuot.keo && Math.abs(dx) < 5) return; if (!chuot.keo) { chuot.keo = tay = true; lan.classList.add('keo'); } lan.scrollLeft = chuot.s - dx; });
+    ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function () {
+      if (giuHen) { clearTimeout(giuHen); giuHen = 0; if (tay) { chanBam = Date.now() + 350; cho(); } }
+      if (chuot) { var k = chuot.keo; chuot = null; if (k) { chanBam = Date.now() + 350; toi(oGiua(), true); lan.classList.remove('keo'); cho(); } }
+    }); });
+    nav.addEventListener('click', function (e) { if (Date.now() < chanBam) { e.stopImmediatePropagation(); e.preventDefault(); } else tay = false; }, true);
+    if (window.ResizeObserver) new ResizeObserver(function () { if (lan && lan.clientWidth && !tay) toi(tr); }).observe(nav);   // vừa hiện ra, xoay máy
+    return function (t, soTr) {
+      nav.hidden = soTr < 2; if (soTr !== n || !lan) { n = soTr; tr = t; dung(); to(t); toi(t); } else { var xa = Math.abs(oGiua() - t); tr = t; to(t); if (xa) toi(t, xa < 6); }
+      var l = nav.firstChild, p = lan.nextSibling; l.dataset.tr = t - 1; l.disabled = t < 1; p.dataset.tr = t + 1; p.disabled = t >= n - 1;
+    };
   }
-  // 🔒 vuốt ngang KHÔNG sang trang nữa (người dùng dặn 26/12): chuyển trang bằng nút số, ‹ ›
+  // 🔒 vuốt ngang KHÔNG sang trang nữa (người dùng dặn 26/12): chuyển trang bằng dãy số trượt, ‹ ›
 
   /* ---------- Dạng thẻ: vuốt ảnh từng căn ngay trên thẻ, không cần mở bài (người dùng dặn 26/12). Chỉ vuốt trên ảnh, vuốt chỗ khác không có gì xảy ra ---------- */
   function vuotAnhThe(grid) {
@@ -161,7 +196,7 @@
     var daVe = {}, veHtml = function (o, k, h) { if (daVe[k] !== h) { daVe[k] = h; o.innerHTML = h; } };   // chữ không đổi thì không vẽ lại
     var nut = function (t, v, ten, dang, them) { return '<button type="button" ' + t + '="' + v + '" aria-pressed="' + !!dang + '">' + ten + (them == null ? '' : ' <i>' + them + '</i>') + '</button>'; };
 
-    var veTrang = function () { oTrang.hidden = soTr < 2; veHtml(oTrang, 'trang', soTrangHtml(trang, soTr)); };
+    var veDay = dayTrang(oTrang, function (k) { doiTrang(k); }), veTrang = function () { veDay(trang, soTr); };
     // bày đúng 8 căn của trang đang xem: chỉ đụng tới các căn đổi chỗ, không lọc lại cả danh sách
     var raDs = [], bay = function () {
       var hien = raDs.slice(trang * MOT, (trang + 1) * MOT), giu = new Set(hien); tin.forEach(function (x) { var an = !giu.has(x); if (x.c.hidden !== an) x.c.hidden = an; });
@@ -474,7 +509,7 @@
   var o404 = $('[data-404]'), maLink = (/\/tin\/(?:[^/]*-)?([a-z]{2,5}\d{3,6})\/?$/i.exec(location.pathname) || [])[1], oTong = $('[data-tong]');
   // trang Tìm nhà theo nhu cầu: hiện ngay các căn có lúc dựng web, đọc xong bảng hàng thì chỉ soạn lại căn khác dấu
   var oNC = $('[data-nhu-cau]'), nc = null, ncDS = null;
-  var veNC = function (ds) { ncDS = ds; if (nc) nc.doi(ds); else { oNC.textContent = ''; nc = window.NhuCau.gan(oNC, M, ds, SITE.cfg, { so: soTrangHtml }); } };
+  var veNC = function (ds) { ncDS = ds; if (nc) nc.doi(ds); else { oNC.textContent = ''; nc = window.NhuCau.gan(oNC, M, ds, SITE.cfg, { day: dayTrang }); } };
   var ncSan = oNC && M && window.NhuCau ? fetch(oNC.dataset.nhuCau).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(veNC).catch(function () { /* thì chờ bảng hàng */ }) : null;
   function capNC(items) {
     return ncSan.then(function () {
@@ -512,7 +547,7 @@
     if (L.pho && !tenPho(L.pho)) L.pho = '';
     apply();
     if (oTong) {
-      oTong.textContent = tin.length; $$('[data-dem]').forEach(function (o) { o.textContent = tin.filter(function (x) { return x.cat === o.dataset.dem; }).length; });
+      oTong.textContent = tin.length; $$('[data-dem]').forEach(function (o) { o.textContent = tin.filter(function (x) { return !o.dataset.dem || x.cat === o.dataset.dem; }).length; });
     }
     doiKieu(kieuNay()); if (neo && neo.isConnected && neo.offsetParent) window.scrollBy(0, neo.getBoundingClientRect().top - y0);
   }
