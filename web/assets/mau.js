@@ -88,11 +88,10 @@ const ML = {
 const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
 // mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
 const khoML = (k) => { const L = ML[k].split('; ').map(v => v.split(' ')[0]); return ['', '-b', '-c'].flatMap(d => L.map(t => t + d)); };
-const thieuAnh = (x) => x.type === 'Mặt phố' || x.anh.length < 3;   // căn phải bù ảnh phố
 // nhà mặt phố: luôn 3 ảnh phố; căn khác: bù cho đủ 3, đủ rồi thì 1 ảnh phố làm bìa (người dùng chốt 25/12)
 const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k), n = x.type === 'Mặt phố' ? 3 : Math.max(1, 3 - x.anh.length); return Array.from({ length: n }, (_, i) => url('anh-tuyen-pho/' + L[((x.mlSo || 0) + i) % L.length] + '.jpg')); };
-// ⭐ ẢNH PHỐ MAPILLARY LÀM BÌA (người dùng chốt 25/12): căn đã có ảnh phố của riêng mình thì ảnh đó đứng đầu. Phố đông hơn số khung hình thì căn dư (đã đủ ảnh thật) để ảnh phố ở cuối như cũ.
-const biaPho = (x) => { const k = phoML(x); return k && (thieuAnh(x) || (x.mlSo || 0) < khoML(k).length) ? anhML(x)[0] : ''; };
+// ⭐ ẢNH PHỐ MAPILLARY LÀM BÌA (người dùng chốt 25/12): BẤT CỨ căn nào có dùng ảnh Mapillary thì ảnh đó đứng đầu bài, không trừ căn nào, kể cả khi phố đông căn phải tạm dùng chung ảnh (chốt lại chiều 25/12).
+const biaPho = (x) => anhML(x)[0] || '';
 const nhoML = (a) => a.replace(/anh-tuyen-pho\/(ml-)/, 'anh-tuyen-pho/nho/$1');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
 const chiaPho = (ds) => { const n = {}; for (const x of ds.slice().sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) { const k = phoML(x); if (k) { x.mlSo = n[k] || 0; n[k] = x.mlSo + 1; } } return ds; };   // căn đăng trước lấy ảnh 1, căn sau lấy ảnh 2, 3…; căn mới vào không làm đổi ảnh căn cũ
 const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh sáng và xoá chữ trên biển.` : ''; };
