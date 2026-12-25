@@ -468,7 +468,7 @@
   if (o404 && maLink) fetch(SITE.base + 'can.json').then(function (r) { return r.json(); }).then(function (m) { var g = m[maLink.toUpperCase()]; if (g && location.pathname.indexOf('/tin/' + g + '/') < 0) location.replace(SITE.base + 'tin/' + g + '/'); }).catch(function () { /* thì chờ bảng hàng */ });
   var cham = o404 && maLink && setTimeout(function () { var p = $('[data-loi]', o404), h = (SITE.cfg || {}).hotline; if (p) p.innerHTML = 'Mạng hơi chậm, ảnh và giá sắp hiện ra.' + (h ? ' Cần gấp anh/chị gọi <a href="' + M.telHref(h) + '">' + h + '</a>.' : ''); }, 9000);
   // tin này + tin có thể là cùng một nhà (kho có 2 mã): soạn chung để vẫn gộp đúng
-  function cungNha(items, ds) { var k = function (g) { return g.cat + '|' + g.d + '|' + g.area + '|' + g.price; }, co = {}; ds.forEach(function (g) { co[k(g)] = 1; }); return items.filter(function (g) { return co[k(g)]; }); }
+  function cungNha(items, ds) { var k = function (g) { return g.cat + '|' + g.d + '|' + g.area + '|' + g.price; }, co = {}; ds.forEach(function (g) { co[k(g)] = co[M.maNha(g.ma)] = 1; }); return items.filter(function (g) { return co[k(g)] || co[M.maNha(g.ma)]; }); }
   function capDS(items) {
     var co = {}, the = {}, doi = [], thay = false; $$('.card', grid).forEach(function (c) { the[c.dataset.ma] = c; });
     items.forEach(function (g) { var ma = String(g.ma); co[ma] = 1; if (fixedQuan && M.slug(g.d) !== fixedQuan) return; if (!the[ma] || the[ma].dataset.h !== M.bam(g)) doi.push(g); });
@@ -501,7 +501,7 @@
     var ma = SITE.ma || maLink.toUpperCase(), g = items.filter(function (y) { return String(y.ma) === ma; })[0], ds = null, x = null;
     if (g && !o404 && M.bam(g) === SITE.h) return true;
     if (g) {   // căn mới, căn đã đổi: chỉ soạn căn này và vài căn cùng quận, giá gần nhau để gợi ý
-      ds = M.tuBang(cungNha(items, [g]).concat(items.filter(function (y) { return y !== g && y.d === g.d && y.cat === g.cat && !(y.area === g.area && y.price === g.price); }).sort(function (a, b) { return Math.abs(a.price - g.price) - Math.abs(b.price - g.price); }).slice(0, 6)));
+      ds = M.tuBang(cungNha(items, [g]).concat(items.filter(function (y) { return y !== g && y.d === g.d && y.cat === g.cat && !(y.area === g.area && y.price === g.price) && M.maNha(y.ma) !== M.maNha(g.ma); }).sort(function (a, b) { return Math.abs(a.price - g.price) - Math.abs(b.price - g.price); }).slice(0, 6)));
       x = ds.filter(function (y) { return y.id === ma || (y.trung || []).indexOf(ma) >= 0; })[0];
     }
     if (!x) {

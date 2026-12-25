@@ -176,15 +176,20 @@ function tuBang(ds) {
 }
 // Một nhà có 2 mã trên kho thì web chỉ hiện 1 lần: cùng loại, tên, quận, diện tích, số tầng, giá, mặt tiền gần bằng nhau VÀ bài viết giống nhau từ 80%.
 // Chung cư không gộp (cùng toà hay có nhiều căn y hệt nhau). Giữ thông tin tin có mặt tiền to hơn, bộ ảnh nhiều hơn; mã kia ghi vào x.trung để link cũ vẫn mở được.
+// Cùng một nhà nhưng hai tin ghi khác nhau (diện tích, giá, lời tả) nên máy không tự nhận ra: đối theo địa chỉ kho, người dùng chốt gộp 25/12. { mã phụ: mã chính }
+const CUNG_NHA = { LBNP4363: 'LBNP7091', LBNP5221: 'LBNP7547', HDNP9181: 'HDNP6039', BTLNP4483: 'BTLNP5602', BTLNP7509: 'BTLNP3500', DDCC8700: 'DDCC1742', DDNP2099: 'DDNP1939', DDNP8900: 'DDNP9480', DDNP7697: 'DDNP2300' };
+const maNha = m => CUNG_NHA[m] || String(m);
 const chuBai = x => new Set(slug(x.bai).split('-').filter(Boolean));
 function motNha(a, b) {
+  if (maNha(a.id) === maNha(b.id)) return true;
   if (a.cat === 'chungcu' || a.price == null || !a.area || ['cat', 'type', 't', 'd', 'area', 'floors', 'price'].some(k => a[k] !== b[k]) || (a.front && b.front && Math.abs(a.front - b.front) > .3)) return false;
   const A = chuBai(a), B = chuBai(b); let c = 0; A.forEach(w => { if (B.has(w)) c++; });
   return Math.min(A.size, B.size) >= 25 && c / Math.max(A.size, B.size) >= .8;
 }
 function gopTrung(ra, x) {
   const i = ra.findIndex(y => motNha(y, x)); if (i < 0) return ra.push(x), ra;
-  const y = ra[i], hon = (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
+  const y = ra[i], so2 = maNha(x.id) === maNha(y.id), chinh = z => +(maNha(z.id) === z.id);   // có trong sổ: giữ tin giá thấp hơn, bằng giá thì giữ mã chính (như app)
+  const hon = so2 ? (y.price || 1e9) - (x.price || 1e9) || chinh(x) - chinh(y) : (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
   ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: GAP.filter(v => giu.gap.includes(v) || bo.gap.includes(v)), trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] }; return ra;
 }
 // ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
@@ -279,7 +284,7 @@ function thanTin(x, ds) {
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { biaPho, bam, GAP, theBang, khungGap, hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, the, formLienHe, thanTin, moTaTin };
+return { biaPho, bam, GAP, theBang, khungGap, hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);
