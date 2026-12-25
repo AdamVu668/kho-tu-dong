@@ -175,14 +175,14 @@ function tuBang(ds) {
   }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []));
 }
 // Một nhà có 2 mã trên kho thì web chỉ hiện 1 lần: cùng loại, tên, quận, diện tích, số tầng, giá, mặt tiền gần bằng nhau VÀ bài viết giống nhau từ 80%.
-// Chung cư không gộp (cùng toà hay có nhiều căn y hệt nhau). Giữ thông tin tin có mặt tiền to hơn, bộ ảnh nhiều hơn; mã kia ghi vào x.trung để link cũ vẫn mở được.
+// Chung cư, tập thể không tự gộp (cùng toà hay có nhiều căn y hệt nhau), chỉ gộp khi có trong sổ CUNG_NHA vì trùng cả số căn (25/12). Giữ thông tin tin có mặt tiền to hơn, bộ ảnh nhiều hơn; mã kia ghi vào x.trung để link cũ vẫn mở được.
 // Cùng một nhà nhưng hai tin ghi khác nhau (diện tích, giá, lời tả) nên máy không tự nhận ra: đối theo địa chỉ kho, người dùng chốt gộp 25/12. { mã phụ: mã chính }
-const CUNG_NHA = { LBNP4363: 'LBNP7091', LBNP5221: 'LBNP7547', HDNP9181: 'HDNP6039', BTLNP4483: 'BTLNP5602', BTLNP7509: 'BTLNP3500', DDCC8700: 'DDCC1742', DDNP2099: 'DDNP1939', DDNP8900: 'DDNP9480', DDNP7697: 'DDNP2300' };
+const CUNG_NHA = { LBNP4363: 'LBNP7091', LBNP5221: 'LBNP7547', HDNP9181: 'HDNP6039', BTLNP4483: 'BTLNP5602', BTLNP7509: 'BTLNP3500', DDCC8700: 'DDCC1742', DDNP2099: 'DDNP1939', DDNP8900: 'DDNP9480', DDNP7697: 'DDNP2300', DDTT4909: 'DDTT1055' };
 const maNha = m => CUNG_NHA[m] || String(m);
 const chuBai = x => new Set(slug(x.bai).split('-').filter(Boolean));
 function motNha(a, b) {
   if (maNha(a.id) === maNha(b.id)) return true;
-  if (a.cat === 'chungcu' || a.price == null || !a.area || ['cat', 'type', 't', 'd', 'area', 'floors', 'price'].some(k => a[k] !== b[k]) || (a.front && b.front && Math.abs(a.front - b.front) > .3)) return false;
+  if (a.cat === 'chungcu' || a.cat === 'tapthe' || a.price == null || !a.area || ['cat', 'type', 't', 'd', 'area', 'floors', 'price'].some(k => a[k] !== b[k]) || (a.front && b.front && Math.abs(a.front - b.front) > .3)) return false;
   const A = chuBai(a), B = chuBai(b); let c = 0; A.forEach(w => { if (B.has(w)) c++; });
   return Math.min(A.size, B.size) >= 25 && c / Math.max(A.size, B.size) >= .8;
 }
