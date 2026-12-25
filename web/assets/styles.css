@@ -81,7 +81,7 @@ h3 { font-size: 1.08rem; }
 /* ảnh nằm trong khung bằng vị trí tuyệt đối: iPhone, Android đời cũ tính chiều cao theo % khác nhau nên từng bị đẩy lệch, che mất ảnh. Máy không có aspect-ratio thì dùng ::before */
 .card-img { position: relative; display: block; overflow: hidden; } .card-img::before { content: ""; display: block; padding-top: 75%; }
 .card-img img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; } .card-img .mo { object-fit: cover; filter: brightness(.8); } .xem-bang .card-img .mo { display: none; } .xem-bang .card-img img { object-fit: cover; }
-.tag { position: absolute; top: 10px; left: 10px; background: rgba(15,61,62,.88); color: #fff; font-size: .78rem; padding: 3px 10px; border-radius: 999px; }
+.tag { position: absolute; top: 10px; left: 10px; background: #9a4fd6; color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1.3; padding: 3px 8px; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
 .card-body h3 { margin-bottom: 4px; }
 .card-body h3 a { color: var(--ink); }
@@ -174,7 +174,7 @@ h3 { font-size: 1.08rem; }
 .gallery { border-radius: 18px; overflow: hidden; min-height: 280px; display: grid; place-items: center; position: relative; }
 .mh { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.62); color: #fff; font-size: .76rem; padding: 2px 9px; border-radius: 6px; }
 .mh[hidden] { display: none; }
-.tag-quan { position: absolute; left: 10px; bottom: 10px; background: rgba(255,255,255,.94); color: var(--brand); font-size: .84rem; font-weight: 700; line-height: 1.3; padding: 4px 11px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.25); } .xem-bang .tag-quan, .nc-the .tag-quan { display: none; } .card .mh { left: auto; right: 10px; }   /* quận góc trái, Ảnh minh họa góc phải */
+.tag-quan { position: absolute; left: 10px; bottom: 10px; background: #0b63d6; color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1.3; padding: 3px 8px; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,.25); } .xem-bang .tag-quan, .nc-the .tag-quan { display: none; } .card .mh { left: auto; right: 10px; }   /* quận góc trái, Ảnh minh họa góc phải */
 .card .mh { display: none; }   /* ngoài danh sách (thẻ lẫn bảng) không ghi chữ Ảnh minh họa, chỉ trong bài mới ghi (người dùng dặn 26/12) */
 .gallery .mh { top: 10px; bottom: auto; font-size: .86rem; }
 /* ⓘ chú thích ảnh minh họa, nguồn ảnh: ẩn sẵn cho đỡ chiếm chỗ, bấm nút mới hiện (người dùng nhờ 25/12) */
