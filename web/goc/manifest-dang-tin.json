@@ -1,6 +1,6 @@
 {
- "name": "HH Đăng tin – Hoàng Hiệp Realty",
- "short_name": "HH Đăng tin",
+ "name": "ĐĂNG TIN",
+ "short_name": "ĐĂNG TIN",
  "start_url": "dang-tin.html",
  "scope": "./",
  "display": "standalone",
