@@ -152,7 +152,7 @@ const GAP = ['Hàng kín/F0', 'Bán gấp'];
 // 🌟 Nổi bật (người dùng dặn 26/12): chữ và icon tự chọn ở trang Đăng tin, lưu thành MỘT mục "Nổi bật: 🔥 Hàng kín · F0" trong ô Đặc điểm. Căn cũ chỉ có GAP thì hiện như trước
 const NB = /^Nổi bật:\s*/, nbCua = g => ((g.feats || []).find(f => NB.test(f)) || '').replace(NB, '').trim().slice(0, 80), coGap = g => !!(g.f0 || (g.feats || []).some(f => GAP.includes(f) || NB.test(f)));
 // nhãn nền đỏ, mỗi căn một nhãn. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
-const nhanGap = (x, c = '') => { const v = x.nb || (!(x.gap || []).length ? '' : x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0]); return v ? `<span class="gap${c}${(x.gap || []).includes('Bán gấp') ? ' gap-ban' : ''}">${esc(v)}</span>` : ''; };
+const nhanGap = (x, c = '') => { const v = (x.nb || (!(x.gap || []).length ? '' : x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0])).replace(/(?<![\p{L}\d])F0(?!\d)/gu, 'F⁰'); return v ? `<span class="gap${c}${(x.gap || []).includes('Bán gấp') ? ' gap-ban' : ''}">${esc(v)}</span>` : ''; };
 function tuBang(ds) {
   return chiaPho(ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
