@@ -24,11 +24,10 @@ try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(T
 const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT, 'assets', 'loc.js'), 'utf8'))(win, undefined);   // bộ lọc chữ của app FB A-Z (máy sinh, đừng sửa tay)
 // mã phiên bản tệp: đổi tệp thì đổi link, trình duyệt của khách không dùng lại bản cũ
 const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
-// sắp xếp: có ở Bộ lọc và ở tiêu đề Căn nhà, Giá của bảng (người dùng chốt 25/12)
+// sắp xếp: có ở Bộ lọc và nút "Sắp xếp" bên phải hàng Dạng bảng / Dạng thẻ (người dùng đổi chỗ tối 25/12)
 const XEP = [['moi', 'Mới nhất'], ['dt-giam', 'Diện tích lớn → nhỏ'], ['dt-tang', 'Diện tích nhỏ → lớn'], ['ten', 'Tên phố, tòa A → Z'], ['gia-tang', 'Giá thấp → cao'], ['gia-giam', 'Giá cao → thấp'], ['m2-tang', 'Giá/m² thấp → cao'], ['m2-giam', 'Giá/m² cao → thấp']];
-const nutXep = (ten, ds) => `<div class="o-xep"><button type="button" data-xep-mo aria-expanded="false" aria-label="Sắp xếp theo ${ten}">${ten}<i aria-hidden="true"></i></button><div class="xep-ds" hidden>${ds.map(([v, t]) => `<button type="button" data-xep="${v}" aria-pressed="false">${t}</button>`).join('')}</div></div>`;
-const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>
-    <div class="bang-dau">${nutXep('Căn nhà', XEP.slice(0, 4))}<span>Thông số</span>${nutXep('Giá', XEP.slice(4))}</div>`;
+const NUT_XEP = `<div class="o-xep"><button type="button" data-xep-mo aria-expanded="false">Sắp xếp<i aria-hidden="true"></i></button><div class="xep-ds" hidden>${XEP.map(([v, t]) => `<button type="button" data-xep="${v}" aria-pressed="false">${t}</button>`).join('')}</div></div>`;
+const NUT_KIEU = `<div class="thanh-ds"><div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>${NUT_XEP}</div>`;
 // chung cư, tập thể có mức giá riêng (người dùng chốt 25/12); các mục còn lại dùng GIA
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
@@ -201,10 +200,10 @@ function khungDanhSach(ds, loc) {
   </aside>
   <div>
     <div class="loc-con" data-loc-con role="group" aria-label="Chọn loại chi tiết" hidden></div>
-    <p class="count"><b data-count>${ds.length}</b> tin<span> phù hợp</span></p>
     ${NUT_KIEU}
+    ${DAU_BANG}
     <div class="grid" data-grid>${ds.map(theBang).join('')}</div>
-    <p class="xem-them"><button class="btn" type="button" data-xem-them hidden></button></p>
+    <nav class="so-trang" data-so-trang aria-label="Chuyển trang" hidden></nav>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>
 </section>`;

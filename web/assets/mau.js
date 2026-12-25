@@ -215,10 +215,10 @@ function the(x, bang) {
 </article>`;
 }
 
-// Trang chủ: mục "Hàng cần bán gấp", 6 căn một trang, vuốt ngang xem trang sau (người dùng chốt 25/12)
+// Trang chủ: mục "Hàng cần bán gấp", 10 căn một trang, vuốt ngang xem trang sau (người dùng chốt 25/12)
 const hangGap = ds => khungGap(ds.filter(x => (x.gap || []).length).map(theBang));
 function khungGap(g) {   // g: các thẻ (chữ HTML)
-  const tr = []; for (let i = 0; i < g.length; i += 6) tr.push(g.slice(i, i + 6));
+  const tr = []; for (let i = 0; i < g.length; i += 10) tr.push(g.slice(i, i + 10));
   if (!g.length) return `<p class="empty">Hiện chưa có căn nào cần bán gấp.</p>`;
   return `<div class="luot" data-luot tabindex="0" role="group" aria-label="Hàng cần bán gấp, vuốt ngang để xem thêm">${tr.map(t => `<div class="grid">${t.join('')}</div>`).join('')}</div>${tr.length > 1 ? `<div class="luot-nut"><button type="button" data-luot-di="-1" aria-label="Trang trước">‹</button><span data-luot-so aria-live="polite">1 / ${tr.length}</span><button type="button" data-luot-di="1" aria-label="Trang sau">›</button></div>` : ''}`;
 }

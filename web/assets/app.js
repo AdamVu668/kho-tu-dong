@@ -63,9 +63,9 @@
   /* ---------- danh sách có bộ lọc ---------- */
   var list = $('[data-list]'), main = $('[data-main]');
   if (list) {
-    var form = $('form.search', list), grid = $('[data-grid]', list), sortSel = $('[data-sort]', list), oQ = form.elements.q, chonSel = form.elements.chon, oCon = $('[data-loc-con]', list), nutThem = $('[data-xem-them]', list), nutLoc = $('[data-mo-loc]', list);
+    var form = $('form.search', list), grid = $('[data-grid]', list), sortSel = $('[data-sort]', list), oQ = form.elements.q, chonSel = form.elements.chon, oCon = $('[data-loc-con]', list), oTrang = $('[data-so-trang]', list), nutLoc = $('[data-mo-loc]', list);
     var fixedQuan = list.getAttribute('data-fixed-quan'), chung = list.hasAttribute('data-chung'), h1 = $('[data-h1]'), h1Goc = h1 ? h1.textContent : '';
-    var dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), MOT = 20;
+    var dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), MOT = 10;   // 10 căn một trang (người dùng chốt 25/12)
     var H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội', 'hang-gap': 'Hàng cần bán gấp' };
     var KIEU = SITE.kieu || [], laKieu = function (v) { return KIEU.some(function (k) { return k[0] === v; }); }, GIA = SITE.gia || { '': [['', 'Mọi mức giá']] };
     // hàng nút dưới bộ lọc, và các lựa chọn ở ô Loại hình: tab nào ra loại của tab đó, "Tất cả" vẫn ở lại tab (người dùng chốt 25/12)
@@ -78,19 +78,27 @@
     var doc = function (c) { var d = c.dataset; return { c: c, d: d, ma: d.ma, cat: d.cat, kieu: d.kieuNha, gap: d.gap === '1', con: ' ' + (d.con || '') + ' ', gia: d.gia === '' ? null : +d.gia, dt: +d.dt || 0, quan: d.quan, ngay: d.ngay || '', ten: d.pho || '', pho: bo(d.pho), text: '-' + d.text + '-' }; };
     var tin = $$('.card', grid).map(doc);
     // đang lọc gì: loai = nhapho, chungcu, tapthe, hang-gap hoặc một loại nhà phố; con = số phòng / tầng; ht = cơi nới / nguyên bản (đi kèm được với tầng); pho = tên chọn trong danh sách
-    var L = {}, chu = false, soHien = MOT;
+    var L = {}, chu = false, trang = 0, soTr = 1;
     var tenPho = function (s) { var t = tin.filter(function (x) { return x.pho === s; })[0]; return t ? t.ten : ''; };
     var docLink = function () {
       var p = new URLSearchParams(location.search), g = function (k) { return p.get(k) || ''; };
       L = { loai: g('loai'), con: g('con').replace(/^([12])n[tc]$/, '$1n'), ht: g('ht'), pho: g('pho'), gia: g('gia') }; if (HT.indexOf(L.con) >= 0) { L.ht = L.con; L.con = ''; }
       oQ.value = L.pho ? tenPho(L.pho) : g('q'); if (L.pho && !oQ.value) { oQ.value = L.pho.replace(/-/g, ' '); L.pho = ''; }
       ['tu', 'den'].forEach(function (k) { form.elements[k].value = g(k); }); form.elements.quan.value = fixedQuan || g('quan'); sortSel.value = g('sort') || 'moi'; if (!sortSel.value) sortSel.value = 'moi';
-      chu = chung && !p.toString() && location.pathname === SITE.base; soHien = (history.state || {}).hien || MOT;
+      chu = chung && !p.toString() && location.pathname === SITE.base; trang = (history.state || {}).trang || 0;
     };
     var mang = function (m, o) { return m.some(function (x) { return x[0] === o; }); };
     var chuGia = function (muc, tu, den) { if (tu != null || den != null) { var s = function (v) { return String(v).replace('.', ','); }; return tu != null && den != null ? 'Từ ' + s(tu) + ' đến ' + s(den) + ' tỷ' : tu != null ? 'Từ ' + s(tu) + ' tỷ' : 'Đến ' + s(den) + ' tỷ'; } return (GIA[muc] || GIA['']).filter(function (x) { return x[0] === L.gia; })[0][1]; };
     var daVe = {}, veHtml = function (o, k, h) { if (daVe[k] !== h) { daVe[k] = h; o.innerHTML = h; } };   // chữ không đổi thì không vẽ lại
     var nut = function (t, v, ten, dang, them) { return '<button type="button" ' + t + '="' + v + '" aria-pressed="' + !!dang + '">' + ten + (them == null ? '' : ' <i>' + them + '</i>') + '</button>'; };
+
+    // số trang: tối đa 5 ô số nên vừa cả điện thoại nhỏ
+    var ke = [], veTrang = function () {
+      var c = trang + 1, so = [], h = nutTr(trang - 1, '‹', 'Trang trước', c === 1); oTrang.hidden = soTr < 2;
+      if (soTr <= 5) for (var i = 1; i <= soTr; i++) so.push(i); else so = c <= 3 ? [1, 2, 3, 0, soTr] : c >= soTr - 2 ? [1, 0, soTr - 2, soTr - 1, soTr] : [1, 0, c, 0, soTr];
+      so.forEach(function (v) { h += v ? nutTr(v - 1, v, 'Trang ' + v, false, v === c) : '<span>…</span>'; }); veHtml(oTrang, 'trang', h + nutTr(trang + 1, '›', 'Trang sau', c === soTr));
+    };
+    var nutTr = function (v, chu, ten, tat, dang) { return '<button type="button" data-tr="' + v + '" aria-label="' + ten + '"' + (tat ? ' disabled' : '') + (dang ? ' aria-current="page"' : '') + '>' + chu + '</button>'; };
 
     var apply = function () {
       var khoa = hieu(L.pho ? '' : oQ.value, dsQuan), quan = form.elements.quan.value;
@@ -122,9 +130,9 @@
         return (ghim ? b.gap - a.gap : 0) || (b.ngay < a.ngay ? -1 : b.ngay > a.ngay ? 1 : 0);
       });
       // chỉ đụng tới các căn đang hiện, căn ẩn để yên một chỗ
-      var hien = ra.slice(0, soHien), giu = new Set(hien); tin.forEach(function (x) { var an = !giu.has(x); if (x.c.hidden !== an) x.c.hidden = an; });
+      soTr = Math.max(1, Math.ceil(n / MOT)); trang = Math.min(trang, soTr - 1); var hien = ra.slice(trang * MOT, (trang + 1) * MOT), giu = new Set(hien); tin.forEach(function (x) { var an = !giu.has(x); if (x.c.hidden !== an) x.c.hidden = an; });
       var dau = grid.firstElementChild; hien.forEach(function (x) { if (x.c === dau) dau = dau.nextElementSibling; else grid.insertBefore(x.c, dau); });
-      nutThem.hidden = n <= soHien; nutThem.textContent = 'Xem thêm ' + Math.min(MOT, n - soHien) + ' căn'; list.classList.add('san'); main.classList.remove('cho-loc');
+      ke = ra.slice(Math.max(0, trang - 1) * MOT, trang * MOT).concat(ra.slice((trang + 1) * MOT, (trang + 2) * MOT)); veTrang(); list.classList.add('san'); main.classList.remove('cho-loc');
       // hàng nút + các ô trong bộ lọc theo tab
       oCon.hidden = !CON[muc]; var dang = function (v) { return muc === 'nhapho' ? L.loai === v : HT.indexOf(v) >= 0 ? L.ht === v : L.con === v || (muc === 'chungcu' && /^[12]n[tc]$/.test(L.con) && L.con.slice(0, 2) === v); };
       if (CON[muc]) veHtml(oCon, 'con', nut('data-con', '', 'Tất cả', !L.con && !L.ht && L.loai === muc, tong) + CON[muc].map(function (x) { return nut('data-con', x[0], x[1], dang(x[0]), dem[x[0]] || 0); }).join(''));
@@ -135,13 +143,13 @@
       oQ.placeholder = GOI_Y[muc] || 'VD: mặt phố Đống Đa'; $$('[data-o-tim]').forEach(nutXoa);
       $$('[data-xep]', list).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.xep === s)); });
       $$('.o-xep', list).forEach(function (o) { var c = s !== 'moi' && $('[data-xep="' + s + '"]', o); o.dataset.chieu = !c ? '' : /giam$/.test(s) ? 'giam' : 'tang'; });
-      $('[data-count]', list).textContent = n; $('[data-empty]', list).hidden = n > 0;
+      $('[data-empty]', list).hidden = n > 0;
       $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? (muc || L.loai) === m.dataset.muc : !L.loai); if (dung) m.setAttribute('aria-current', 'page'); else m.removeAttribute('aria-current'); });   // mục đang xem
       if (h1 && !fixedQuan) { var ten = H1[L.loai] || (muc === 'nhapho' ? (KIEU.filter(function (k) { return k[0] === L.loai; })[0] || ['', 'Nhà phố'])[1] + ' Hà Nội' : quan ? 'Nhà đất Hà Nội' : h1Goc); if (quan) { var tq = form.elements.quan.selectedOptions[0].text; ten = / Hà Nội$/.test(ten) ? ten.replace(/Hà Nội$/, tq) : ten + ' ' + tq; } if (h1.textContent !== ten) h1.textContent = ten; if (chung) document.title = (chu ? SITE.cfg.name + ' – Mua bán nhà đất Hà Nội' : ten + ' | ' + SITE.cfg.name); }
       if (chung) { main.classList.toggle('o-chu', chu); main.classList.toggle('o-ds', !chu); $('.nav').classList.toggle('nav-chu', chu); if (chu) list.setAttribute('data-trang-chu', ''); else list.removeAttribute('data-trang-chu'); }
       // Trang chủ mà đang lọc thì link là trang danh sách: tải lại, gửi link đi vẫn ra đúng kết quả
       var link = (fixedQuan ? location.pathname : p.toString() ? SITE.base + 'nha-dat/' : SITE.base) + (p.toString() ? '?' + p : '');
-      if (link !== location.pathname + location.search || (history.state || {}).hien !== soHien) try { history.replaceState(Object.assign({}, history.state, { hien: soHien }), '', link); } catch (e) { /* iPhone chặn khi đổi link quá 100 lần trong 30 giây */ }
+      if (link !== location.pathname + location.search || ((history.state || {}).trang || 0) !== trang) try { history.replaceState(Object.assign({}, history.state, { trang: trang }), '', link); } catch (e) { /* iPhone chặn khi đổi link quá 100 lần trong 30 giây */ }
     };
 
     // bảng mở ra luôn thấy đủ (người dùng báo 25/12): dưới ô đủ chỗ thì mở xuống, không thì mở lên; cả hai đều chật thì cuộn trang, chật nữa thì cuộn trong bảng
@@ -184,7 +192,7 @@
     var di = function (link) {
       if (!chung) { location.href = link; return; }
       try { history.replaceState(Object.assign({}, history.state, { y: window.scrollY }), ''); } catch (e) { /* bỏ qua */ }
-      history.pushState({ hien: MOT }, '', link); moLoc(false); moGia(false); dongTim(); docLink(); apply(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); soTrang();
+      history.pushState({ trang: 0 }, '', link); moLoc(false); moGia(false); dongTim(); docLink(); apply(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); soTrang();
     };
     document.addEventListener('click', function (e) {
       var a = chung && e.target.closest('a[href]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.hash) return;
@@ -199,15 +207,43 @@
     document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.fld-gia') && !$('[data-gia-bang]', form).hidden) moGia(false); });
     form.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('[data-gia-bang]', form).hidden) { e.stopPropagation(); moGia(false); $('[data-gia-mo]', form).focus(); } });
     nutLoc.addEventListener('click', function () { moLoc(!list.classList.contains('mo-loc')); });
-    var locMoi = function () { soHien = MOT; apply(); };
+    var locMoi = function () { trang = 0; apply(); };
     oCon.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var v = b.dataset.con, muc = mucCua(L.loai);
       if (!v) { L.loai = muc; L.con = L.ht = ''; } else if (muc === 'nhapho') L.loai = v; else if (HT.indexOf(v) >= 0) L.ht = L.ht === v ? '' : v; else L.con = L.con === v && muc === 'tapthe' ? '' : v;
       locMoi(); var m = $('button[data-con="' + v + '"]', oCon); if (m) m.focus({ preventScroll: true });
     });
-    nutThem.addEventListener('click', function () { soHien += MOT; apply(); });
-    // bấm tiêu đề Căn nhà, Giá: mở bảng chọn cách sắp xếp (người dùng nhờ 25/12)
-    var moXep = function (o) { $$('.o-xep', list).forEach(function (x) { var mo = x === o; $('.xep-ds', x).hidden = !mo; $('[data-xep-mo]', x).setAttribute('aria-expanded', String(mo)); }); };
+    /* sang trang: bấm số, ‹ › hoặc vuốt trái phải ngay trên danh sách (người dùng nhờ 25/12) */
+    var truot = function (x, em) { grid.style.transition = em ? 'transform .24s cubic-bezier(.22,1,.36,1)' : 'none'; grid.style.transform = x ? 'translate3d(' + x + 'px,0,0)' : ''; };
+    var sangTrang = function (t, keo) {
+      if (t === trang || t < 0 || t >= soTr) return; var ben = t > trang ? 1 : -1, w = grid.clientWidth; trang = t; apply();
+      var tren = $('.thanh-ds', list).getBoundingClientRect().top - $('.top').getBoundingClientRect().bottom - 12; if (tren < 0) window.scrollBy(0, tren);   // luôn xem từ căn đầu của trang mới
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return truot(0); grid.parentNode.classList.add('dang-vuot'); truot(ben * w + (keo || 0)); void grid.offsetWidth; truot(0, true);
+    };
+    grid.addEventListener('transitionend', function (e) { if (e.target === grid) { truot(0); grid.parentNode.classList.remove('dang-vuot'); } });
+    oTrang.addEventListener('click', function (e) { var b = e.target.closest('[data-tr]'); if (!b) return; sangTrang(+b.dataset.tr); var m = $('[aria-current]', oTrang); if (m) m.focus({ preventScroll: true }); });
+    (function () {
+      var x0 = null, y0, dx, ngang = false, luc, daKeo = false;
+      grid.addEventListener('pointerdown', function (e) {
+        daKeo = false; if (e.pointerType === 'mouse' || soTr < 2) return; if (!e.isPrimary) { x0 = null; if (ngang) { ngang = false; truot(0, true); } return; }
+        if (e.clientX < 24 || e.clientX > innerWidth - 24) return;   // mép màn hình để cho cử chỉ lùi trang của iPhone
+        x0 = e.clientX; y0 = e.clientY; dx = 0; ngang = false; luc = e.timeStamp;
+        ke.forEach(function (x) { $$('img[loading=lazy]', x.c).forEach(function (m) { m.loading = 'eager'; }); }); ke = [];   // tải sẵn ảnh trang kề
+      });
+      grid.addEventListener('pointermove', function (e) {
+        if (x0 == null || !e.isPrimary) return; dx = e.clientX - x0;
+        if (!ngang) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; ngang = daKeo = true; grid.parentNode.classList.add('dang-vuot'); try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
+        truot((dx < 0 ? trang === soTr - 1 : trang === 0) ? dx * .25 : dx);   // hết trang thì kéo nặng tay
+      });
+      var tha = function (e) {
+        if (x0 == null || !e.isPrimary) return; x0 = null; if (!ngang) return; ngang = false; var t = trang + (dx < 0 ? 1 : -1), nhanh = Math.abs(dx) / Math.max(1, e.timeStamp - luc) > .4;
+        if (e.type === 'pointerup' && t >= 0 && t < soTr && (Math.abs(dx) > grid.clientWidth * .25 || (nhanh && Math.abs(dx) > 24))) sangTrang(t, dx); else truot(0, true);
+      };
+      grid.addEventListener('pointerup', tha); grid.addEventListener('pointercancel', tha);
+      grid.addEventListener('click', function (e) { if (daKeo) { daKeo = false; e.preventDefault(); e.stopPropagation(); } }, true);   // vuốt xong không mở nhầm căn
+    })();
+    // nút Sắp xếp: mở bảng chọn cách sắp xếp
+    var moXep = function (o) { $$('.o-xep', list).forEach(function (x) { var mo = x === o; $('.xep-ds', x).hidden = !mo; $('[data-xep-mo]', x).setAttribute('aria-expanded', String(mo)); if (mo) $('.xep-ds', x).scrollIntoView({ block: 'nearest' }); }); };
     $$('.o-xep', list).forEach(function (o) {
       o.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
@@ -238,7 +274,7 @@
     docLink(); apply();
   }
 
-  /* ---------- Hàng cần bán gấp: 6 căn một trang, vuốt ngang hoặc bấm ‹ › ---------- */
+  /* ---------- Hàng cần bán gấp: 10 căn một trang, vuốt ngang hoặc bấm ‹ › ---------- */
   function soTrang() {
     var l = $('[data-luot]'), s = $('[data-luot-so]'); if (!l || !s) return;
     var n = l.children.length, i = Math.min(n - 1, Math.round(l.scrollLeft / (l.clientWidth || 1)));
