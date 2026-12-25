@@ -188,9 +188,11 @@ function motNha(a, b) {
 }
 function gopTrung(ra, x) {
   const i = ra.findIndex(y => motNha(y, x)); if (i < 0) return ra.push(x), ra;
-  const y = ra[i], so2 = maNha(x.id) === maNha(y.id), chinh = z => +(maNha(z.id) === z.id);   // có trong sổ: giữ tin giá thấp hơn, bằng giá thì giữ mã chính (như app)
-  const hon = so2 ? (y.price || 1e9) - (x.price || 1e9) || chinh(x) - chinh(y) : (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
-  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: GAP.filter(v => giu.gap.includes(v) || bo.gap.includes(v)), trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] }; return ra;
+  const y = ra[i], so2 = maNha(x.id) === maNha(y.id), chinh = z => +(maNha(z.id) === z.id);   // có trong sổ: giữ bài cũ (mã chính), chỉ đổi theo giá rẻ hơn (người dùng chốt đêm 25/12)
+  const hon = so2 ? chinh(x) - chinh(y) : (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
+  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: GAP.filter(v => giu.gap.includes(v) || bo.gap.includes(v)), trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] };
+  if (so2 && bo.price > 0 && bo.price < (giu.price || 1e9)) { ra[i].price = bo.price; ra[i].bai = giaMoi(giu.bai, bo); ra[i].h = giu.h + '-' + bo.price; }   // đổi dấu để web đang mở cũng thay giá
+  return ra;
 }
 // ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
 function anhThe(x, bang) {
