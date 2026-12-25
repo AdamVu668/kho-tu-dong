@@ -43,7 +43,7 @@ function anhMatPho(x) {
   const k = Object.keys(MAT_PHO).find(k => { const [p, q] = k.split('|'); return q === x.d && new RegExp('mặt phố ' + p + '$', 'iu').test(String(x.t || '').normalize('NFC')); });
   return k ? [url('anh-tuyen-pho/' + MAT_PHO[k] + '.jpg')] : [];
 }
-// 🛣 ẢNH TUYẾN PHỐ KIỂU 2 (người dùng duyệt 25/12): ảnh Mapillary thật chụp dọc phố, chỉ tăng sáng: KHÔNG xoá, không che mờ, không cho AI vẽ lại (người dùng chốt đêm 25/12). Dùng cho MỌI nhà phố, tập thể cùng phố, cùng quận: mỗi căn 1 tấm, xếp SAU ảnh thật, căn 0 ảnh thì đứng đầu.
+// 🛣 ẢNH TUYẾN PHỐ KIỂU 2 (người dùng duyệt 25/12): ảnh Mapillary thật chụp dọc phố, chỉ chỉnh nắng, trời xanh, biển hiệu trơn bằng AI miễn phí (đổi 26/12, xem lenh.txt; trước đó: người dùng chốt đêm 25/12). Dùng cho MỌI nhà phố, tập thể cùng phố, cùng quận: mỗi căn 1 tấm, xếp SAU ảnh thật, căn 0 ảnh thì đứng đầu.
 // 'Phố|Quận': 'tệp người-chụp năm mã-ảnh', một phố nhiều ảnh thì nối bằng '; ' (người dùng chốt 25/12: các căn cùng phố không dùng trùng ảnh, xem chiaPho). Giấy phép CC BY-SA 4.0: BẮT BUỘC giữ dòng ghi nguồn dưới ảnh (nguonPho). Máy ghi bằng cong-cu/web-hoang-hiep/anh-tuyen-pho/kieu-2/xuat-web.js, đừng sửa tay
 // ML-DAU
 const ML = {
@@ -94,7 +94,7 @@ const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k)
 const biaPho = (x) => anhML(x)[0] || '';
 const nhoML = (a) => a.replace(/anh-tuyen-pho\/(ml-)/, 'anh-tuyen-pho/nho/$1');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
 const chiaPho = (ds) => { const n = {}; for (const x of ds.slice().sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) { const k = phoML(x); if (k) { x.mlSo = n[k] || 0; n[k] = x.mlSo + 1; } } return ds; };   // căn đăng trước lấy ảnh 1, căn sau lấy ảnh 2, 3…; căn mới vào không làm đổi ảnh căn cũ
-const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã tăng sáng.` : ''; };
+const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh nắng, trời và biển hiệu.` : ''; };
 const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-|ml-)/.test(a);
 const nhanMH = (a) => laAnhPho(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
@@ -149,12 +149,14 @@ function tenTim(x) {
 // tin trong Google Trang tính (đã duyệt) -> tin cho web. Chữ qua bộ lọc của app FB A-Z (loc.js)
 // 🔥 2 dấu người dùng bấm ở trang Đăng tin (25/12), lưu chung ô Đặc điểm: tách riêng ra x.gap, không để lẫn vào đặc điểm nhà
 const GAP = ['Hàng kín/F0', 'Bán gấp'];
-// nhãn nền đỏ, mỗi căn một nhãn, ưu tiên Bán gấp. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
-const nhanGap = (x, c = '') => (x.gap || []).length ? `<span class="gap${c}${x.gap.includes('Bán gấp') ? ' gap-ban' : ''}">${x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0]}</span>` : '';
+// 🌟 Nổi bật (người dùng dặn 26/12): chữ và icon tự chọn ở trang Đăng tin, lưu thành MỘT mục "Nổi bật: 🔥 Hàng kín · F0" trong ô Đặc điểm. Căn cũ chỉ có GAP thì hiện như trước
+const NB = /^Nổi bật:\s*/, nbCua = g => ((g.feats || []).find(f => NB.test(f)) || '').replace(NB, '').trim().slice(0, 80), coGap = g => !!(g.f0 || (g.feats || []).some(f => GAP.includes(f) || NB.test(f)));
+// nhãn nền đỏ, mỗi căn một nhãn. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
+const nhanGap = (x, c = '') => { const v = x.nb || (!(x.gap || []).length ? '' : x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0]); return v ? `<span class="gap${c}${(x.gap || []).includes('Bán gấp') ? ' gap-ban' : ''}">${esc(v)}</span>` : ''; };
 function tuBang(ds) {
   return chiaPho(ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
-      ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f) && !HT.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
+      ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f) && !NB.test(f) && !HT.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)).concat(nbCua(g) ? ['Nổi bật'] : []), nb: nbCua(g), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), ts: +g.nk || +g.ts || 0 };
     x.nguon = g; x.h = h;
     const mt = parseFloat(String(g.front || '').replace(',', '.')); x.front = mt && !(mt > x.area / 2) && x.cat !== 'tapthe' && x.cat !== 'chungcu' ? mt : '';   // mặt tiền gõ nhầm thì không hiện
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
@@ -190,7 +192,7 @@ function gopTrung(ra, x) {
   const i = ra.findIndex(y => motNha(y, x)); if (i < 0) return ra.push(x), ra;
   const y = ra[i], so2 = maNha(x.id) === maNha(y.id), chinh = z => +(maNha(z.id) === z.id);   // có trong sổ: giữ bài cũ (mã chính), chỉ đổi theo giá rẻ hơn (người dùng chốt đêm 25/12)
   const hon = so2 ? chinh(x) - chinh(y) : (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
-  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: GAP.filter(v => giu.gap.includes(v) || bo.gap.includes(v)), trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] };
+  ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: [...GAP, 'Nổi bật'].filter(v => giu.gap.includes(v) || bo.gap.includes(v)), nb: giu.nb || bo.nb, trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] };
   if (so2 && bo.price > 0 && bo.price < (giu.price || 1e9)) { ra[i].price = bo.price; ra[i].bai = giaMoi(giu.bai, bo); ra[i].h = giu.h + '-' + bo.price; }   // đổi dấu để web đang mở cũng thay giá
   return ra;
 }
@@ -212,7 +214,7 @@ const theBang = x => the(x, true);
 function the(x, bang) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
   const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '', soAnh = bang ? dsAnh(x).length : 0;
-  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || [])].join(' ')))}">
+  return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || []), x.nb].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${anhThe(x, bang)}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}${x.d ? `<span class="tag-quan">${esc(x.d)}</span>` : ''}${soAnh > 1 ? `<span class="tag-so" data-n="${soAnh}">1/${soAnh}</span>` : ''}
@@ -285,7 +287,7 @@ function thanTin(x, ds) {
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
+return { dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);

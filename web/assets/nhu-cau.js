@@ -91,7 +91,7 @@
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   /* ---------- giao diện ---------- */
-  // cc = { vuot, so } của app.js: cùng cách vuốt, cùng số trang với bảng hàng chính
+  // cc = { so } của app.js: cùng số trang với bảng hàng chính
   api.gan = function (khung, M, ds, cfg, cc) {
     var esc = M.esc, TRONG = { tien: '', tu: '', den: '', quan: [], muc: '', loai: [], ngu: [], dt: [], them: [] }, NC = Object.assign({}, TRONG), MOT = 8, TR = {}, XEP = {}, G = {}, veLai = null, henGo = 0;
     try { NC = Object.assign(NC, JSON.parse(localStorage.getItem('nhu-cau') || '{}')); } catch (e) { /* máy chặn ghi nhớ */ }
@@ -122,7 +122,7 @@
       o.co.forEach(function (t) { if (!/^Rộng/.test(t)) l.push('<li class="ok">✓ ' + esc(t) + '</li>'); }); o.chua.forEach(function (t) { l.push('<li>' + esc(t) + '</li>'); }); o.thieu.forEach(function (t) { l.push('<li class="cam">' + esc(t) + '</li>'); });
       return '<article class="nc-the" data-ma="' + esc(x.id) + '">' + anh + '<div><h4><a href="' + link + '">' + esc(x.t) + '</a></h4><p class="nc-dc">📍 ' + esc(x.d) + (ts ? ' · ' + esc(ts) : '') + '</p><p class="nc-gia"><b>' + M.giaTxt(x) + '</b> <span>' + M.giaM2(x) + '</span></p>' + (l.length ? '<ul>' + l.join('') + '</ul>' : '') + '</div></article>';
     }
-    /* mỗi nhóm một bảng: 8 căn một trang, vuốt trái phải, sắp xếp riêng (người dùng chốt 25/12) */
+    /* mỗi nhóm một bảng: 8 căn một trang, sắp xếp riêng (người dùng chốt 25/12) */
     var CACH = [['', 'Phù hợp nhất'], ['moi', 'Mới nhất'], ['gia-tang', 'Giá thấp → cao'], ['gia-giam', 'Giá cao → thấp'], ['m2-tang', 'Giá/m² thấp → cao'], ['m2-giam', 'Giá/m² cao → thấp'], ['dt-giam', 'Diện tích lớn → nhỏ'], ['dt-tang', 'Diện tích nhỏ → lớn'], ['ten', 'Tên phố, tòa A → Z']];
     function xep(ds2, c) {
       if (!c) return ds2; var v = function (o) { var x = o.x; return /^gia/.test(c) ? x.price : /^dt/.test(c) ? x.area || null : x.area ? x.price / x.area : null; }, giam = /giam$/.test(c);
@@ -140,28 +140,19 @@
     // mép dưới của phần luôn dính ở đầu màn hình
     var duoi = function (o) { var d = document.querySelector('.nc-dau'), y = document.querySelector('.top').getBoundingClientRect().bottom; if (d && getComputedStyle(d).position === 'sticky') y = Math.max(y, d.getBoundingClientRect().bottom); return o.getBoundingClientRect().top - y; };
     function dungNhom(k) {
-      var g = G[k], s = $('[data-nhom=' + k + ']'); g.sec = s; g.grid = $('.nc-ds', s); g.luot = $('.khung-luot', s); g.nav = $('.so-trang', s); g.ke = {}; g.hen = 0;
-      g.dungKe = function (b) {
-        var t = TR[k] + b; if (t < 0 || t >= g.n || g.ke[b]) return g.ke[b]; var o = document.createElement('div'); o.className = 'nc-ds ben'; o.setAttribute('aria-hidden', 'true'); o.innerHTML = veThe(k, t).replace(/loading="lazy"/g, 'loading="eager"'); g.luot.appendChild(o); g.ke[b] = o; return o;
-      };
-      g.boKe = function () { [1, -1].forEach(function (b) { if (g.ke[b]) g.luot.removeChild(g.ke[b]); }); g.ke = {}; };
-      g.v = cc.vuot({ luot: g.luot, grid: g.grid, so: function () { return g.n; }, tr: function () { return TR[k]; }, ke: g.dungKe, dau: function () { return duoi(g.grid); }, doi: function (t) { doiTrang(k, t); },
-        cham: function () { clearTimeout(g.hen); g.dungKe(1); g.dungKe(-1); } });
+      var g = G[k], s = $('[data-nhom=' + k + ']'); g.sec = s; g.grid = $('.nc-ds', s); g.luot = $('.khung-luot', s); g.nav = $('.so-trang', s);
       sapLai(k);
     }
     function sapLai(k) {
-      var g = G[k], c = XEP[k] || '', o = $('.o-xep', g.sec); g.ds = xep(g.goc, c); g.n = Math.ceil(g.ds.length / MOT); TR[k] = Math.min(TR[k] || 0, g.n - 1); g.boKe(); g.grid.innerHTML = veThe(k, TR[k]); soTrang(k);
+      var g = G[k], c = XEP[k] || '', o = $('.o-xep', g.sec); g.ds = xep(g.goc, c); g.n = Math.ceil(g.ds.length / MOT); TR[k] = Math.min(TR[k] || 0, g.n - 1); g.grid.innerHTML = veThe(k, TR[k]); soTrang(k);
       if (o) { o.dataset.chieu = !c || c === 'moi' ? '' : /giam$/.test(c) ? 'giam' : 'tang'; o.querySelectorAll('[data-xep]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.xep === c)); }); }
     }
     function soTrang(k) { var g = G[k]; g.nav.hidden = g.n < 2; g.nav.innerHTML = cc.so(TR[k], g.n); }
-    function doiTrang(k, t) {   // vuốt sang trang đã dựng sẵn thì dùng luôn, ảnh không phải tải lại
-      var g = G[k], o = g.ke[t - TR[k]]; if (o) { g.grid.textContent = ''; while (o.firstChild) g.grid.appendChild(o.firstChild); } else g.grid.innerHTML = veThe(k, t);
-      TR[k] = t; g.boKe(); soTrang(k); if (matchMedia('(any-pointer: coarse)').matches) g.hen = setTimeout(function () { if (G[k] === g && !g.v.cham()) { g.dungKe(1); g.dungKe(-1); } }, 150);
-    }
+    function doiTrang(k, t) { TR[k] = t; G[k].grid.innerHTML = veThe(k, t); soTrang(k); }
     function dongXep(tru) { kq.querySelectorAll('.o-xep').forEach(function (o) { if (o !== tru) { $('.xep-ds', o).hidden = true; $('[data-xep-mo]', o).setAttribute('aria-expanded', 'false'); } }); }
     function ve() {
       khung.querySelectorAll('[data-nc]').forEach(function (b) { var k = b.dataset.nc, v = b.dataset.v; b.setAttribute('aria-pressed', String(Array.isArray(NC[k]) ? (v ? NC[k].indexOf(v) >= 0 : !NC[k].length) : NC[k] === v)); });
-      for (var c in G) { clearTimeout(G[c].hen); G[c].v.dung(); } G = {};
+      G = {};
       var T = tien(); oLoi.hidden = !T.loi; oLoi.textContent = T.loi || '';
       if (!T.k) { kq.innerHTML = '<div class="nc-trong"><b>Chọn mức tài chính để xem nhà</b><p>Các mục khác không bắt buộc, chọn thêm thì kết quả sát hơn.</p></div>'; day.hidden = true; return; }
       var r = loc(ds, Object.assign({}, NC, { tien: T.k })), tong = r.dung.length + r.nhinh.length + r.khac.length + r.gan.length, noi = NC.quan.length > 2 ? NC.quan.length + ' quận đã chọn' : NC.quan.join(', ');
@@ -176,8 +167,8 @@
       var b = e.target.closest('button, a'); if (!b) return; var k = b.dataset.nc, v = b.dataset.v, s = b.closest('[data-nhom]'), n = s && s.dataset.nhom;
       if (k) { TR = {}; if (Array.isArray(NC[k])) NC[k] = !v ? [] : NC[k].indexOf(v) >= 0 ? NC[k].filter(function (t) { return t !== v; }) : NC[k].concat(v); else NC[k] = NC[k] === v ? '' : v; if (k === 'tien') NC.tu = NC.den = oTu.value = oDen.value = ''; }
       else if (b.hasAttribute('data-xep-mo')) { var o = $('.xep-ds', s), mo = o.hidden; dongXep(b.parentNode); o.hidden = !mo; b.setAttribute('aria-expanded', String(mo)); if (mo) o.scrollIntoView({ block: 'nearest' }); return; }
-      else if (b.hasAttribute('data-xep')) { XEP[n] = b.dataset.xep; TR[n] = 0; G[n].v.dung(); sapLai(n); dongXep(); $('[data-xep-mo]', s).focus({ preventScroll: true }); return; }
-      else if (b.dataset.tr) { G[n].v.ket(); doiTrang(n, +b.dataset.tr); var tren = duoi(s) - 8; if (tren < 0) window.scrollBy(0, tren); var m = $('[aria-current]', G[n].nav); if (m) m.focus({ preventScroll: true }); return; }
+      else if (b.hasAttribute('data-xep')) { XEP[n] = b.dataset.xep; TR[n] = 0; sapLai(n); dongXep(); $('[data-xep-mo]', s).focus({ preventScroll: true }); return; }
+      else if (b.dataset.tr) { doiTrang(n, +b.dataset.tr); var tren = duoi(s) - 8; if (tren < 0) window.scrollBy(0, tren); var m = $('[aria-current]', G[n].nav); if (m) m.focus({ preventScroll: true }); return; }
       else if (b.hasAttribute('data-nc-lai')) { NC = Object.assign({}, TRONG, { quan: [], loai: [], ngu: [], dt: [], them: [] }); TR = {}; XEP = {}; oTu.value = oDen.value = ''; }
       else if (b.hasAttribute('data-nc-xem')) return window.scrollBy({ top: duoi(kq) - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       else if (b.hasAttribute('data-nc-zalo')) { var tb = b.parentNode.querySelector('[role=status]'); if (navigator.clipboard) navigator.clipboard.writeText(cauNhuCau(Object.assign({}, NC, { tien: tien().k }))).then(function () { tb.textContent = 'Đã chép nhu cầu, dán vào Zalo nhé.'; }, function () { tb.textContent = 'Máy không cho chép, bạn nhắn giúp nhu cầu qua Zalo.'; }); return; }
@@ -190,7 +181,7 @@
     if (window.IntersectionObserver) new IntersectionObserver(function (m) { day.classList.toggle('an', m[0].isIntersecting); }, { rootMargin: '0px 0px -35% 0px' }).observe(kq);
     var caoDau = function () { document.documentElement.style.setProperty('--dau', document.querySelector('.top').offsetHeight + 'px'); }; caoDau(); addEventListener('resize', caoDau);
     ve(); if (veLai) { window.scrollTo(0, veLai); requestAnimationFrame(function () { window.scrollTo(0, veLai); }); }
-    var ban = function () { return kq.querySelector('.xep-ds:not([hidden])') || Object.keys(G).some(function (k) { return G[k].v.cham() || G[k].luot.classList.contains('dang-vuot'); }); }, doi = function (moi) { ds = moi; if (ban()) return setTimeout(function () { if (ds === moi) doi(moi); }, 600); ve(); };   // khách đang vuốt, đang mở bảng sắp xếp thì chờ
+    var ban = function () { return kq.querySelector('.xep-ds:not([hidden])'); }, doi = function (moi) { ds = moi; if (ban()) return setTimeout(function () { if (ds === moi) doi(moi); }, 600); ve(); };   // khách đang mở bảng sắp xếp thì chờ
     return { doi: doi };   // bảng hàng vừa đổi: vẽ lại kết quả, giữ nguyên lựa chọn
   };
   g.NhuCau = api;
