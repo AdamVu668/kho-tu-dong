@@ -97,7 +97,7 @@ ${body}
   <div class="wrap foot-in">
     <div>
       <div class="logo"><img class="logo-anh" src="${url('logo-hh.png')}" width="44" height="44" alt=""><span>${esc(cfg.name)}</span></div>
-      <p>Minh bạch thông tin – Kết nối giá trị – Đồng hành bền lâu.</p>
+      <p>TIN CẬY - TẬN TÂM - TỐC ĐỘ</p>
       ${cfg.email ? `<p>✉️ <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></p>` : ''}
     </div>
     <div>
@@ -106,7 +106,7 @@ ${body}
       <li><a href="${url('lien-he/')}">Ký gửi nhà đất</a></li></ul>
     </div>
   </div>
-  <div class="wrap copy"><p>Để nắm bắt các thông tin trên Website chuẩn nhất tới hiện tại xin vui lòng liên hệ ${cfg.hotline ? `<a href="${telHref(cfg.hotline)}">Hotline</a>` : 'Hotline'} để xác nhận tình trạng và giá mới nhất.</p>© ${new Date().getFullYear()} ${esc(cfg.name)}.</div>
+  <div class="wrap copy">© ${new Date().getFullYear()} ${esc(cfg.name)}. Để nắm bắt các thông tin trên Website chuẩn nhất tới hiện tại xin vui lòng liên hệ ${cfg.hotline ? `<a href="${telHref(cfg.hotline)}">Hotline</a>` : 'Hotline'} để xác nhận tình trạng và giá mới nhất.</div>
 </footer>
 <div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}">📞</a>` : ''}</div>
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
