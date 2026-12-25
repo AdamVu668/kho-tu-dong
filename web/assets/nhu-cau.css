@@ -1,10 +1,11 @@
-.nc-dau { padding: 22px 0 6px; } .nc-dau h1 { margin: 0 0 4px; font-size: clamp(1.45rem, 4vw, 2rem); line-height: 1.25; } .nc-dau p { margin: 0; color: var(--muted); }
+.nc-dau { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0 4px; } .nc-dau h1 { margin: 0; font-size: clamp(1.3rem, 4vw, 2rem); line-height: 1.25; }
+.nc-dong { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: #fff; font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; } .nc-dong:hover { background: var(--brand-2); } .nc-dong:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .nc-luoi { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 28px; align-items: start; padding: 14px 0 60px; }
 .nc-hoi { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
 .nc-hang { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; } .nc-hang legend { padding: 0; margin-bottom: 7px; font-weight: 700; } .nc-hang legend b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 7px; border-radius: 50%; background: var(--brand); color: #fff; font-size: .78rem; } .nc-hang small { color: var(--muted); font-weight: 400; font-size: .82rem; }
-.nc-chip { display: grid; gap: 7px; grid-template-columns: repeat(2, 1fr); } .nc-chip.c3 { grid-template-columns: repeat(3, 1fr); }
+.nc-chip { display: grid; gap: 7px; grid-template-columns: repeat(2, 1fr); }
 .nc-chip button { min-height: 42px; padding: 4px 6px; border: 1px solid #cfd6db; border-radius: 10px; background: #fff; color: var(--ink); font-family: inherit; font-size: .9rem; font-weight: 500; line-height: 1.25; cursor: pointer; }
-.nc-chip.c3 button:first-child { grid-column: 1 / -1; } .nc-chip button:hover { border-color: var(--brand-2); } .nc-chip button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+.nc-chip button:hover { border-color: var(--brand-2); } .nc-chip button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
 .nc-hoi button:focus-visible, .nc-kq button:focus-visible, .nc-day button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .nc-lai { width: 100%; min-height: 44px; border: 0; background: none; color: var(--brand-2); font: inherit; text-decoration: underline; cursor: pointer; }
 .nc-kq { scroll-margin-top: 84px; min-width: 0; } .nc-trong { padding: 22px; margin-bottom: 20px; background: #fff; border: 1px dashed #b9c4ca; border-radius: 14px; } .nc-trong p { margin: 4px 0 0; color: var(--muted); }
@@ -14,19 +15,23 @@
 .nc-the .card-img { position: relative; display: block; width: 112px; height: 112px; aspect-ratio: auto; border-radius: 10px; overflow: hidden; } .nc-the .card-img img { position: static; width: 100%; height: 100%; object-fit: cover; } .nc-the .mh { position: absolute; left: 0; right: 0; bottom: 0; top: auto; padding: 2px; border-radius: 0; background: rgba(0,0,0,.6); color: #fff; font-size: .7rem; text-align: center; }
 .nc-the h4 { margin: 0; font-size: 1rem; line-height: 1.3; } .nc-the h4 a { color: var(--ink); } .nc-the h4 a::after { content: ""; position: absolute; inset: 0; } .nc-dc { margin: 2px 0; color: var(--muted); font-size: .85rem; line-height: 1.4; } .nc-gia { margin: 0; } .nc-gia b { color: #a8441d; font-size: 1.12rem; } .nc-gia span { color: var(--muted); font-size: .83rem; }
 .nc-the ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; } .nc-the li { padding: 2px 8px; border-radius: 6px; background: #eef1f3; color: #46545f; font-size: .78rem; line-height: 1.45; } .nc-the li.ok { background: #e2f1ea; color: #0c5a3f; } .nc-the li.cam { background: #fbeedb; color: #7d4708; } .nc-the li.xanh { background: #e4eef8; color: #1d4a74; }
-.nc-them { display: block; width: 100%; min-height: 46px; margin-top: 12px; border: 1px solid var(--brand-2); border-radius: 12px; background: #fff; color: var(--brand); font: inherit; font-weight: 700; cursor: pointer; }
 .nc-zalo { padding: 20px; border-radius: 16px; background: var(--brand); color: #fff; } .nc-zalo p { margin: 2px 0 12px; opacity: .9; } .nc-zalo span { display: block; margin-top: 8px; font-size: .9rem; }
 .nc-day { display: none; }
 @media (max-width: 1100px) { .nc-ds { grid-template-columns: 1fr; } }
 @media (max-width: 860px) {
   .nc-luoi { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-bottom: 90px; } .nc-hoi { position: static; max-height: none; padding: 14px 12px 6px; } .nc-hang { margin-bottom: 12px; }
-  .nc-chip.c4 { grid-template-columns: repeat(4, 1fr); } .nc-chip.c3 { grid-template-columns: repeat(4, 1fr); } .nc-chip button { padding: 3px 2px; font-size: .81rem; line-height: 1.2; }
+  .nc-chip button { padding: 3px 2px; font-size: .81rem; line-height: 1.2; }
   .nc-day:not([hidden]) { display: block; position: fixed; z-index: 30; left: 12px; right: 84px; bottom: 14px; } .nc-day.an { visibility: hidden; } .nc-day button { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
   .nc-the { grid-template-columns: 96px minmax(0, 1fr); } .nc-the .card-img { width: 96px; height: 96px; } .noi { z-index: 25; }
 }
 /* ảnh thẻ: bỏ khung giữ chỗ của thẻ thường */
 .nc-the .mh { display: none; } .nc-the .card-img { padding: 0; } .nc-the .card-img::before, .nc-the .card-img::after { display: none; }
-/* 4 cột ở cả máy tính lẫn điện thoại để thấy hết 5 mục; "Đâu cũng được" chiếm 3 ô cho vừa khít 13 quận */
-.nc-chip.c3, .nc-chip.c4 { grid-template-columns: repeat(4, 1fr); } .nc-chip.c3 button:first-child { grid-column: span 3; } .nc-chip button { padding: 3px 2px; font-size: .81rem; line-height: 1.2; }
-@media (max-width: 860px) { .nc-kq { scroll-margin-top: 112px; } }
+/* 4 cột ở cả máy tính lẫn điện thoại để thấy hết 5 mục */
+.nc-chip { grid-template-columns: repeat(4, 1fr); } .nc-chip button { padding: 3px 2px; font-size: .81rem; line-height: 1.2; }
 @media (min-width: 861px) { .nc-hang { margin-bottom: 11px; } .nc-chip button { min-height: 40px; } }
+/* gõ giá từ … đến …; chữ 16px để iPhone không tự phóng to */
+.nc-go { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; } .nc-go input { flex: 1; min-width: 0; width: 60px; min-height: 42px; padding: 0 10px; border: 1px solid #cfd6db; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; text-align: center; } .nc-go input:focus { outline: 2px solid var(--brand); outline-offset: 0; } .nc-loi { display: block; margin-top: 6px; color: #b3261e; } .nc-loi[hidden] { display: none; }
+.nc-mo { width: 100%; min-height: 40px; margin-top: 7px; border: 1px dashed #b9c4ca; border-radius: 10px; background: none; color: var(--brand); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; } #nc-quan { margin-top: 7px; } #nc-quan[hidden] { display: none; }
+/* từng nhóm: tiêu đề bên trái, Sắp xếp bên phải; 8 căn một trang */
+.nc-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; } .nc-hd > div:first-child { min-width: 0; } .nc-nhom .nc-hd p { margin: 2px 0 0; } .nc-hd .o-xep { flex: none; } .nc-hd [data-xep-mo] { min-height: 44px; } .nc-ds { touch-action: pan-y pinch-zoom; align-items: stretch; }
+@media (max-width: 860px) { .nc-dau { position: sticky; top: var(--dau, 97px); z-index: 12; margin: 0 -16px; padding: 6px 16px; background: var(--bg); border-bottom: 1px solid var(--line); } .nc-dau h1 { font-size: 1.15rem; } .nc-nhom h3 { font-size: 1.08rem; } .nc-luoi { padding-top: 12px; } }

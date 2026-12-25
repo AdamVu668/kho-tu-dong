@@ -253,7 +253,7 @@ function trangLienHe() {
 const nhuCau = require('./assets/nhu-cau.js'), gonNC = x => ({ ...x, bai: '', anh: x.anh.slice(0, 3), ngu: nhuCau.phongNgu(x) });
 function trangNhuCau() {
   return trang({ path: NC, nc: 1, title: `Tìm nhà theo nhu cầu | ${cfg.name}`, desc: 'Chọn mức tài chính, khu vực, loại nhà: xem ngay các căn phù hợp tại Hà Nội. Không cần để lại số điện thoại.',
-    body: `<div class="wrap"><div class="nc-dau"><h1>Tìm nhà theo nhu cầu</h1><p>Bấm chọn, kết quả hiện ngay. Không cần để lại số điện thoại.</p></div>
+    body: `<div class="wrap"><div class="nc-dau"><h1>Tìm nhà theo nhu cầu</h1><button type="button" class="nc-dong" data-lui aria-label="Thoát, về chỗ đang xem trước đó">✕</button></div>
 <div data-nhu-cau="${url('nhu-cau.json')}?v=${LUC}"><p class="nc-trong" role="status">Đang tải…</p></div></div>` });
 }
 
