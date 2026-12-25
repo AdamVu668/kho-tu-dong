@@ -116,6 +116,9 @@
         if (s === 'gia-tang') return (a.gia == null ? 1e9 : a.gia) - (b.gia == null ? 1e9 : b.gia);
         if (s === 'gia-giam') return (b.gia == null ? -1 : b.gia) - (a.gia == null ? -1 : a.gia);
         if (s === 'dt-giam') return b.dt - a.dt;
+        if (s === 'dt-tang') return (a.dt || 1e9) - (b.dt || 1e9);
+        if (s === 'ten') return !a.ten - !b.ten || a.ten.localeCompare(b.ten, 'vi', { numeric: true });
+        if (s === 'm2-tang' || s === 'm2-giam') { var ma = a.gia && a.dt ? a.gia / a.dt : 0, mb = b.gia && b.dt ? b.gia / b.dt : 0; return !ma - !mb || (s === 'm2-tang' ? ma - mb : mb - ma); }
         return (ghim ? b.gap - a.gap : 0) || (b.ngay < a.ngay ? -1 : b.ngay > a.ngay ? 1 : 0);
       });
       // chỉ đụng tới các căn đang hiện, căn ẩn để yên một chỗ
@@ -130,6 +133,8 @@
       $('[data-ht]', form).hidden = muc !== 'tapthe'; $$('[data-ht] input', form).forEach(function (o) { o.checked = o.value === L.ht; });
       veHtml($('[data-gia-muc]', form), 'gia', (GIA[muc] || GIA['']).map(function (x) { return nut('data-gia', x[0], x[1], !go && x[0] === L.gia); }).join('')); $('[data-gia-mo]', form).textContent = chuGia(muc, tu, den);
       oQ.placeholder = GOI_Y[muc] || 'VD: mặt phố Đống Đa'; $$('[data-o-tim]').forEach(nutXoa);
+      $$('[data-xep]', list).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.xep === s)); });
+      $$('.o-xep', list).forEach(function (o) { var c = s !== 'moi' && $('[data-xep="' + s + '"]', o); o.dataset.chieu = !c ? '' : /giam$/.test(s) ? 'giam' : 'tang'; });
       $('[data-count]', list).textContent = n; $('[data-empty]', list).hidden = n > 0;
       $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? (muc || L.loai) === m.dataset.muc : !L.loai); if (dung) m.setAttribute('aria-current', 'page'); else m.removeAttribute('aria-current'); });   // mục đang xem
       if (h1 && !fixedQuan) { var ten = H1[L.loai] || (muc === 'nhapho' ? (KIEU.filter(function (k) { return k[0] === L.loai; })[0] || ['', 'Nhà phố'])[1] + ' Hà Nội' : quan ? 'Nhà đất Hà Nội' : h1Goc); if (quan) { var tq = form.elements.quan.selectedOptions[0].text; ten = / Hà Nội$/.test(ten) ? ten.replace(/Hà Nội$/, tq) : ten + ' ' + tq; } if (h1.textContent !== ten) h1.textContent = ten; if (chung) document.title = (chu ? SITE.cfg.name + ' – Mua bán nhà đất Hà Nội' : ten + ' | ' + SITE.cfg.name); }
@@ -201,6 +206,17 @@
       locMoi(); var m = $('button[data-con="' + v + '"]', oCon); if (m) m.focus({ preventScroll: true });
     });
     nutThem.addEventListener('click', function () { soHien += MOT; apply(); });
+    // bấm tiêu đề Căn nhà, Giá: mở bảng chọn cách sắp xếp (người dùng nhờ 25/12)
+    var moXep = function (o) { $$('.o-xep', list).forEach(function (x) { var mo = x === o; $('.xep-ds', x).hidden = !mo; $('[data-xep-mo]', x).setAttribute('aria-expanded', String(mo)); }); };
+    $$('.o-xep', list).forEach(function (o) {
+      o.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-xep-mo')) return moXep($('.xep-ds', o).hidden ? o : null);
+        sortSel.value = b.dataset.xep; moXep(null); locMoi(); $('[data-xep-mo]', o).focus({ preventScroll: true });
+      });
+      o.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('.xep-ds', o).hidden) { moXep(null); $('[data-xep-mo]', o).focus(); } });
+    });
+    document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.o-xep')) moXep(null); });
     // trang riêng của 1 quận: đổi sang quận khác thì mở danh sách quận đó, giữ các ô đang lọc và để nguyên bộ lọc cho khách bấm tiếp (người dùng nhờ 25/12)
     if (fixedQuan) form.elements.quan.addEventListener('change', function (e) {
       e.stopPropagation(); var p = new URLSearchParams(location.search), q = e.target.value; e.target.value = fixedQuan; if (q === fixedQuan) return; if (q) p.set('quan', q);

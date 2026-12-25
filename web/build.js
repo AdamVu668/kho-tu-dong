@@ -24,8 +24,11 @@ try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(T
 const win = {}; new Function('window', 'module', fs.readFileSync(path.join(ROOT, 'assets', 'loc.js'), 'utf8'))(win, undefined);   // bộ lọc chữ của app FB A-Z (máy sinh, đừng sửa tay)
 // mã phiên bản tệp: đổi tệp thì đổi link, trình duyệt của khách không dùng lại bản cũ
 const PB = require('crypto').createHash('md5').update(fs.readdirSync(path.join(ROOT, 'assets')).sort().map(f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 8);
+// sắp xếp: có ở Bộ lọc và ở tiêu đề Căn nhà, Giá của bảng (người dùng chốt 25/12)
+const XEP = [['moi', 'Mới nhất'], ['dt-giam', 'Diện tích lớn → nhỏ'], ['dt-tang', 'Diện tích nhỏ → lớn'], ['ten', 'Tên phố, tòa A → Z'], ['gia-tang', 'Giá thấp → cao'], ['gia-giam', 'Giá cao → thấp'], ['m2-tang', 'Giá/m² thấp → cao'], ['m2-giam', 'Giá/m² cao → thấp']];
+const nutXep = (ten, ds) => `<div class="o-xep"><button type="button" data-xep-mo aria-expanded="false" aria-label="Sắp xếp theo ${ten}">${ten}<i aria-hidden="true"></i></button><div class="xep-ds" hidden>${ds.map(([v, t]) => `<button type="button" data-xep="${v}" aria-pressed="false">${t}</button>`).join('')}</div></div>`;
 const NUT_KIEU = `<div class="kieu" role="group" aria-label="Kiểu xem"><button type="button" data-kieu="bang" aria-pressed="true">☰ Dạng bảng</button><button type="button" data-kieu="the" aria-pressed="false">▦ Dạng thẻ</button></div>
-    <div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
+    <div class="bang-dau">${nutXep('Căn nhà', XEP.slice(0, 4))}<span>Thông số</span>${nutXep('Giá', XEP.slice(4))}</div>`;
 // chung cư, tập thể có mức giá riêng (người dùng chốt 25/12); các mục còn lại dùng GIA
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
@@ -78,7 +81,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <a class="logo" href="${url('')}"><span class="logo-mark">HH</span><span>${esc(cfg.name)}</span></a>
+    <a class="logo" href="${url('')}"><img class="logo-anh" src="${url('logo-hh.png')}" width="44" height="44" alt=""><span>${esc(cfg.name)}</span></a>
     <nav class="nav${p === '' ? ' nav-chu' : ''}" aria-label="Loại nhà">
       <a href="${url('')}" data-muc="">Trang chủ</a>
       <a class="nav-gap" href="${url('nha-dat/?loai=hang-gap')}" data-muc="hang-gap"${COGAP ? '' : ' hidden'}>Bán gấp</a>
@@ -94,7 +97,7 @@ ${body}
 <footer class="foot">
   <div class="wrap foot-in">
     <div>
-      <div class="logo"><span class="logo-mark">HH</span><span>${esc(cfg.name)}</span></div>
+      <div class="logo"><img class="logo-anh" src="${url('logo-hh.png')}" width="44" height="44" alt=""><span>${esc(cfg.name)}</span></div>
       <p>${esc(cfg.slogan)}</p>
       ${cfg.diaChi ? `<p>📍 ${esc(cfg.diaChi)}</p>` : ''}
       ${cfg.hotline ? `<p>📞 <a href="${telHref(cfg.hotline)}">${esc(cfg.hotline)}</a></p>` : ''}
@@ -193,7 +196,7 @@ function khungDanhSach(ds, loc) {
   <button class="btn nut-loc" type="button" data-mo-loc aria-expanded="false">Bộ lọc</button>
   <aside class="filters">${timKiem('search-side')}
     <label class="fld"><span>Sắp xếp</span><select name="sort" data-sort>
-      <option value="moi">Mới nhất</option><option value="gia-tang">Giá thấp → cao</option><option value="gia-giam">Giá cao → thấp</option><option value="dt-giam">Diện tích lớn nhất</option>
+      ${XEP.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
     </select></label>
   </aside>
   <div>
