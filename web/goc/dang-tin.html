@@ -4,14 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<link rel="manifest" href="manifest-dang-tin.json">
+<!-- iPhone: KHÔNG gắn manifest, KHÔNG khai "web-app-capable": mở kiểu app riêng thì iPhone tách chỗ nhớ đăng nhập và hay kẹt bàn phím (26/12). Chỉ Android, máy tính mới gắn -->
+<script>if(!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)){ var mf = document.createElement("link"); mf.rel = "manifest"; mf.href = "manifest-dang-tin.json"; document.head.appendChild(mf); }</script>
 <link rel="apple-touch-icon" href="app-icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ĐĂNG TIN">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#0C2F2D">
-<title>Đăng tin – Hoàng Hiệp Realty</title>
+<title>ĐĂNG TIN</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -237,7 +236,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
 @media (prefers-color-scheme: dark){:root{--bg:#0B1514;--card:#13211F;--text:#F1F4F2;--text2:#C6D0CD;--text3:#93A19D;--sep:#2A3B38;--fill:#1B2C29;--accent:#7CC5B4;--accent-soft:#1B3531;--tren:#08211E;--shadow:none}}
 body{line-height:1.5;padding-top:0}
 .wrap{max-width:680px}
-button,a,summary,label.tg,label.pick{touch-action:manipulation}
+button,a,summary,label.tg,label.pick{touch-action:manipulation} .lock,.lock *{touch-action:auto} .lock input{-webkit-user-select:text;user-select:text}
 button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--dong);outline-offset:2px}
 header{background:var(--xanh);color:#fff;margin:0 calc(50% - 50vw);padding:calc(12px + env(safe-area-inset-top)) max(16px,calc(50vw - 340px)) 12px;gap:12px}
 header b{font-size:18px;font-weight:700;letter-spacing:-.2px;display:block;line-height:1.25} header small{color:rgba(255,255,255,.72);font-weight:500}
@@ -333,8 +332,9 @@ body:has(#lockView:not([hidden])) header{display:none}
     <div class="msg err" id="lockMsg" role="alert"></div>
     <button type="button" class="genbtn" id="lkLai" hidden>Thử lại</button>
     </div>
+    <p class="nho" id="lkKet" hidden><b>Bấm vào ô mà không hiện bàn phím?</b> Đó là lỗi của iPhone với biểu tượng cũ. Xoá biểu tượng này, mở trang bằng Safari, đăng nhập, rồi bấm Chia sẻ, Thêm vào MH chính, tắt nút Mở dưới dạng ứng dụng web.</p>
     <p class="nho">Đăng nhập một lần, máy này nhớ 30 ngày. Mỗi điện thoại, mỗi trình duyệt phải đăng nhập riêng.</p>
-    <div class="card" id="installTip" hidden><b>Đưa ra màn hình chính iPhone:</b> mở trang bằng Safari, bấm <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>. Mở bằng biểu tượng mới thì đăng nhập thêm một lần.
+    <div class="card" id="installTip" hidden><b>Đưa ra màn hình chính iPhone:</b> đăng nhập ở đây bằng <b>Safari</b> trước. Bấm <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>, <b>tắt</b> nút <b>Mở dưới dạng ứng dụng web</b> nếu có, rồi bấm <b>Thêm</b>. Biểu tượng cũ không tự đổi tên: xoá nó trước rồi thêm lại.
       <button type="button" class="genbtn" onclick="this.parentElement.hidden=true;try{localStorage.setItem('hh_tip','1')}catch(e){}" style="display:block">Đã hiểu</button></div>
     <a class="vew" href="./">Về trang web</a>
     </div>
@@ -725,12 +725,15 @@ function nbDoc(feats, f0){   // đọc lại từ bài đã lưu, kể cả bài
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const store = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
+// Biểu tượng ngoài màn hình iPhone có localStorage riêng, chỉ được chép cookie lúc thêm: để thêm phiên trong cookie, chỉ gửi kèm đúng trang này
+const ck = { get:()=>{ const m = /(?:^|; )hh_phien=([^;]*)/.exec(document.cookie); return m ? decodeURIComponent(m[1]) : ""; }, set:v=>{ try{ document.cookie = "hh_phien=" + encodeURIComponent(v) + "; path=" + location.pathname + "; secure; samesite=strict; max-age=" + (v ? 2592000 : 0); }catch(e){} } };
+const nhoPhien = v => { if(v) store.set("hh_phien", v); else store.del("hh_phien"); ck.set(v); };
 const F = { cat:"Nhà phố", type:"", mode:"Cho thuê", d:"", legal:"", feats:[], gap:[], tang:"", ht:"" };
 let PIN = "", PHIEN = "", IMGS = [];   // IMGS: [{src:dataURL}]
 
 async function api(body){
   const j = await goi({...body, ...(PHIEN ? {phien:PHIEN} : {pin:PIN})});
-  if(j.hetPhien){ PHIEN = ""; store.del("hh_phien"); $("#appView").hidden = $("#bar").hidden = $("#tkMo").hidden = true; $("#lockView").hidden = false; hienLk("vao"); baoLk(j.error); }
+  if(j.hetPhien){ PHIEN = ""; nhoPhien(""); $("#appView").hidden = $("#bar").hidden = $("#tkMo").hidden = true; $("#lockView").hidden = false; hienLk("vao"); baoLk(j.error); }
   return j;
 }
 const goi = async b => (await fetch(SHEET_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(b)})).json();
@@ -752,7 +755,7 @@ function vaoTrang(){
   api({action:"khoGetSettings"}).then(s=>{ if(s.ok){ badge(s.pending); cnBadge(s.capNhat); } }).catch(()=>{});
   moMaTuLink(); goiApp();
 }
-function nhanPhien(t){ PHIEN = t; PIN = ""; store.set("hh_phien", t); store.set("hh_tk","1"); store.del("hh_pin"); $("#pin").value = $("#vMk").value = ""; $("#tkMo").hidden = false; $$(".lk input[type=password]").forEach(i=>i.value=""); }
+function nhanPhien(t){ PHIEN = t; PIN = ""; nhoPhien(t); store.set("hh_tk","1"); store.del("hh_pin"); $("#pin").value = $("#vMk").value = ""; $("#tkMo").hidden = false; $$(".lk input[type=password]").forEach(i=>i.value=""); }
 const dangLam = async (f, bao, viec) => { const n = f.querySelector("button.btn"); if(n.disabled) return; n.disabled = true; try{ await viec(); }catch(e){ bao(loiMang(e)); } n.disabled = false; };
 $("#lkVao").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoLk, async () => {
   const s = chuanSdt($("#vSdt").value), m = $("#vMk").value; if(!/^0\d{9}$/.test(s)) throw new Error("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0."); if(!m) throw new Error("Nhập mật khẩu.");
@@ -767,7 +770,7 @@ const baoTk = (t, ok) => { $("#tkMsg").className = "msg" + (ok===true ? " ok" : 
 const moTk = () => { const co = !!PHIEN; $("#tkTen").textContent = co ? "Đổi mật khẩu, số điện thoại" : "Tạo đăng nhập bằng số điện thoại"; $("#tkGoi").hidden = co; $("#tkRa").hidden = !co; $("#tkDong").textContent = co ? "← Về trang đăng tin" : "Để sau"; if(!$("#tSdt").value) $("#tSdt").value = store.get("hh_sdt")||""; baoTk(""); $("#tkBox").hidden = false; };
 $("#tkMo").onclick = () => { if($("#tkBox").hidden){ moTk(); scrollTo(0,0); } else $("#tkBox").hidden = true; };
 $("#tkDong").onclick = () => { $("#tkBox").hidden = true; };
-$("#tkRa").onclick = async () => { try{ await api({action:"tkRa"}); }catch(e){} store.del("hh_phien"); store.del("hh_tk"); location.reload(); };
+$("#tkRa").onclick = async () => { try{ await api({action:"tkRa"}); }catch(e){} nhoPhien(""); store.del("hh_tk"); location.reload(); };
 $("#vHien").onclick = () => { const i = $("#vMk"), h = i.type==="password"; i.type = h ? "text" : "password"; $("#vHien").textContent = h ? "Ẩn" : "Hiện"; $("#vHien").setAttribute("aria-label", h ? "Ẩn mật khẩu" : "Hiện mật khẩu"); };
 $("#tkBox").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoTk, async () => {
   const s = chuanSdt($("#tSdt").value), mail = $("#tMail").value.trim(), m = $("#tMk").value; if(!/^0\d{9}$/.test(s)) throw new Error("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0."); if(!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i.test(mail)) throw new Error("Email chưa đúng."); if(m.length<8) throw new Error("Mật khẩu phải từ 8 ký tự."); if(m!==$("#tMk2").value) throw new Error("Hai lần gõ mật khẩu chưa giống nhau.");
@@ -793,9 +796,13 @@ function moMaTuLink(){
 addEventListener("hashchange", ()=>{ if(PIN||PHIEN) moMaTuLink(); });
 $("#unlock").onclick = () => unlock($("#pin").value.trim());
 $("#pin").addEventListener("keydown", e=>{ if(e.key==="Enter") unlock($("#pin").value.trim()); });
+const phienCu0 = () => store.get("hh_phien") || ck.get();
 const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+if(standalone && !phienCu0()) $("#lkKet").hidden = false;
+// iPhone mở kiểu app riêng hay không đưa con trỏ vào ô: tự đưa vào ngay trong cú chạm
+$("#lockView").addEventListener("touchend", e => { const i = e.target.closest("input"); if(i && document.activeElement !== i) i.focus(); }, {passive:true});
 if(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !store.get("hh_tip")) $("#installTip").hidden = false;
-const saved = store.get("hh_pin"), phienCu = store.get("hh_phien"); $("#vSdt").value = store.get("hh_sdt")||"";
+const saved = store.get("hh_pin"), phienCu = store.get("hh_phien") || ck.get(); if(phienCu){ nhoPhien(phienCu); store.set("hh_tk","1"); } $("#vSdt").value = store.get("hh_sdt")||"";
 const loiMo = t => { hienLk("vao"); baoLk(t); $("#lkLai").hidden = false; };   // mạng hỏng khi đang tự mở: giữ đăng nhập, cho bấm thử lại
 const moLai = () => { PHIEN = phienCu; hienLk("cho"); gap(api({action:"check"})).then(j=>{ if(j.ok){ $("#tkMo").hidden = false; baoLk(""); vaoTrang(); } else if(!j.hetPhien) loiMo(j.error); }).catch(e=>loiMo(loiMang(e))); };
 $("#lkLai").onclick = moLai; hienLk("vao"); window.DA_CHAY = true;
