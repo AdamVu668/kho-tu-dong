@@ -202,7 +202,7 @@ function khungDanhSach(ds, loc) {
     <div class="loc-con" data-loc-con role="group" aria-label="Chọn loại chi tiết" hidden></div>
     ${NUT_KIEU}
     ${DAU_BANG}
-    <div class="grid" data-grid>${ds.map(theBang).join('')}</div>
+    <div class="khung-luot" data-khung-luot><div class="grid" data-grid>${ds.map(theBang).join('')}</div></div>
     <nav class="so-trang" data-so-trang aria-label="Chuyển trang" hidden></nav>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>
