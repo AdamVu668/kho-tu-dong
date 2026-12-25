@@ -834,7 +834,7 @@ async function xemAnhDs(ds){
   return CHUAN.xemAnh(b, key);
 }
 // lượt kiểm thứ hai: xem lại từng ảnh ở cỡ lớn
-const soiKy = async u => CHUAN.xemKy((await anhB64(u.replace(/=w800$/, "=w1600"), 1280)).split(",")[1], gmCfg().key);
+const soiKy = async (u, loai) => CHUAN.xetTen(CHUAN.xetKD(await CHUAN.xemKy((await anhB64(u.replace(/=w800$/, "=w1600"), 1280)).split(",")[1], gmCfg().key), loai));   // nhà mặt phố bỏ ảnh kinh doanh; ảnh còn tên quán, công ty thì chặn (người dùng chốt 25/12)
 let ANHBO = [], ANHCHAY = null, ANHLOI = "";
 const chuaKiem = () => IMGS.filter(i=>(i.src||i.id) && !i.ok);
 function veAnh(){
@@ -852,7 +852,7 @@ async function kiemAnhForm(){
   while(ANHCHAY) await ANHCHAY;
   const ds = chuaKiem(); if(!ds.length) return veAnh();
   ANHLOI = ""; ANHCHAY = (async()=>{
-    try{ const kq = await xemAnhDs(ds.map(linkAnh)), r = await CHUAN.locKy(kq, q=>q.map((k,i)=>i).filter(i=>!q[i].bo && !q[i].chuaKy), i=>soiKy(linkAnh(ds[i]))); if(r.loi) ANHLOI = r.loi;
+    try{ const loai = F.cat==="Nhà phố" ? F.type : "", kq = (await xemAnhDs(ds.map(linkAnh))).map(k=>CHUAN.xetKD(k, loai)), r = await CHUAN.locKy(kq, q=>q.map((k,i)=>i).filter(i=>!q[i].bo && !q[i].chuaKy), i=>soiKy(linkAnh(ds[i]), loai)); if(r.loi) ANHLOI = r.loi;
       ds.forEach((im,i)=>{ const k = IMGS.indexOf(im); if(k<0) return; if(kq[i].bo){ im.bo = kq[i].bo; IMGS.splice(k,1); ANHBO.push(im); } else if(!kq[i].chuaKy) im.ok = 1; });
     }catch(e){ ANHLOI = e.message; }
   })(); veAnh(); await ANHCHAY; ANHCHAY = null; drawThumbs(); veAnh();
@@ -1071,9 +1071,10 @@ async function kiemCard(card, chonLai){
   const ids = [...card.querySelectorAll(".gi")].map(g=>g.dataset.img), can = (chonLai ? ids : SEL[card.dataset.id]).filter(i=>!KQ[i]), ED = SUA[card.dataset.id]||{}; let loi = "";
   const p = card.querySelector(".kq"); if(can.length){ p.className = "kq"; p.textContent = `Đang kiểm ${can.length} ảnh…`;
     try{ const kq = await xemAnhDs(can.map(i=>ED[i]||linkAnh({id:i}))); can.forEach((i,k)=>KQ[i]=kq[k]); }catch(e){ loi = e.message; } }
+  const loai = (card.querySelector("[data-kt].on")||{dataset:{}}).dataset.kt||""; ids.forEach(i=>CHUAN.xetKD(KQ[i], loai));
   if(!loi){   // lượt kiểm thứ hai cho đúng các ảnh sẽ đăng
     const xet = chonLai ? ids : SEL[card.dataset.id]; p.className = "kq"; p.textContent = "Đang xem kỹ từng ảnh…";
-    const q = xet.map(i=>({...KQ[i]})), r = await CHUAN.locKy(q, chonLai ? CHUAN.chonAnh : a=>a.map((k,i)=>i).filter(i=>!a[i].bo && !a[i].chuaKy), async n=>{ const i = xet[n]; if(KQ[i].ky) return {bo:""}; const k = await soiKy(ED[i]||linkAnh({id:i})); if(!k.bo) KQ[i].ky = 1; return k; });
+    const q = xet.map(i=>({...KQ[i]})), r = await CHUAN.locKy(q, chonLai ? CHUAN.chonAnh : a=>a.map((k,i)=>i).filter(i=>!a[i].bo && !a[i].chuaKy), async n=>{ const i = xet[n]; if(KQ[i].ky) return {bo:""}; const k = await soiKy(ED[i]||linkAnh({id:i}), loai); if(!k.bo) KQ[i].ky = 1; return k; });
     q.forEach((k,n)=>{ if(k.bo) KQ[xet[n]] = k; }); loi = r.loi;
     q.forEach((k,n)=>{ if(k.chuaKy) delete KQ[xet[n]]; });   // chưa xem kỹ được: để lại, ghi "chưa kiểm", không cho đăng lặng lẽ
     SEL[card.dataset.id] = xet.filter((id,n)=>q[n].chuaKy || r.chon.includes(n)); if(chonLai) SEL[card.dataset.id].sort((a,b)=>{ const h=id=>{ const v=r.chon.indexOf(xet.indexOf(id)); return v<0?99:v; }; return h(a)-h(b); });

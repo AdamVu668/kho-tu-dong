@@ -4,18 +4,20 @@
   const boDau = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
   const CO = new Set(DS.map(t => t.toLowerCase())), KD = new Map(); for (const t of DS) { const k = boDau(t); KD.set(k, (KD.get(k) || []).concat(t)); }
   const K = [...KD.keys()], lech1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; let x = a.length - 1, y = b.length - 1; while (x >= i && y >= i && a[x] === b[y]) { x--; y--; } return x - i < 1 && y - i < 1; };
-  function chuan(ten) {
+  const HO = new Set('nguyễn trần lê phạm hoàng huỳnh phan vũ võ đặng bùi đỗ hồ ngô dương lý tô đinh đào trịnh lương mai chu cao tạ hà lưu tôn triệu phùng'.split(' ')), TRUNG_TEN = new Set(['hoan kiem', 'tai trau', 'van chuong', 'minh chau', 'hong thai', 'son ha']);
+  const themHo = (k, am, ten) => { if (am < 2 || TRUNG_TEN.has(k)) return ''; const d = K.filter(x => x.endsWith(' ' + k) && x.split(' ').length === am + 1); if (d.length !== 1 || KD.get(d[0]).length !== 1) return ''; const t = KD.get(d[0])[0]; return HO.has(t.split(' ')[0].toLowerCase()) && t.toLowerCase().endsWith(' ' + ten.toLowerCase()) ? t : ''; };
+  function chuan(ten, canHo) {
     const t = String(ten || '').normalize('NFC').trim(), k = boDau(t), am = k.split(' ').length; if (!k || CO.has(t.toLowerCase())) return t && DS.find(x => x.toLowerCase() === t.toLowerCase()) || '';
     if (KD.has(k)) return KD.get(k).length === 1 ? KD.get(k)[0] : '';
     if (am >= 2) { const d = K.filter(x => x.startsWith(k + ' ')); if (d.length === 1 && d[0].split(' ').length === am + 1 && KD.get(d[0]).length === 1) return KD.get(d[0])[0]; if (d.length) return ''; }
     if (am >= 3) { const d = K.filter(x => x.split(' ').length === am && lech1(x, k)); if (d.length === 1 && KD.get(d[0]).length === 1) return KD.get(d[0])[0]; }
-    return '';
+    return canHo ? '' : themHo(k, am, t);
   }
   const TRUOC = /(?:(?<!\p{L})(?:phố|đường|ngõ(?:\s+[\d./]+)?|nhà riêng|nhà|ccmn|chdv|tập thể|ngõ ô tô|căn hộ|chung cư|mặt ngõ|đất)\s+(?:tại\s+)?)$/iu;
   function sua(chu) {
     return String(chu == null ? '' : chu).normalize('NFC').replace(/(?<![\p{L}\d])\p{Lu}[\p{L}]*(?: \p{Lu}[\p{L}]*){1,9}(?![\p{L}])/gu, (m, i, c) => {
       if (CO.has(m.toLowerCase())) return m; const hoa = m === m.toUpperCase(), tr = TRUOC.test(c.slice(Math.max(0, i - 30), i)), am = m.split(' ').length; const dung = (r) => hoa ? r.toUpperCase() : r;
-      if (tr) { const r = chuan(m); if (r) return dung(r); }
+      if (tr) { const r = chuan(m, /(?:căn hộ|chung cư)\s+(?:tại\s+)?$/iu.test(c.slice(0, i))); if (r) return dung(r); }
       const w = m.split(' '); for (let n = Math.min(5, am); n >= 3; n--) for (let i = 0; i + n <= w.length; i++) { const v = w.slice(i, i + n).join(' '), k = boDau(v); if (!CO.has(v.toLowerCase()) && KD.has(k) && KD.get(k).length === 1) w.splice(i, n, ...dung(KD.get(k)[0]).split(' ')); }
       return w.join(' '); });
   }

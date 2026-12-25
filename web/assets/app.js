@@ -71,7 +71,7 @@
     // hàng nút dưới bộ lọc, và các lựa chọn ở ô Loại hình: tab nào ra loại của tab đó, "Tất cả" vẫn ở lại tab (người dùng chốt 25/12)
     var TANG = [['t1', 'Tầng 1'], ['t23', 'Tầng 2-3'], ['t45', 'Tầng 4-5']], HT = ['coi', 'goc'];
     var CON = { nhapho: KIEU, chungcu: [['1n', '1PN/Studio'], ['2n', '2PN'], ['3n', '3PN'], ['4n', '4PN+'], ['dup', 'Duplex/<wbr>Penthouse']], tapthe: [['t1', 'Tầng 1'], TANG[1], TANG[2], ['coi', 'Đã cơi nới'], ['goc', 'Nguyên bản']] };
-    var CHON = { '': [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể']], nhapho: KIEU, chungcu: [['1nt', '1N/Studio'], ['1nc', '1N+'], ['2nt', '2N'], ['2nc', '2N+'], ['3n', '3N'], ['4n', '4PN+'], ['dup', 'Duplex/Penthouse']], tapthe: TANG };
+    var CHON = { '': [['nhapho', 'Nhà phố'], ['chungcu', 'Chung cư'], ['tapthe', 'Tập thể']], nhapho: KIEU, chungcu: [['1n', '1PN/Studio'], ['2n', '2PN'], ['3n', '3PN'], ['4n', '4PN+'], ['dup', 'Duplex/Penthouse']], tapthe: TANG };
     var GOI_Y = innerWidth > 960 ? { nhapho: 'Tên phố, ngõ, quận, loại hình', chungcu: 'Tên dự án, tòa nhà, quận', tapthe: 'Tên phố, quận, tầng' } : { nhapho: 'VD: mặt phố Đống Đa', chungcu: 'VD: Vinhomes Skylake', tapthe: 'VD: Thái Thịnh tầng 1' };
 
     // mỗi thẻ đọc một lần rồi nhớ, lọc 500 căn không phải hỏi lại trang
@@ -82,7 +82,7 @@
     var tenPho = function (s) { var t = tin.filter(function (x) { return x.pho === s; })[0]; return t ? t.ten : ''; };
     var docLink = function () {
       var p = new URLSearchParams(location.search), g = function (k) { return p.get(k) || ''; };
-      L = { loai: g('loai'), con: g('con'), ht: g('ht'), pho: g('pho'), gia: g('gia') }; if (HT.indexOf(L.con) >= 0) { L.ht = L.con; L.con = ''; }
+      L = { loai: g('loai'), con: g('con').replace(/^([12])n[tc]$/, '$1n'), ht: g('ht'), pho: g('pho'), gia: g('gia') }; if (HT.indexOf(L.con) >= 0) { L.ht = L.con; L.con = ''; }
       oQ.value = L.pho ? tenPho(L.pho) : g('q'); if (L.pho && !oQ.value) { oQ.value = L.pho.replace(/-/g, ' '); L.pho = ''; }
       ['tu', 'den'].forEach(function (k) { form.elements[k].value = g(k); }); form.elements.quan.value = fixedQuan || g('quan'); sortSel.value = g('sort') || 'moi'; if (!sortSel.value) sortSel.value = 'moi';
       chu = chung && !p.toString() && location.pathname === SITE.base; soHien = (history.state || {}).hien || MOT;
@@ -97,7 +97,7 @@
       // gõ loại khác với tab đang mở thì chuyển sang đúng tab
       var mucKhoa = khoa.kieu ? 'nhapho' : khoa.muc; if (mucKhoa && L.loai && (mucCua(L.loai) !== mucKhoa || (khoa.kieu && L.loai !== khoa.kieu && L.loai !== 'nhapho'))) { L.loai = mucKhoa; L.con = L.ht = ''; }
       var muc = mucCua(L.loai);
-      if (!(muc === 'chungcu' && (mang(CON.chungcu, L.con) || mang(CHON.chungcu, L.con))) && !(muc === 'tapthe' && mang(TANG, L.con))) L.con = ''; if (muc !== 'tapthe' || HT.indexOf(L.ht) < 0) L.ht = '';
+      if (!(muc === 'chungcu' && mang(CON.chungcu, L.con)) && !(muc === 'tapthe' && mang(TANG, L.con))) L.con = ''; if (muc !== 'tapthe' || HT.indexOf(L.ht) < 0) L.ht = '';
       if (!mang(GIA[muc] || GIA[''], L.gia)) L.gia = '';
       // gõ giá từ … đến … thì dùng 2 ô đó, tính cả 2 đầu
       var so = function (k) { var v = form.elements[k].value.trim().replace(',', '.'); return v === '' ? null : /^\d+(\.\d+)?$/.test(v) ? +v : NaN; }, tu = so('tu'), den = so('den'), go = tu != null || den != null;
