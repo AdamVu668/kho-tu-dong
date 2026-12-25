@@ -43,13 +43,13 @@ function anhMatPho(x) {
   const k = Object.keys(MAT_PHO).find(k => { const [p, q] = k.split('|'); return q === x.d && new RegExp('mặt phố ' + p + '$', 'iu').test(String(x.t || '').normalize('NFC')); });
   return k ? [url('anh-tuyen-pho/' + MAT_PHO[k] + '.jpg')] : [];
 }
-// 🛣 ẢNH TUYẾN PHỐ KIỂU 2 (người dùng duyệt 25/12): ảnh Mapillary chụp dọc phố, AI chỉnh nắng, xoá chữ biển. Dùng cho MỌI nhà phố, tập thể cùng phố, cùng quận: mỗi căn 1 tấm, xếp SAU ảnh thật, căn 0 ảnh thì đứng đầu.
+// 🛣 ẢNH TUYẾN PHỐ KIỂU 2 (người dùng duyệt 25/12): ảnh Mapillary thật chụp dọc phố, chỉ tăng sáng: KHÔNG xoá, không che mờ, không cho AI vẽ lại (người dùng chốt đêm 25/12). Dùng cho MỌI nhà phố, tập thể cùng phố, cùng quận: mỗi căn 1 tấm, xếp SAU ảnh thật, căn 0 ảnh thì đứng đầu.
 // 'Phố|Quận': 'tệp người-chụp năm mã-ảnh', một phố nhiều ảnh thì nối bằng '; ' (người dùng chốt 25/12: các căn cùng phố không dùng trùng ảnh, xem chiaPho). Giấy phép CC BY-SA 4.0: BẮT BUỘC giữ dòng ghi nguồn dưới ảnh (nguonPho). Máy ghi bằng cong-cu/web-hoang-hiep/anh-tuyen-pho/kieu-2/xuat-web.js, đừng sửa tay
 // ML-DAU
 const ML = {
   'Xuân Đỉnh|Bắc Từ Liêm': 'ml-xuan-dinh-bac-tu-liem bemaps_hn_kien 2023 3253004594990888',
   'Trường Chinh|Đống Đa': 'ml-truong-chinh-dong-da theonenetwork 2024 2033706150424741',
-  'Đường Láng|Đống Đa': 'ml-duong-lang-dong-da theonenetwork 2024 272207812618973',
+  'Đường Láng|Đống Đa': 'ml-duong-lang-dong-da phoenix_mapping_front 2023 715164603756315',
   'Lê Quang Đạo|Nam Từ Liêm': 'ml-le-quang-dao-nam-tu-liem bemaps2_hn 2023 263704622991414',
   'Thái Hà|Đống Đa': 'ml-thai-ha-dong-da bemaps2_hn 2023 1454938615132274',
   'Khâm Thiên|Đống Đa': 'ml-kham-thien-dong-da phoenix_mapping_front 2023 1386434938884646',
@@ -94,7 +94,7 @@ const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k)
 const biaPho = (x) => anhML(x)[0] || '';
 const nhoML = (a) => a.replace(/anh-tuyen-pho\/(ml-)/, 'anh-tuyen-pho/nho/$1');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
 const chiaPho = (ds) => { const n = {}; for (const x of ds.slice().sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) { const k = phoML(x); if (k) { x.mlSo = n[k] || 0; n[k] = x.mlSo + 1; } } return ds; };   // căn đăng trước lấy ảnh 1, căn sau lấy ảnh 2, 3…; căn mới vào không làm đổi ảnh căn cũ
-const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh sáng và xoá chữ trên biển.` : ''; };
+const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã tăng sáng.` : ''; };
 const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-|ml-)/.test(a);
 const nhanMH = (a) => laAnhPho(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
@@ -197,10 +197,11 @@ function gopTrung(ra, x) {
 // ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
 function anhThe(x, bang) {
   const cc = 'loading="lazy" decoding="async"';
-  if (!x.anh[0] || biaPho(x)) { const m = biaPho(x) || minhHoa(x)[0]; return `<img class="ro" src="${esc(bang ? nhoML(m) : m)}" alt="${nhanMH(m)}" ${cc}><span class="mh">${nhanMH(m)}</span>`; }
+  if (!x.anh[0] || biaPho(x)) { const m = biaPho(x) || minhHoa(x)[0]; return `<img class="ro" src="${esc(bang ? nhoML(m) : m)}" alt="${nhanMH(m)}" ${cc}><span class="mh">Ảnh minh họa</span>`; }
   const a = x.anh[0], g = /lh3\.googleusercontent\.com/.test(a);
-  return `${g && !bang ? `<img class="mo" src="${esc(co(a, 'w40'))}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<img class="ro" src="${esc(co(a, bang ? 'w200' : 'w600'))}" alt="${esc(x.t)}" ${cc} referrerpolicy="no-referrer">`;
+  return `${g && !bang ? `<img class="mo" src="${esc(co(a, 'w40'))}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<img class="ro" src="${esc(co(a, bang ? 'w200' : 'w900'))}" alt="${esc(x.t)}" ${cc} referrerpolicy="no-referrer">`;
 }
+// Dạng thẻ (người dùng chốt đêm 25/12): tên quận nằm ở góc dưới trái ảnh, giá ≈ đơn giá ngay dưới tiêu đề; dòng 📍 chỉ còn ở Dạng bảng vì ảnh bảng quá nhỏ để ghi tên quận
 const theBang = x => the(x, true);
 function the(x, bang) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
@@ -208,26 +209,18 @@ function the(x, bang) {
   return `<article class="card" data-ma="${esc(x.id)}" data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || [])].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${anhThe(x, bang)}
-    ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}
+    ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}${x.d ? `<span class="tag-quan">${esc(x.d)}</span>` : ''}
   </a>
   <div class="card-body">
     <h3><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a></h3>
     <p class="loc"><span class="dc">📍 ${x.diaChi && x.d && x.diaChi !== x.d && x.diaChi.endsWith(', ' + x.d) ? `<span class="pho">${esc(x.diaChi.slice(0, -x.d.length))}</span>${esc(x.d)}` : esc(x.diaChi || x.d)}</span>${nhanGap(x)}</p>
-    <ul class="specs">${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="card-foot">
       <span class="price">${giaTxt(x)}</span>
       <span class="ppm">${giaM2(x)}</span>
     </div>
+    <ul class="specs">${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
   </div>
 </article>`;
-}
-
-// Trang chủ: mục "Hàng cần bán gấp", 8 căn một trang, vuốt ngang xem trang sau (người dùng chốt 25/12)
-const hangGap = ds => khungGap(ds.filter(x => (x.gap || []).length).map(theBang));
-function khungGap(g) {   // g: các thẻ (chữ HTML)
-  const tr = []; for (let i = 0; i < g.length; i += 8) tr.push(g.slice(i, i + 8));
-  if (!g.length) return `<p class="empty">Hiện chưa có căn nào cần bán gấp.</p>`;
-  return `<div class="luot" data-luot tabindex="0" role="group" aria-label="Hàng cần bán gấp, vuốt ngang để xem thêm">${tr.map(t => `<div class="grid">${t.join('')}</div>`).join('')}</div>${tr.length > 1 ? `<div class="luot-nut"><button type="button" data-luot-di="-1" aria-label="Trang trước">‹</button><span data-luot-so aria-live="polite">1 / ${tr.length}</span><button type="button" data-luot-di="1" aria-label="Trang sau">›</button></div>` : ''}`;
 }
 
 const formLienHe = (tin = '') => `<form class="lead" data-tin="${esc(tin)}">
@@ -263,7 +256,7 @@ function thanTin(x, ds) {
     <div>
       <h1>${esc(x.t)}</h1>
       <p class="loc">📍 ${esc(x.diaChi || x.d)}${nhanGap(x)}</p>
-      <div class="price-row"><span class="price big">${giaTxt(x)}</span>${giaM2(x) ? `<span class="ppm">~ ${giaM2(x)}</span>` : ''}</div>
+      <div class="price-row"><span class="price big">${giaTxt(x)}</span>${giaM2(x) ? `<span class="ppm">≈ ${giaM2(x)}</span>` : ''}</div>
       <h2>Thông tin chính</h2>
       <table class="facts">${bang.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
       ${x.feats && x.feats.length ? `<ul class="chips">${x.feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
@@ -286,7 +279,7 @@ function thanTin(x, ds) {
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { biaPho, bam, GAP, theBang, khungGap, hangGap, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
+return { biaPho, bam, GAP, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);

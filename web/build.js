@@ -32,7 +32,7 @@ const NUT_KIEU = `<div class="thanh-ds"><div class="kieu" role="group" aria-labe
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { hangGap, esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
@@ -155,18 +155,12 @@ function thanChung(ds) {
     <h1>Tìm nhà ở Hà Nội, <span>đúng giá – đúng pháp lý</span></h1>
     <p class="hero-sub"><span data-tong>${ds.length}</span> căn đang bán tại ${new Set(ds.map(x => x.d)).size} quận nội thành, cập nhật mỗi ngày.</p>
     <form class="tim-gon" action="${url('nha-dat/')}" method="get" role="search">${oTim('tim-chu')}<button class="btn btn-primary" type="submit">Tìm nhà</button></form>
-    <a class="nut-nc" href="${url(NC)}"><span><b>Tìm nhà theo nhu cầu</b><small>Chọn số tiền, khu vực: web tìm căn hợp cho bạn</small></span><i aria-hidden="true">›</i></a>
+    <a class="nut-nc" href="${url(NC)}"><span><b>Tìm nhà theo nhu cầu</b><small>A/c điền Giá, Khu vực, Mục đích, web sẽ hỗ trợ tìm</small></span><i aria-hidden="true">›</i></a>
     ${oLoai(ds)}
   </div>
 </section>
-<section class="wrap sec muc-gap xem-bang chi-chu" data-kieu-khung>
-  <div class="sec-head"><h2>Hàng cần bán gấp</h2><a href="${url('nha-dat/?loai=hang-gap')}">Xem tất cả →</a></div>
-  ${DAU_BANG}
-  <div data-moi>${hangGap(ds)}</div>
-</section>
-<div class="wrap sec-head dau-ds chi-chu"><h2>Tất cả nhà đang bán</h2></div>
 ${daDS()}
-${khungDanhSach(ds, 'data-chung data-trang-chu')}
+${khungDanhSach(ds, 'data-chung data-trang-chu', '<h2 class="dau-ds">Tất cả nhà đang bán</h2>')}
 <section class="wrap sec chi-chu">
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>
   <div class="areas">${theoQuan.map(([q, n]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${n} tin</span></a>`).join('')}</div>
@@ -191,9 +185,10 @@ function trangChu(ds) {
   });
 }
 
-// danh sách + bộ lọc: Trang chủ (dưới Hàng cần bán gấp), trang từng loại, trang quận dùng chung
-function khungDanhSach(ds, loc) {
+// danh sách + bộ lọc: Trang chủ (dòng tên mục "Tất cả nhà đang bán" có luôn nút Bộ lọc), trang từng loại, trang quận dùng chung
+function khungDanhSach(ds, loc, dau = '') {
   return `<section class="wrap list-layout xem-bang" data-list ${loc}>
+  ${dau}
   <button class="btn nut-loc" type="button" data-mo-loc aria-expanded="false">Bộ lọc</button>
   <aside class="filters">${timKiem('search-side')}
     <label class="fld"><span>Sắp xếp</span><select name="sort" data-sort>

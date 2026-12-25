@@ -21,13 +21,25 @@
   }
   theoLink(); addEventListener('hashchange', theoLink);
 
+  /* ---------- bấm link nào cũng mở ở ĐẦU trang ---------- */
+  // iPhone: trang còn đang trôi theo tay vuốt thì lệnh về đầu trang bị bỏ qua, nên nhắc lại vài nhịp; khách chạm hay cuộn thì thôi ngay (người dùng báo lỗi đêm 25/12)
+  var luotVe = 0, thoiVe = function () { luotVe++; };
+  ['touchstart', 'pointerdown', 'wheel', 'keydown', 'popstate'].forEach(function (k) { addEventListener(k, thoiVe, { passive: true, capture: true }); });
+  function veDau() {
+    var toi = ++luotVe, ve = function () { if (toi === luotVe && window.scrollY > 0) window.scrollTo(0, 0); };
+    window.scrollTo(0, 0); requestAnimationFrame(ve); [50, 120, 250, 450, 700].forEach(function (t) { setTimeout(ve, t); });
+  }
+  if (((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type === 'navigate' && !location.hash) veDau();
+
   /* ---------- kiểu xem: bảng (mặc định) hay thẻ, nhớ lựa chọn trên máy khách ---------- */
   function doiKieu(k) {
-    $$('[data-list], [data-kieu-khung]').forEach(function (o) { o.classList.toggle('xem-bang', k === 'bang'); });
+    $$('[data-list]').forEach(function (o) { o.classList.toggle('xem-bang', k === 'bang'); });
     $$('[data-kieu]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.kieu === k)); });
-    // dạng thẻ: đổi sang ảnh to, thêm nền là chính ảnh đó phóng mờ để ảnh dọc vẫn hiện trọn
-    if (k === 'the') $$('[data-list] img.ro[src$="=w200"], [data-kieu-khung] img.ro[src$="=w200"]').forEach(function (m) {
-      var n = document.createElement('img'), g = m.src.slice(0, -5); n.className = 'mo'; n.alt = ''; n.setAttribute('aria-hidden', 'true'); n.loading = 'lazy'; n.referrerPolicy = 'no-referrer'; m.parentNode.insertBefore(n, m); n.src = g + '=w40'; m.src = g + '=w600';
+    // dạng thẻ: đổi sang ảnh to cho nét (cả ảnh trên Google lẫn ảnh phố), thêm nền là chính ảnh đó phóng mờ để ảnh dọc vẫn hiện trọn
+    if (k !== 'the') return;
+    $$('[data-list] img.ro[src*="anh-tuyen-pho/nho/"]').forEach(function (m) { m.src = m.src.replace('anh-tuyen-pho/nho/', 'anh-tuyen-pho/'); });
+    $$('[data-list] img.ro[src$="=w200"]').forEach(function (m) {
+      var n = document.createElement('img'), g = m.src.slice(0, -5); n.className = 'mo'; n.alt = ''; n.setAttribute('aria-hidden', 'true'); n.loading = 'lazy'; n.referrerPolicy = 'no-referrer'; m.parentNode.insertBefore(n, m); n.src = g + '=w40'; m.src = g + '=w900';
     });
   }
   function kieuNay() { try { return localStorage.getItem('kieuXem') === 'the' ? 'the' : 'bang'; } catch (e) { return $('[data-kieu=the][aria-pressed=true]') ? 'the' : 'bang'; } }
@@ -244,7 +256,7 @@
     var di = function (link) {
       if (!chung) { location.href = link; return; }
       try { history.replaceState(Object.assign({}, history.state, { y: window.scrollY }), ''); } catch (e) { /* bỏ qua */ }
-      history.pushState({ trang: 0 }, '', link); moLoc(false); moGia(false); dongTim(); docLink(); apply(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); soTrang();
+      history.pushState({ trang: 0 }, '', link); moLoc(false); moGia(false); dongTim(); docLink(); apply(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); veDau();
     };
     document.addEventListener('click', function (e) {
       var a = chung && e.target.closest('a[href]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.hash) return;
@@ -312,19 +324,6 @@
       ve(); requestAnimationFrame(ve); addEventListener('load', function () { ve(); thoi = true; });
     }
   }
-
-  /* ---------- Hàng cần bán gấp: 8 căn một trang, vuốt ngang hoặc bấm ‹ › ---------- */
-  function soTrang() {
-    var l = $('[data-luot]'), s = $('[data-luot-so]'); if (!l || !s) return;
-    var n = l.children.length, i = Math.min(n - 1, Math.round(l.scrollLeft / (l.clientWidth || 1)));
-    s.textContent = (i + 1) + ' / ' + n; $$('[data-luot-di]').forEach(function (b) { b.disabled = +b.dataset.luotDi < 0 ? i === 0 : i === n - 1; });
-  }
-  document.addEventListener('scroll', function (e) { if (e.target.matches && e.target.matches('[data-luot]')) soTrang(); }, true);
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-luot-di]'), l = $('[data-luot]'); if (!b || !l) return;
-    l.scrollTo({ left: (Math.round(l.scrollLeft / l.clientWidth) + +b.dataset.luotDi) * l.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  });
-  addEventListener('resize', soTrang); soTrang();
 
   /* ---------- ảnh chi tiết: vuốt từng ảnh, hết thì quay lại ảnh đầu; vuốt dải ảnh nhỏ cũng đi từng ảnh; chạm ảnh to để xem cả màn hình (người dùng chốt 25/12) ---------- */
   function boAnh(kh) {
@@ -431,6 +430,26 @@
   }
   banDo(document);
 
+  /* ---------- 🔒 khung riêng của chủ web: mã căn, mở trên kho, sửa trong app (người dùng nhờ đêm 25/12) ---------- */
+  // Chỉ hiện trên máy đã đăng nhập trang Đăng tin (dấu đăng nhập nằm trong trình duyệt đó). Địa chỉ kho không có trong web: phải hỏi Google, Google chỉ trả khi đăng nhập còn đúng, nên khách có tự bày ra khung này cũng không xem được gì.
+  function chuWeb(o, ma) {
+    var lay = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, khoa = lay('hh_phien') ? { phien: lay('hh_phien') } : lay('hh_pin') ? { pin: lay('hh_pin') } : null, cho = $('.price-row', o);
+    if (!khoa || !ma || !cho || !SITE.sheetUrl || $('.chu-web', o)) return;
+    var h = document.createElement('div'), sua = SITE.base + 'dang-tin.html#ma=' + encodeURIComponent(ma); h.className = 'chu-web';
+    h.innerHTML = '<p>🔒 Chỉ anh thấy · Mã căn <b></b></p><div><button type="button" class="btn">Mở trên kho ↗</button><a class="btn" target="_blank" rel="noopener">Sửa trong app</a></div><p class="chu-bao" role="status" hidden></p>';
+    $('b', h).textContent = ma; $('a', h).href = sua; cho.insertAdjacentElement('afterend', h);
+    var bao = $('.chu-bao', h), nut = $('button', h), noi = function (t) { bao.textContent = t; bao.hidden = !t; };
+    nut.addEventListener('click', function () {
+      if (nut.disabled) return; nut.disabled = true; noi('Đang tìm trên kho…'); var tab = window.open('', '_blank');   // mở sẵn thẻ mới ngay lúc bấm, để iPhone không chặn
+      fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: ma }, khoa)) }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.hetPhien) throw new Error('Hết phiên đăng nhập. Anh bấm Sửa trong app để đăng nhập lại.'); if (!j.ok) throw new Error(j.error || 'Chưa mở được, anh thử lại.');
+        var g = (j.items || []).filter(function (v) { return v.src === 'kho' && String(v.ma).toUpperCase() === ma.toUpperCase(); })[0]; if (!g || !g.id) throw new Error('Căn này không lấy từ kho nên không có trang trên kho.');
+        var link = 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(g.id); noi(''); if (tab) { tab.opener = null; tab.location.href = link; } else location.href = link;
+      }).catch(function (e) { if (tab) tab.close(); noi(e instanceof TypeError ? 'Mạng đang chậm, anh thử lại.' : e.message); }).then(function () { nut.disabled = false; });
+    });
+  }
+  window.CHU_WEB = chuWeb; if (M && SITE.ma) chuWeb(main, SITE.ma);
+
   /* ---------- đọc tin mới nhất: căn vừa duyệt hiện ngay, căn đã gỡ thì bỏ, đổi giá thì đổi theo ---------- */
   // Google trả bảng hàng mất 3–7 giây nên nhớ lại trên máy khách: mở trang là dùng bản nhớ trước, quá 5 phút mới hỏi Google lại.
   // Mỗi thẻ có dấu data-h: chỉ tin khác dấu mới soạn lại, không soạn cả bảng (việc đó làm điện thoại đứng hình vài giây)
@@ -448,7 +467,7 @@
       })
       .catch(function (e) { if (lan >= 4) throw e; return new Promise(function (ok) { setTimeout(ok, 2000 * lan); }).then(function () { return docTin(lan + 1); }); });
   }
-  var o404 = $('[data-404]'), maLink = (/\/tin\/(?:[^/]*-)?([a-z]{2,5}\d{3,6})\/?$/i.exec(location.pathname) || [])[1], moi = $('[data-moi]');
+  var o404 = $('[data-404]'), maLink = (/\/tin\/(?:[^/]*-)?([a-z]{2,5}\d{3,6})\/?$/i.exec(location.pathname) || [])[1], oTong = $('[data-tong]');
   // trang Tìm nhà theo nhu cầu: hiện ngay các căn có lúc dựng web, đọc xong bảng hàng thì chỉ soạn lại căn khác dấu
   var oNC = $('[data-nhu-cau]'), nc = null, ncDS = null;
   var veNC = function (ds) { ncDS = ds; if (nc) nc.doi(ds); else { oNC.textContent = ''; nc = window.NhuCau.gan(oNC, M, ds, SITE.cfg, { vuot: vuotTrang, so: soTrangHtml }); } };
@@ -488,10 +507,8 @@
     var neo = window.scrollY > 0 && $$('.card:not([hidden]) h3', main).filter(function (h) { var r = h.getBoundingClientRect(); return r.height && r.top >= 60; })[0], y0 = neo ? neo.getBoundingClientRect().top : 0;
     if (L.pho && !tenPho(L.pho)) L.pho = '';
     apply();
-    if (moi) {
-      var g = tin.filter(function (x) { return x.gap; }).sort(function (a, b) { return b.ngay < a.ngay ? -1 : b.ngay > a.ngay ? 1 : 0; }), dau = function (ds) { return ds.map(function (d) { return d.ma + d.h; }).join(); };
-      if (dau(g.map(function (x) { return x.d; })) !== dau($$('.card', moi).map(function (c) { return c.dataset; }))) { moi.innerHTML = M.khungGap(g.map(function (x) { var c = x.c.cloneNode(true); c.hidden = false; return c.outerHTML; })); soTrang(); }
-      $('[data-tong]').textContent = tin.length; $$('[data-dem]').forEach(function (o) { o.textContent = tin.filter(function (x) { return x.cat === o.dataset.dem; }).length; });
+    if (oTong) {
+      oTong.textContent = tin.length; $$('[data-dem]').forEach(function (o) { o.textContent = tin.filter(function (x) { return x.cat === o.dataset.dem; }).length; });
     }
     doiKieu(kieuNay()); if (neo && neo.isConnected && neo.offsetParent) window.scrollBy(0, neo.getBoundingClientRect().top - y0);
   }
@@ -515,7 +532,7 @@
     }
     if ($('.gallery.toan')) return true;   // khách đang phóng to ảnh thì để yên
     var y = window.scrollY, lq = !o404 && $$('.sec', main).pop(); main.innerHTML = M.thanTin(x, ds); if (lq) { var l2 = $$('.sec', main).pop(); if (l2) l2.replaceWith(lq); else $('.detail', main).appendChild(lq); }
-    boAnh($('[data-gallery]', main)); banDo(main); document.title = x.t + ' – ' + M.giaTxt(x) + ' | ' + SITE.cfg.name; SITE.h = x.h; window.scrollTo(0, y);
+    boAnh($('[data-gallery]', main)); banDo(main); if (window.CHU_WEB) window.CHU_WEB(main, x.id); document.title = x.t + ' – ' + M.giaTxt(x) + ' | ' + SITE.cfg.name; SITE.h = x.h; window.scrollTo(0, y);
     if (o404) { history.replaceState(null, '', M.url('tin/' + x.slug + '/')); SITE.ma = x.id; o404 = null; }
     return true;
   }
