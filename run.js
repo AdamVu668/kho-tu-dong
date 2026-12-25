@@ -541,7 +541,8 @@ function parse(d) {
   const feats = (d.property_feature || []).map(f => ten(f)).filter(Boolean);
   const has = f => feats.some(x => norm(x) === norm(f));
   const loai = ten(d.property_type);
-  const isCC = /chung cư/i.test(loai), isTT = has('Căn hộ tập thể');
+  // kho hay gắn nhầm ô "Căn hộ tập thể" cho chung cư: đọc cả dòng kho lẫn bài rồi mới xếp (người dùng chốt 25/12)
+  const ttKho = has('Căn hộ tập thể'), nhamTT = ttKho && CHUAN.laChungCu(decodeKho(ten(d.title)).split('\n')[0], decodeKho(d.content)), isTT = ttKho && !nhamTT, isCC = /chung cư/i.test(loai) || nhamTT;
   const area = +d.useable_area > 0 ? +d.useable_area : +d.area || 0;
   const floors = +d.floor || null, front = +d.facade || null;
   const c4 = has('Cấp 4') || (!isCC && floors != null && floors <= 1);

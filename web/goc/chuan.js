@@ -701,8 +701,16 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
   const thangPho = (goc) => { const g = String(goc || '').normalize('NFC').trim(); return /^\d+[A-Z]?\d?(?:\s*\+\s*\d+[A-Z]?)?\s+(?!tòa|toà|tt |tập thể)\p{L}{2}/iu.test(g) && !trongNgoDC(g) && !/(?<!\p{L})(?:ngõ|ngách|hẻm|tập thể|tt)(?!\p{L})/iu.test(g); };
   // xét CẢ địa chỉ LẪN bài (người dùng chốt 20/12): đầu chủ hay gõ thiếu dấu chấm, "318 164 Đê La Thành" mà bài nhắc ngõ là số 164 ngõ 318; "318 Đê La Thành" mà bài ghi "ngõ 318" cũng là trong ngõ
   const thieuCham = (goc, tho) => { const g = String(goc || '').normalize('NFC').trim(), s = String(tho || '').normalize('NFC'), n = (/^(\d+)[A-Z]?(?=\s)/iu.exec(g) || [])[1]; return !!n && ((/^\d+[A-Z]?\s+\d+[A-Z]?\s+(?!tầng|t\d)\p{L}{2}/iu.test(g) && /(?<!\p{L})(?:ngõ|ngách)(?!\p{L})/iu.test(s)) || new RegExp('(?<!\\p{L})(?<!(?:cạnh|gần|sang|đối diện|ra) )ngõ (?:số )?' + n + '(?!\\d)', 'iu').test(s)); };
+  // CHUNG CƯ hay TẬP THỂ (người dùng chốt 25/12, vụ CGTT1749 "P1310 Tòa NO6"): kho hay gắn nhầm ô "Căn hộ tập thể", nên phải đọc cả dòng kho lẫn bài.
+  // Bài tự ghi "tập thể / TT / KTT" thì là tập thể, kể cả có chữ "tòa". Không ghi mà có thang máy, tòa, hầm xe, cư dân, hệ thống…, hoặc ở từ tầng 7 thì là chung cư. Không có dấu hiệu nào thì theo ô kho
+  const boPhu = (s) => String(s || '').normalize('NFC').replace(/(?:sân chơi|sinh hoạt|không phải|không như|khác) (?:nhà |khu )?tập thể|tập thể (?:thao|dục)|(?:không|chưa) (?:có )?thang máy|chung cư (?:mini|cũ)/giu, ' ');
+  const ghiTapThe = (goc, tho) => /(?<!\p{L})(?:tập thể|ktt|tt)(?!\p{L})/iu.test(boPhu(goc)) || /(?<!\p{L})(?:tập thể|ktt|(?:khu|nhà|chung cư) tt)(?!\p{L})/iu.test(boPhu(tho));
+  const coThangMay = (s) => /thang máy/iu.test(boPhu(s));
+  const tangCanHo = (goc) => { const g = String(goc || '').normalize('NFC'), t = /(?:^|\s)T(\d{1,2})(?=\s+\d+(?:[.,]\d+)?\s*(?:tỷ|tỉ)|\s*$)/iu.exec(g), p = /^\P{L}*(?:P(?:hòng)?|CH|Căn(?: hộ)?)[\s.]*(\d{1,2})\d{2}(?!\d)/iu.exec(g); return +((t || p || [])[1] || 0); };   // P1310 = phòng 10 tầng 13
+  const laChungCu = (goc, tho) => { if (ghiTapThe(goc, tho)) return false; const s = boPhu(goc + '\n' + (tho || '')); return tangCanHo(goc) >= 7 || /(?<!\p{L})(?:thang máy|chung cư|tòa|toà|hầm (?:để|gửi|đỗ) xe|cư dân|chủ đầu tư|hệ thống)(?!\p{L})/iu.test(s); };
   function theoNoiDung(x, tho) {
     const s = String(tho || '').normalize('NFC'), y = Object.assign({}, x), doi = []; if (s.length < 40) return { x: y, doi };
+    if (x.cat === 'tapthe' && laChungCu(x.goc, s)) { y.cat = 'chungcu'; y.type = ''; doi.push('loại: tập thể → chung cư'); if (y.t) y.t = String(y.t).replace(/^(?:căn hộ |nhà )?tập thể /iu, 'Căn hộ '); return { x: y, doi }; }
     if (x.legal === 'Sổ hồng' && /sổ đỏ/iu.test(s) && !/sổ hồng/iu.test(s)) { y.legal = 'Sổ đỏ'; doi.push('sổ hồng → sổ đỏ'); }
     const TT = '(?:(?:khu |nhà |căn hộ |căn )?(?:tập thể(?! thao| dục)|ktt(?!\\p{L}))|(?:khu|chung cư) tt(?!\\p{L}))', laTT = new RegExp('(?:^|\\n)\\P{L}*(?:bán |chung cư )?' + TT + '|(?<!\\p{L})(?:căn(?: hộ)?|nhà|thuộc|nằm (?:tại|trong)) ' + TT, 'iu');
     // dòng đầu bài hoặc dòng kho ghi thẳng "tập thể", "Nhà A TT…" thì LUÔN là Tập thể, dù bài có nhắc cư dân, hầm gửi xe (người dùng chốt 24/12: bài ghi bán gì thì xếp loại đó)
@@ -1135,6 +1143,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
     const ten = String(n.ten || '').toLowerCase().replace(/^(?:nhà (?:riêng|mặt phố|ngõ ô tô|cấp 4)|đất|toà ccmn|toà văn phòng|khách sạn|biệt thự|liền kề|kho xưởng|nhà)\s+/u, '').trim(), q = String(x.d || '').toLowerCase().trim();
     if (pho && q && (!ten || ten === q)) L.push(`Tiêu đề chỉ có tên quận, chưa thấy tên đường. Nếu đúng là đường ${x.d} thì bỏ qua.`);
     if (/dừng|đã bán|đã chốt|đặt cọc/i.test(x.st || '')) L.push(`Kho ghi hiện trạng: ${x.st}.`);
+    if (/^(?:tapthe|Tập thể)$/.test(x.cat || '') && coThangMay(tho)) L.push('Bài kho vừa ghi tập thể vừa có thang máy. Xem lại là tập thể hay chung cư.');
     if (!x.soAnh) L.push('Kho không có ảnh nào dùng được. Để vậy thì web hiện ảnh minh họa.');
     else if (!n.anh) L.push(nhan.length && nhan.every((k) => /^(?:Ngoài trời|Khu vực|Mặt tiền|Có người|Giấy tờ|Lộ số)/.test(k)) ? 'Chưa chọn ảnh nào: ảnh kho đều chụp thẳng vào một nhà, có người, lộ số nhà hoặc quá xấu. Ảnh chụp dọc đường, ngõ, phố thì dùng được, bấm chọn rồi đăng; để vậy thì web hiện ảnh minh họa.' : 'Chưa chọn ảnh nào. Để vậy thì web hiện ảnh minh họa.');
     else if (n.anh < 3) L.push(`Mới chọn ${n.anh} ảnh. Dưới 3 ảnh thì web thêm ảnh minh họa.`);
@@ -1143,7 +1152,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
     return L;
   }
   const gonTen = LOC_TIN.gonTen, tenToa = LOC_TIN.tenToa;
-  return { gonTen, tenToa, hoiGemini, boPhapLy, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH, xetKD, coTen, xetTen };
+  return { laChungCu, gonTen, tenToa, hoiGemini, boPhapLy, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH, xetKD, coTen, xetTen };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;
