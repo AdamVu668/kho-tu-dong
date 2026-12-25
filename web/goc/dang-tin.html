@@ -2,9 +2,6 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<!-- This site is hosted on Netlify. Anyone can build and deploy a site
-     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=93a6e51b-7f97-4c16-8834-38d4c885eeeb
-     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest-dang-tin.json">
@@ -13,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HH Đăng tin">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#F2F4F8">
+<meta name="theme-color" content="#0C2F2D">
 <title>Đăng tin – Hoàng Hiệp Realty</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -234,26 +231,85 @@ table.cnt th,table.cnt td{border-bottom:1px solid var(--sep);padding:6px 4px;tex
 table.cnt th{font-size:12px;color:var(--text3)}
 table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-weight:800;white-space:nowrap}
 .cn input.ck{width:20px;height:20px;flex:none;accent-color:var(--red);margin-top:2px}
+
+/* ===== GIAO DIỆN 26/12/2026: xanh đậm và vàng đồng theo logo. Đặt cuối để đè bản cũ ===== */
+:root{--bg:#F5F4F0;--card:#fff;--text:#12211F;--text2:#3B4A48;--text3:#66736F;--sep:#DEDFD9;--fill:#F3F3EF;--accent:#0F4A45;--accent-soft:#E7EFEC;--xanh:#0C2F2D;--dong:#C8872F;--dong-sang:#E3B568;--tren:#fff;--shadow:0 1px 2px rgba(12,47,45,.05)}
+@media (prefers-color-scheme: dark){:root{--bg:#0B1514;--card:#13211F;--text:#F1F4F2;--text2:#C6D0CD;--text3:#93A19D;--sep:#2A3B38;--fill:#1B2C29;--accent:#7CC5B4;--accent-soft:#1B3531;--tren:#08211E;--shadow:none}}
+body{line-height:1.5;padding-top:0}
+.wrap{max-width:680px}
+button,a,summary,label.tg,label.pick{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--dong);outline-offset:2px}
+header{background:var(--xanh);color:#fff;margin:0 calc(50% - 50vw);padding:calc(12px + env(safe-area-inset-top)) max(16px,calc(50vw - 340px)) 12px;gap:12px}
+header b{font-size:18px;font-weight:700;letter-spacing:-.2px;display:block;line-height:1.25} header small{color:rgba(255,255,255,.72);font-weight:500}
+.logo{width:44px;height:44px;border-radius:10px;box-shadow:0 0 0 1px rgba(227,181,104,.5)}
+header .webl,header button.webl{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.28);border-radius:10px;font-weight:600;font-size:13.5px;min-height:44px;padding:0 12px;display:inline-flex;align-items:center} header [hidden]{display:none!important}
+.tabs,.tabs.t3{position:sticky;top:0;z-index:15;background:var(--card);border:0;border-bottom:1px solid var(--sep);border-radius:0;gap:0;padding:0 max(8px,calc(50vw - 340px));margin:0 calc(50% - 50vw) 4px}
+.tabs button,.tabs button.on{height:52px;border-radius:0;background:none;box-shadow:none;color:var(--text3);font-weight:600;font-size:15px;border-bottom:3px solid transparent;border-top:3px solid transparent}
+.tabs button.on{color:var(--text);font-weight:700;border-bottom-color:var(--dong)}
+.card{border:1px solid var(--sep);border-radius:16px;padding:18px 16px;margin-top:14px}
+h3{font-size:17px;font-weight:700;margin-bottom:14px;gap:10px}
+h3 .n{width:26px;height:26px;border-radius:50%;background:none;border:1.5px solid var(--dong);color:var(--text);font-size:13px;font-weight:700}
+label.f{margin-top:14px} label.f>span{font-weight:600;font-size:13.5px;margin-bottom:6px}
+input[type=text],input[type=number],input[type=password],input[type=time],textarea,.lk input,.xtsel select,dialog.dl select,dialog.dl textarea,dialog.dl input[type=text],dialog.dl input[type=password]{background:var(--card);border:1px solid var(--sep);border-radius:10px;color:var(--text)}
+input[type=text],input[type=number]{min-height:48px} input::placeholder,textarea::placeholder{color:var(--text3);opacity:.85}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
+.xtsel select{height:46px;font-weight:500} .xtsel select.on{border:1.5px solid var(--accent)}
+.chips{gap:8px} .chips button{height:42px;padding:0 14px;border:1px solid var(--sep);border-radius:10px;font-weight:500;font-size:14.5px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--tren);font-weight:600} #gapC button.on{background:#d0021b;border-color:#d0021b;color:#fff}
+.chips.cat{gap:6px} .chips.cat button{height:48px;padding:0 2px;font-weight:600}
+.tg{background:none;border:1px solid var(--sep);border-radius:10px;font-weight:500;min-height:44px}
+.pick{height:84px;border:1.5px dashed var(--accent);border-radius:12px;background:var(--accent-soft);font-weight:600}
+.genbtn{min-height:42px;border-radius:10px;font-weight:600;padding:8px 14px} .pa .nv{width:44px;height:42px;border-color:var(--sep)}
+.hint{font-size:13px;line-height:1.55} .lnk{color:var(--accent);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.btn{background:#0F4A45;color:#fff;border-radius:12px;font-weight:700;font-size:16.5px;box-shadow:none;transition:background .15s} .btn:active{background:#0A3633}
+@media (hover:hover){.btn:hover{background:#0A3633}.chips button:not(.on):hover,.tg:hover{border-color:var(--accent)}}
+.bar{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none;border-top:1px solid var(--sep)} .bar .in{max-width:680px} .bar .msg{margin:0} .bar .msg:not(:empty){margin-top:8px}
+.modes2 button{border:1px solid var(--sep);border-radius:12px;padding:12px 10px} .modes2 button.on,.modes2 button[data-km="cn"].on,.modes2 button[data-km="auto"].on{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.runbig{border:1.5px solid var(--accent);background:var(--card);color:var(--accent);border-radius:12px;font-weight:700;font-size:16px;height:52px}
+.seg{border-radius:12px;padding:4px} .seg button{height:42px;font-weight:600} .mseg{margin-top:14px;background:var(--card);border:1px solid var(--sep)} .mseg button.on{background:var(--accent);color:var(--tren);box-shadow:none}
+.kc .yes{background:#0F4A45;font-weight:700} .kc .acts button,.dlb button{border-radius:10px} .kc .no{border:1px solid #E5B4B4!important;background:none;color:var(--red);font-weight:700}
+.row .acts2 button,.row button,.topbar button,.cn .bt button{border-radius:9px;font-weight:600;min-height:40px} .bars i{background:var(--accent)} .tops .tp:nth-child(-n+3) .no{background:var(--dong)}
+.th,.kc .gi,.row img{border-radius:10px} dialog.dl{border-radius:16px} .tho pre{background:var(--fill)} #autoWarn{border-left:0}
+header b{white-space:nowrap} .modes2 button{display:flex;flex-direction:column;align-items:flex-start} @media(max-width:374px){header{gap:8px;padding-left:12px;padding-right:12px} header .webl,header button.webl{padding:0 9px;font-size:13px} .chips.cat{gap:4px} .chips.cat button{font-size:13px}}
+/* màn đăng nhập */
+.lock{max-width:420px;margin:0 auto;text-align:left;padding:0 0 24px}
+.lkdau{margin:0 calc(50% - 50vw);background:var(--xanh);color:#fff;text-align:center;padding:calc(28px + env(safe-area-inset-top)) 20px 76px}
+.lkdau img{width:88px;height:88px;border-radius:20px;display:block;margin:0 auto 16px;box-shadow:0 0 0 1px rgba(227,181,104,.55)} .lkdau b{display:block;font-size:23px;font-weight:700;letter-spacing:-.4px;line-height:1.25} .lkdau span{display:block;color:rgba(255,255,255,.75);font-size:14.5px;margin-top:4px}
+.lkthe{position:relative;margin-top:-48px;background:var(--card);border:1px solid var(--sep);border-radius:18px;padding:24px 20px 12px;box-shadow:0 14px 34px -20px rgba(12,47,45,.45)}
+.lock .lk h3,.lk h3{justify-content:flex-start;font-size:20px;margin-bottom:4px} .lk label{font-weight:600}
+.lock .lk label input,.lk label input{height:52px;background:var(--card);border:1px solid var(--sep);border-radius:10px;font-size:17px}
+.lock .o-mk{position:relative;display:block} .lock .o-mk input{padding-right:70px} .hien{position:absolute;right:4px;bottom:4px;height:44px;min-width:58px;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.lock #pin{height:56px;margin:12px 0 0;letter-spacing:8px} .lkn button{font-weight:600} .lock .msg{margin-top:12px} .lock .msg:empty{display:none} .nho{font-size:13px;line-height:1.55;color:var(--text3);margin:16px 4px 0} .vew{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:6px;color:var(--accent);font-weight:600;font-size:14.5px;text-decoration:none}
+#lkCho{padding:12px 0 16px;text-align:center;color:var(--text2);font-weight:600} #lkCho i{display:block;width:30px;height:30px;margin:0 auto 12px;border-radius:50%;border:3px solid var(--sep);border-top-color:var(--dong);animation:xoay .8s linear infinite} @keyframes xoay{to{transform:rotate(1turn)}} @media (prefers-reduced-motion:reduce){#lkCho i{animation-duration:3s}}
+#installTip{font-size:14px;line-height:1.55;margin-top:16px}
+body:has(#lockView:not([hidden])) header{display:none}
+/* máy tính: dùng hết bề ngang */
+@media(min-width:1000px){
+  .wrap,.bar .in{max-width:1080px} header{padding-left:max(24px,calc(50vw - 540px));padding-right:max(24px,calc(50vw - 540px))} .tabs,.tabs.t3{padding:0 max(24px,calc(50vw - 540px));grid-template-columns:repeat(3,180px)}
+  .cot{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start} .card{padding:22px} #tkBox,#statView,#mineView,#mineSeg{max-width:820px;margin-left:auto;margin-right:auto} #tkBox{max-width:480px}
+  #khoView:not([hidden]){display:grid;grid-template-columns:420px minmax(0,1fr);gap:0 18px;align-items:start} #khoView>.card:first-child{grid-row:1/span 5} #khoView>.card:not(:first-child){grid-column:2}
+  .bar .in{display:flex;align-items:center;justify-content:flex-end;gap:16px;flex-wrap:wrap} .bar .btn{width:320px;order:3} .bar .msg:not(:empty){margin:0} .bar .prog{flex:1;margin:0} .th{aspect-ratio:4/3}
+  .lock{display:grid;grid-template-columns:1fr 1fr;max-width:none;margin:0 calc(50% - 50vw) calc(-110px - env(safe-area-inset-bottom));min-height:100vh;padding:0} .lkdau{margin:0;display:flex;flex-direction:column;justify-content:center;padding:40px} .lkdau img{width:128px;height:128px;border-radius:28px;margin-bottom:24px} .lkdau b{font-size:32px} .lkdau span{font-size:16px}
+  .lkphai{align-self:center;justify-self:center;width:min(420px,84%);padding:32px 0} .lkthe{margin:0;padding:32px 28px 16px;box-shadow:none}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <img class="logo" src="logo-hh.png" width="40" height="40" alt="">
-    <div style="flex:1"><b>Đăng tin</b><small>Hoàng Hiệp Realty · chỉ dành cho anh Hiệp</small></div><button type="button" class="webl" id="tkMo" hidden>Tài khoản</button><a class="webl" href="./">Xem web →</a>
+    <div style="flex:1"><b>Đăng tin</b><small>Hoàng Hiệp Realty</small></div><button type="button" class="webl" id="tkMo" hidden>Tài khoản</button><a class="webl" href="./">Xem web</a>
   </header>
-
-  <div class="card" id="installTip" hidden style="background:var(--accent-soft)">
-    <b>📲 Cài thành app trên iPhone:</b> bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới Safari → <b>Thêm vào MH chính</b> → <b>Thêm</b>. Lần sau bấm biểu tượng <b>HH Đăng tin</b> là vào thẳng, không cần mở file.
-    <button type="button" class="genbtn" onclick="this.parentElement.hidden=true;try{localStorage.setItem('hh_tip','1')}catch(e){}" style="display:block;margin-top:8px">Đã hiểu</button>
-  </div>
 
   <!-- KHOÁ PIN -->
   <div class="lock" id="lockView">
-    <form id="lkVao" class="lk" hidden>
+    <div class="lkdau"><img src="logo-hh.png" width="88" height="88" alt=""><b>Trang Đăng tin</b><span>Dành riêng cho Hoàng Hiệp Realty</span></div>
+    <div class="lkphai"><div class="lkthe">
+    <div id="lkCho" role="status" hidden><i></i>Đang mở trang…</div>
+    <form id="lkVao" class="lk">
       <h3>Đăng nhập</h3>
       <label>Số điện thoại<input id="vSdt" type="tel" inputmode="tel" autocomplete="username"></label>
-      <label>Mật khẩu<input id="vMk" type="password" autocomplete="current-password"></label>
+      <label class="o-mk">Mật khẩu<input id="vMk" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="hien" id="vHien" aria-label="Hiện mật khẩu">Hiện</button></label>
       <button class="btn">Đăng nhập</button>
       <p class="lkn"><button type="button" data-lk="quen">Quên mật khẩu?</button><button type="button" data-lk="pin">Vào bằng mã PIN</button></p>
     </form>
@@ -268,13 +324,20 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
       </div>
       <p class="lkn"><button type="button" data-lk="vao">← Về đăng nhập</button></p>
     </form>
-    <div id="lkPin">
-      <h3 style="justify-content:center;font-size:18px">Nhập mã PIN</h3>
+    <div id="lkPin" class="lk" hidden>
+      <h3>Vào bằng mã PIN</h3>
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Mã PIN">
       <button class="btn" id="unlock">Mở</button>
-      <p class="lkn" id="pinVe" hidden><button type="button" data-lk="vao">← Đăng nhập bằng số điện thoại</button></p>
+      <p class="lkn" id="pinVe"><button type="button" data-lk="vao">← Đăng nhập bằng số điện thoại</button></p>
     </div>
     <div class="msg err" id="lockMsg" role="alert"></div>
+    <button type="button" class="genbtn" id="lkLai" hidden>Thử lại</button>
+    </div>
+    <p class="nho">Đăng nhập một lần, máy này nhớ 30 ngày. Mỗi điện thoại, mỗi trình duyệt phải đăng nhập riêng.</p>
+    <div class="card" id="installTip" hidden><b>Đưa ra màn hình chính iPhone:</b> mở trang bằng Safari, bấm <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>. Mở bằng biểu tượng mới thì đăng nhập thêm một lần.
+      <button type="button" class="genbtn" onclick="this.parentElement.hidden=true;try{localStorage.setItem('hh_tip','1')}catch(e){}" style="display:block">Đã hiểu</button></div>
+    <a class="vew" href="./">Về trang web</a>
+    </div>
   </div>
 
   <div id="appView" hidden>
@@ -293,6 +356,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
     <!-- ĐĂNG BÀI -->
     <form id="f" novalidate>
       <div class="editbar" id="editBar" hidden><span id="editTxt">Đang sửa bài</span><button type="button" class="genbtn" id="editCancel" style="margin:0">Huỷ sửa</button></div>
+      <div class="cot"><div>
       <div class="card">
         <h3><span class="n">1</span>Phân khúc</h3>
         <div class="chips cat" id="catC"></div>
@@ -335,6 +399,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
         <h3><span class="n">3</span>Đặc điểm BĐS</h3>
         <div class="chips" id="featC"></div>
       </div>
+      </div><div>
 
       <div class="card">
         <h3><span class="n">4</span>Ảnh</h3>
@@ -356,6 +421,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
         <p class="adlg" id="baiMsg" role="status" hidden></p>
         <p class="hint">Dán nguyên bài thô từ khonhapho vào ô <b>Bài viết</b> rồi bấm: máy tự nhận phân khúc, điền thông số còn trống, bỏ câu nội bộ, số điện thoại, link, số nhà, chuyện riêng của chủ, rồi soạn theo đúng loại nhà. Có mã Gemini thì AI viết, không có thì máy tự soạn. Bố cục: <b>Tiêu đề</b> · <b>Mô tả</b> (từng ý một dòng “+”) · <b>Pháp lý</b> và giá. Bấm tiếp để ra phương án khác (5 kiểu), ◀ ▶ để quay lại bài trước.</p>
       </div>
+      </div></div>
     </form>
 
     <!-- DUYỆT KHO -->
@@ -441,6 +507,7 @@ table.cnt .tag{color:#fff;padding:1px 6px;border-radius:6px;font-size:11px;font-
   <div class="msg" id="msg" role="status"></div>
 </div></div>
 
+<script>addEventListener("error", function(e){ if(e.message && !window.DA_CHAY){ var m = document.getElementById("lockMsg"); if(m) m.textContent = "Trình duyệt này quá cũ nên trang không chạy được. Cập nhật iOS / Android, hoặc mở bằng Chrome mới."; } });</script>
 <script id="vb">
 /* ===== VIẾT BÀI TỰ ĐỘNG (dùng chung cho máy lấy hàng kho và app Đăng tin) =====
    Bố cục bài:
@@ -667,11 +734,12 @@ async function api(body){
   return j;
 }
 const goi = async b => (await fetch(SHEET_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(b)})).json();
-const loiMang = e => e.message==="Failed to fetch" ? "Không kết nối được. Kiểm tra mạng." : e.message;
+const loiMang = e => /failed to fetch|load failed|networkerror|network connection|internet connection/i.test(e.message) ? "Không kết nối được. Kiểm tra mạng rồi thử lại." : e instanceof SyntaxError ? "Google đang bận. Chờ một phút rồi thử lại." : e.message;   // iPhone báo "Load failed", không phải "Failed to fetch"
+const gap = (v, giay=25) => Promise.race([v, new Promise((_, no) => setTimeout(() => no(new Error("Google trả lời chậm. Bấm thử lại.")), giay*1000))]);   // chỉ dùng cho lệnh đăng nhập, không dùng cho lệnh ghi bài
 
 /* ---------- đăng nhập bằng số điện thoại ---------- */
 const baoLk = (t, ok) => { $("#lockMsg").className = "msg" + (ok===true ? " ok" : ok==="cho" ? "" : " err"); $("#lockMsg").textContent = t||""; };
-const hienLk = k => { $("#lkVao").hidden = k!=="vao"; $("#lkQuen").hidden = k!=="quen"; $("#lkPin").hidden = k!=="pin"; baoLk(""); };
+const hienLk = k => { $("#lkVao").hidden = k!=="vao"; $("#lkQuen").hidden = k!=="quen"; $("#lkPin").hidden = k!=="pin"; $("#lkCho").hidden = k!=="cho"; $("#lkLai").hidden = true; baoLk(""); };
 const chuanSdt = s => String(s||"").replace(/[^\d+]/g,"").replace(/^(\+?84)(?=\d{9}$)/,"0").replace(/\D/g,"");
 // băm mật khẩu ngay trên máy: mật khẩu thật không rời khỏi trình duyệt
 async function bamMk(mk, sdt){
@@ -684,22 +752,23 @@ function vaoTrang(){
   api({action:"khoGetSettings"}).then(s=>{ if(s.ok){ badge(s.pending); cnBadge(s.capNhat); } }).catch(()=>{});
   moMaTuLink(); goiApp();
 }
-function nhanPhien(t){ PHIEN = t; PIN = ""; store.set("hh_phien", t); store.set("hh_tk","1"); store.del("hh_pin"); $("#pin").value = ""; $("#tkMo").hidden = false; $$(".lk input[type=password]").forEach(i=>i.value=""); }
+function nhanPhien(t){ PHIEN = t; PIN = ""; store.set("hh_phien", t); store.set("hh_tk","1"); store.del("hh_pin"); $("#pin").value = $("#vMk").value = ""; $("#tkMo").hidden = false; $$(".lk input[type=password]").forEach(i=>i.value=""); }
 const dangLam = async (f, bao, viec) => { const n = f.querySelector("button.btn"); if(n.disabled) return; n.disabled = true; try{ await viec(); }catch(e){ bao(loiMang(e)); } n.disabled = false; };
 $("#lkVao").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoLk, async () => {
   const s = chuanSdt($("#vSdt").value), m = $("#vMk").value; if(!/^0\d{9}$/.test(s)) throw new Error("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0."); if(!m) throw new Error("Nhập mật khẩu.");
-  baoLk("Đang đăng nhập…","cho"); const j = await goi({action:"tkVao", sdt:s, mk:await bamMk(m, s)}); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); baoLk(""); vaoTrang(); }); };
+  baoLk("Đang đăng nhập…","cho"); const j = await gap(goi({action:"tkVao", sdt:s, mk:await bamMk(m, s)})); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); baoLk(""); vaoTrang(); }); };
 $("#qGui").onclick = async () => { const s = chuanSdt($("#qSdt").value), b = $("#qGui"); if(!/^0\d{9}$/.test(s)) return baoLk("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0.");
   b.disabled = true; baoLk("Đang gửi…","cho"); try{ const j = await goi({action:"tkQuen", sdt:s}); if(!j.ok) throw new Error(j.error); $("#qMoi").hidden = false; baoLk("Nếu đúng số đã đăng ký, mã đã gửi về email. Không thấy thì xem mục Thư rác. Mã dùng trong 15 phút.", true); $("#qMa").focus(); }catch(e){ baoLk(loiMang(e)); } b.disabled = false; };
 $("#lkQuen").onsubmit = e => { e.preventDefault(); if($("#qMoi").hidden) return $("#qGui").click(); dangLam(e.target, baoLk, async () => {
   const s = chuanSdt($("#qSdt").value), ma = $("#qMa").value.replace(/\D/g,""), m = $("#qMk").value; if(ma.length!==6) throw new Error("Mã gồm 6 chữ số, xem trong email."); if(m.length<8) throw new Error("Mật khẩu phải từ 8 ký tự.");
   baoLk("Đang đổi…","cho"); const j = await goi({action:"tkDatLai", sdt:s, ma, mk:await bamMk(m, s)}); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); $("#qMoi").hidden = true; $("#qMa").value = ""; baoLk(""); vaoTrang(); }); };
-$("#lockView").addEventListener("click", e => { const b = e.target.closest("[data-lk]"); if(!b) return; if(b.dataset.lk==="quen" && !$("#qSdt").value) $("#qSdt").value = $("#vSdt").value; if(b.dataset.lk==="pin") $("#pinVe").hidden = false; hienLk(b.dataset.lk); });
+$("#lockView").addEventListener("click", e => { const b = e.target.closest("[data-lk]"); if(!b) return; if(b.dataset.lk==="quen" && !$("#qSdt").value) $("#qSdt").value = $("#vSdt").value; hienLk(b.dataset.lk); });
 const baoTk = (t, ok) => { $("#tkMsg").className = "msg" + (ok===true ? " ok" : ok==="cho" ? "" : " err"); $("#tkMsg").textContent = t||""; };
 const moTk = () => { const co = !!PHIEN; $("#tkTen").textContent = co ? "Đổi mật khẩu, số điện thoại" : "Tạo đăng nhập bằng số điện thoại"; $("#tkGoi").hidden = co; $("#tkRa").hidden = !co; $("#tkDong").textContent = co ? "← Về trang đăng tin" : "Để sau"; if(!$("#tSdt").value) $("#tSdt").value = store.get("hh_sdt")||""; baoTk(""); $("#tkBox").hidden = false; };
 $("#tkMo").onclick = () => { if($("#tkBox").hidden){ moTk(); scrollTo(0,0); } else $("#tkBox").hidden = true; };
 $("#tkDong").onclick = () => { $("#tkBox").hidden = true; };
-$("#tkRa").onclick = async () => { try{ await api({action:"tkRa"}); }catch(e){} store.del("hh_phien"); location.reload(); };
+$("#tkRa").onclick = async () => { try{ await api({action:"tkRa"}); }catch(e){} store.del("hh_phien"); store.del("hh_tk"); location.reload(); };
+$("#vHien").onclick = () => { const i = $("#vMk"), h = i.type==="password"; i.type = h ? "text" : "password"; $("#vHien").textContent = h ? "Ẩn" : "Hiện"; $("#vHien").setAttribute("aria-label", h ? "Ẩn mật khẩu" : "Hiện mật khẩu"); };
 $("#tkBox").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoTk, async () => {
   const s = chuanSdt($("#tSdt").value), mail = $("#tMail").value.trim(), m = $("#tMk").value; if(!/^0\d{9}$/.test(s)) throw new Error("Số điện thoại phải đủ 10 chữ số, bắt đầu bằng số 0."); if(!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i.test(mail)) throw new Error("Email chưa đúng."); if(m.length<8) throw new Error("Mật khẩu phải từ 8 ký tự."); if(m!==$("#tMk2").value) throw new Error("Hai lần gõ mật khẩu chưa giống nhau.");
   baoTk("Đang lưu…","cho"); const j = await api({action:"tkTao", sdt:s, email:mail, mk:await bamMk(m, s)}); if(!j.ok) throw new Error(j.error); store.set("hh_sdt", s); nhanPhien(j.phien); baoTk("Đã lưu. Lần sau mở trang bằng số điện thoại và mật khẩu này. Đang vào trang…", true); setTimeout(()=>{ $("#tkBox").hidden = true; baoTk(""); scrollTo(0,0); }, 2000); }); };
@@ -708,7 +777,7 @@ $("#tkBox").onsubmit = e => { e.preventDefault(); dangLam(e.target, baoTk, async
 async function unlock(p){
   $("#lockMsg").textContent = "Đang kiểm tra…"; $("#lockMsg").className = "msg";
   try{
-    PIN = p; const j = await api({action:"check"});
+    if(!p) throw new Error("Nhập mã PIN."); PIN = p; const j = await gap(api({action:"check"}));
     if(!j.ok) throw new Error(j.error||"Sai mã PIN.");
     if(!store.get("hh_tk")) store.set("hh_pin", p);   // đã có tài khoản thì không nhớ mã PIN trên máy nữa
     vaoTrang(); baoLk("");
@@ -727,9 +796,12 @@ $("#pin").addEventListener("keydown", e=>{ if(e.key==="Enter") unlock($("#pin").
 const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 if(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !store.get("hh_tip")) $("#installTip").hidden = false;
 const saved = store.get("hh_pin"), phienCu = store.get("hh_phien"); $("#vSdt").value = store.get("hh_sdt")||"";
-if(phienCu){ PHIEN = phienCu; hienLk("vao"); baoLk("Đang mở…","cho"); api({action:"check"}).then(j=>{ if(j.ok){ $("#tkMo").hidden = false; baoLk(""); vaoTrang(); } else if(!j.hetPhien) baoLk(j.error); }).catch(e=>baoLk(loiMang(e)+" Tải lại trang để thử lại.")); }
+const loiMo = t => { hienLk("vao"); baoLk(t); $("#lkLai").hidden = false; };   // mạng hỏng khi đang tự mở: giữ đăng nhập, cho bấm thử lại
+const moLai = () => { PHIEN = phienCu; hienLk("cho"); gap(api({action:"check"})).then(j=>{ if(j.ok){ $("#tkMo").hidden = false; baoLk(""); vaoTrang(); } else if(!j.hetPhien) loiMo(j.error); }).catch(e=>loiMo(loiMang(e))); };
+$("#lkLai").onclick = moLai; hienLk("vao"); window.DA_CHAY = true;
+if(phienCu) moLai();
 else if(store.get("hh_tk")) hienLk("vao");
-else { if(saved){ $("#pin").value = saved; unlock(saved); } goi({action:"tkCo"}).then(t=>{ if(t.ok && t.co && !PHIEN){ store.set("hh_tk","1"); store.del("hh_pin"); if($("#appView").hidden && !$("#pin").value) hienLk("vao"); } }).catch(()=>{}); }
+else { if(saved){ $("#pin").value = saved; hienLk("pin"); unlock(saved); } goi({action:"tkCo"}).then(t=>{ if(!t.ok || PHIEN) return; if(t.co) store.del("hh_pin"); else if(!saved && !$("#vSdt").value && !$("#vMk").value) hienLk("pin"); }).catch(()=>{}); }
 
 /* ---------- nút chọn ---------- */
 function chips(el, list, key, color, multi){
@@ -772,8 +844,8 @@ $$("#catC button").forEach((b,i)=>b.style.setProperty("--c", CATS[i][1]));
 chips($("#modeC"), ["Cho thuê","Sang nhượng"], "mode");
 $$("#modeC button").forEach(b=>b.style.setProperty("--c", b.dataset.v==="Sang nhượng" ? "#9333EA" : "#0891B2"));
 chips($("#distC"), DISTS, "d");
-$("#xaSel").innerHTML = `<option value="">Xã khác ▾</option>` + XA_HN.map(v=>`<option>${v}</option>`).join("");
-$("#tinhSel").innerHTML = `<option value="">Tỉnh khác ▾</option>` + TINH_VN.map(v=>`<option>${v}</option>`).join("");
+$("#xaSel").innerHTML = `<option value="">Xã khác</option>` + XA_HN.map(v=>`<option>${v}</option>`).join("");
+$("#tinhSel").innerHTML = `<option value="">Tỉnh khác</option>` + TINH_VN.map(v=>`<option>${v}</option>`).join("");
 $("#xaSel").onchange = e => { F.d = e.target.value; paint(); };
 $("#tinhSel").onchange = e => { F.d = e.target.value; paint(); };
 chips($("#legalC"), LEGAL, "legal", "#DC2626");
@@ -1492,4 +1564,4 @@ $("#mineList").onclick = async e => {
 </script>
 </body>
 </html>
-<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="93a6e51b-7f97-4c16-8834-38d4c885eeeb" data-app-host="app.netlify.com" data-account-tier="free"></script>
+

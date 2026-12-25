@@ -473,10 +473,11 @@
   // Chỉ hiện trên máy đã đăng nhập trang Đăng tin (dấu đăng nhập nằm trong trình duyệt đó). Địa chỉ kho không có trong web: phải hỏi Google, Google chỉ trả khi đăng nhập còn đúng, nên khách có tự bày ra khung này cũng không xem được gì.
   function chuWeb(o, ma) {
     var lay = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, khoa = lay('hh_phien') ? { phien: lay('hh_phien') } : lay('hh_pin') ? { pin: lay('hh_pin') } : null, cho = $('.price-row', o);
-    if (!khoa || !ma || !cho || !SITE.sheetUrl || $('.chu-web', o)) return;
+    if (!ma || !cho || !SITE.sheetUrl || $('.chu-web', o) || !khoa && !lay('hh_tk')) return;
     var h = document.createElement('div'), sua = SITE.base + 'dang-tin.html#ma=' + encodeURIComponent(ma); h.className = 'chu-web';
     h.innerHTML = '<p>🔒 Chỉ anh thấy · Mã căn <b></b></p><div><button type="button" class="btn">Mở trên kho ↗</button><a class="btn" target="_blank" rel="noopener">Sửa trong app</a></div><p class="chu-bao" role="status" hidden></p>';
     $('b', h).textContent = ma; $('a', h).href = sua; cho.insertAdjacentElement('afterend', h);
+    if (!khoa) { $('button', h).remove(); $('a', h).textContent = 'Đăng nhập lại'; var het = $('.chu-bao', h); het.textContent = 'Máy này đã hết hạn đăng nhập.'; het.hidden = false; return; }   // từng đăng nhập mà hết hạn: nhắc, đừng biến mất
     var bao = $('.chu-bao', h), nut = $('button', h), noi = function (t) { bao.textContent = t; bao.hidden = !t; };
     nut.addEventListener('click', function () {
       if (nut.disabled) return; nut.disabled = true; noi('Đang tìm trên kho…'); var tab = window.open('', '_blank');   // mở sẵn thẻ mới ngay lúc bấm, để iPhone không chặn
