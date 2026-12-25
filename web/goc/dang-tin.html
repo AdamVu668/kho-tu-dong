@@ -1100,6 +1100,12 @@ $("#pendList").addEventListener("input", e => { const card = e.target.closest(".
 // ảnh dự phòng có người đã bỏ: Google không có lệnh bỏ khỏi danh sách, ảnh ở Thùng rác vẫn còn hiện → ẩn ở đây (dấu của id, không ghi id)
 const ANH_BO = new Set(["zalbde","1cyy49o","17yle7n","673b9u","iicfxy","ueubli","ay4s2n"]);
 const dauId = id => { let n = 2166136261; for(const c of id) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return (n>>>0).toString(36); };
+// kết quả máy đọc hiểu bài thô: chỉ để người duyệt đối chiếu, không sửa bài gốc, không xác nhận pháp lý
+function docHieuHtml(x, inf){
+  if(!x.goc2 || !CHUAN.docHieu) return ""; let r; try{ r = CHUAN.docHieu({tieuDe:x.goc, moTa:x.goc2, loai:{cat:inf.cat, type:inf.type||x.type}}); }catch(e){ return ""; }
+  const d = (t,v) => v && v.length ? `<p style="margin:6px 0"><b>${t}:</b> ${Array.isArray(v) ? v.map(esc).join(", ") : esc(v)}</p>` : "", l = (t,a) => a.length ? `<p style="margin:6px 0 2px"><b>${t}:</b></p><ul style="margin:0;padding-left:18px">${a.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>` : "";
+  return `<details class="tho dh"><summary class="lnk">Máy đọc hiểu: ${esc(r.primary_property_type)}, tin cậy ${esc(r.confidence_level)} (${r.confidence_score}/100)${r.review_status==="đạt"?"":", chờ xác minh"}</summary><div style="padding:4px 0 8px">${d("Vì sao",r.ai_reasoning_summary)}${d("Vị trí",r.location_type)}${d("Công năng",r.property_usage)}${d("Kiến trúc",r.building_features.dac_diem)}${d("Pháp lý người đăng nói",r.legal_status_claimed.concat("chưa xác minh"))}${d("Còn thiếu",r.missing_information)}${l("Câu làm căn cứ",r.evidence)}${l("Chỗ ghi khác nhau",r.conflicting_information.map(c=>c.truong+": "+c.tieu_de+" và "+c.mo_ta+". "+c.ly_do))}${l("Câu dễ hiểu nhầm",r.ambiguity_phrases.map(c=>"“"+c.cau+"”: "+c.ly_do))}</div></details>`;
+}
 function pendCard(x){
   x.imgs = x.imgs.filter(i=>!ANH_BO.has(dauId(i))); x.more = (x.more||[]).filter(i=>!ANH_BO.has(dauId(i)));
   x.imgs.concat(x.more||[]).forEach(id=>kqAnh(x,id));
@@ -1127,6 +1133,7 @@ function pendCard(x){
     <p class="kinfo">📍 Trên kho: <b>${esc(x.diaChi||x.goc||"")}</b> · mã ${esc(x.ma||"")} · <a href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a></p>
     <div class="meta"><b>${esc(x.d)}</b> · ${esc(x.area)} m²${x.floors?` · ${esc(x.floors)} tầng`:""}${x.front?` · MT ${esc(x.front)} m`:""}${x.legal?` · ${esc(x.legal)}`:""}${x.st?` · ${esc(x.st)}`:""} · giá kho ${String(x.giaKho).replace(".",",")} tỷ</div>
     ${x.goc2?`<details class="tho"><summary class="lnk">Xem bài thô của kho để đối chiếu</summary><pre>${esc(x.goc2)}</pre></details>`:""}
+    ${docHieuHtml(x,inf)}
     ${types.length?`<div class="chips ktype" style="margin:6px 0 4px">${types.map(t=>`<button type="button" data-kt="${t}" class="${t===x.type?"on":""}">${t.replace("Toà","Tòa")}</button>`).join("")}</div>`:""}
     <label class="f"><span>Tiêu đề</span><input type="text" class="kt" value="${esc(boLap(x.t))}"></label>
     <div class="grid2"><label class="f"><span>Giá đăng (tỷ)</span><input type="number" step="0.1" class="kp" value="${esc(x.price)}"></label>
