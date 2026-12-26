@@ -488,3 +488,8 @@ html[lang] .nav a.nav-gap:not([hidden]) { color: #d0021b; font-weight: 700; lett
 @media (max-width: 960px) { html[lang] .nav { gap: 6px; } html[lang] .nav a:not([hidden]) { min-height: 44px; padding: 0 4px; } html[lang] .nav-chu, html[lang] .nav .nav-lh:not([hidden]) { display: none; } }
 @media (max-width: 350px) { html[lang] .nav { gap: 4px; } html[lang] .nav a:not([hidden]) { min-width: 0; padding: 0 1px; font-size: .7rem !important; } html[lang] .nav a.nav-gap:not([hidden]) { letter-spacing: 0; } }
 @media (min-width: 961px) { html[lang] .top-in .logo { line-height: 1.2; } }
+/* điện thoại: 5 nút vừa khít một hàng với phông thật */
+@media (max-width: 560px) { html[lang] .nav { gap: 4px; } html[lang] .nav a:not([hidden]) { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: clamp(.6rem, 3.15vw, .9rem) !important; } html[lang] .nav a.nav-gap:not([hidden]) { letter-spacing: 0; } }
+@media (max-width: 350px) { html[lang] .nav a:not([hidden]) { padding: 0 3px; } }
+/* iPad ngang, màn 961-1100: thu gọn cho đủ chỗ nút Zalo */
+@media (min-width: 961px) and (max-width: 1100px) { html[lang] .top-in { gap: 10px; } html[lang] .nav { gap: 4px; margin-left: 0; } html[lang] .nav a:not([hidden]) { padding: 0 7px; font-size: .82rem; } html[lang] .top-in .logo { font-size: .92rem; } html[lang] .top-cta { gap: 6px; } html[lang] .top-cta .btn { padding-inline: 12px; font-size: .9rem; } }
