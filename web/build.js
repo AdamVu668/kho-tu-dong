@@ -67,7 +67,7 @@ ${canon ? `<link rel="canonical" href="${esc(canon)}">` : ''}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:locale" content="vi_VN">
-<meta name="theme-color" content="#0f3d3e">
+<meta name="theme-color" content="#ffffff">
 ${anh ? `<meta property="og:image" content="${esc(anh)}">` : SITE ? `<meta property="og:image" content="${esc(SITE + url('app-icon-512.png'))}">` : ''}
 <link rel="icon" href="${url('app-icon-192.png')}"><link rel="apple-touch-icon" href="${url('app-icon-180.png')}">
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
