@@ -232,7 +232,7 @@ function the(x, bang) {
 }
 
 const formLienHe = (tin = '') => `<form class="lead" data-tin="${esc(tin)}">
-  <h3>${tin ? 'Hẹn xem nhà / hỏi thêm' : 'Để lại thông tin, chúng tôi gọi lại'}</h3>
+  <h3>${tin ? 'Hẹn xem nhà / hỏi thêm' : 'Điền thông tin tại đây'}</h3>
   <label class="fld"><span>Họ tên</span><input name="ten" required maxlength="80" autocomplete="name"></label>
   <label class="fld"><span>Số điện thoại</span><input name="sdt" required inputmode="tel" pattern="(\\+?84|0)[0-9 .]{8,12}" autocomplete="tel" placeholder="09xx xxx xxx"></label>
   <label class="fld"><span>Nhu cầu</span><select name="nhuCau"><option>Mua nhà</option><option>Hẹn xem nhà</option><option>Ký gửi bán nhà</option><option>Tư vấn pháp lý</option></select></label>

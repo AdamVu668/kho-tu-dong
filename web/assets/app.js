@@ -25,6 +25,13 @@
   // iPhone: trang còn đang trôi theo tay vuốt thì lệnh về đầu trang bị bỏ qua, nên nhắc lại vài nhịp; khách chạm hay cuộn thì thôi ngay (người dùng báo lỗi đêm 25/12)
   var luotVe = 0, thoiVe = function () { luotVe++; };
   ['touchstart', 'pointerdown', 'wheel', 'keydown', 'popstate'].forEach(function (k) { addEventListener(k, thoiVe, { passive: true, capture: true }); });
+  // nút Về đầu trang (người dùng nhờ 26/12): cuộn quá một màn hình mới hiện
+  (function () {
+    var b = document.querySelector('.ve-dau'), cho = false; if (!b) return;
+    var xem = function () { cho = false; b.classList.toggle('hien', window.scrollY > Math.max(500, innerHeight * .9)); };
+    addEventListener('scroll', function () { if (!cho) { cho = true; requestAnimationFrame(xem); } }, { passive: true }); xem();
+    b.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); b.blur(); });
+  })();
   function veDau() {
     var toi = ++luotVe, ve = function () { if (toi === luotVe && window.scrollY > 0) window.scrollTo(0, 0); };
     window.scrollTo(0, 0); requestAnimationFrame(ve); [50, 120, 250, 450, 700].forEach(function (t) { setTimeout(ve, t); });

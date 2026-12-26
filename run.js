@@ -706,6 +706,7 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
     const dau = LUAT_ANH + dauAnh(x), gui = async b => { const k = await sheet({ action: 'khoAnhDoi', id: x.id, dau, ...b }); if (!k.ok) kq.hong.add(x.id); return k; };
     kq.xem++;
     try {
+      if (y.tay && !y.anh.length) { await gui({ viec: 'ghi' }); continue; }                     // đã gỡ hết ảnh lỗi, web dùng ảnh minh họa: thôi hẳn, không lấy lại ảnh kho (người dùng chốt 26/12)
       if (x.vuaLam) { await gui({ viec: 'ghi' }); continue; }                                 // căn vừa thêm ở lượt này: đã chọn theo luật mới
       const lai = !String(y.cu).startsWith(LUAT_ANH), tuThem = y.anh.some(a => /-sua-/.test(a.ten));
       const goc = []; for (const u of x.anhTat.slice(0, ANH_XET)) goc.push(await taiAnh(u));      // tải hụt 1 ảnh thì thôi, lượt sau làm lại

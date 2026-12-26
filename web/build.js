@@ -108,6 +108,7 @@ ${body}
   </div>
   <div class="wrap copy">© ${new Date().getFullYear()} ${esc(cfg.name)}. Để nắm bắt các thông tin trên Website chuẩn nhất tới hiện tại xin vui lòng liên hệ ${cfg.hotline ? `<a href="${telHref(cfg.hotline)}">Hotline</a>` : 'Hotline'} để xác nhận tình trạng và giá mới nhất.</div>
 </footer>
+<button class="ve-dau" type="button" aria-label="Về đầu trang" title="Về đầu trang"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i></a>` : ''}</div>
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
 <script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
@@ -165,7 +166,7 @@ ${khungDanhSach(ds, 'data-chung data-trang-chu', `<h2 class="dau-ds">Tất cả 
   <div><h3>Dẫn xem tận nơi</h3><p>Đặt lịch xem nhà theo giờ của bạn, có người hỗ trợ tới khi công chứng.</p></div>
 </section>
 <section class="wrap sec cta chi-chu">
-  <div class="cta-text"><h2>Bạn muốn bán hoặc ký gửi nhà?</h2><p>Để lại số điện thoại, chúng tôi gọi lại để định giá và đăng tin miễn phí.</p></div>
+  <div class="cta-text"><h2>Anh/chị muốn bán hoặc ký gửi nhà?</h2><p>Vui lòng để lại số điện thoại, bên em sẽ liên hệ lại ngay để tư vấn và hỗ trợ.</p></div>
   ${formLienHe()}
 </section>`;
 }

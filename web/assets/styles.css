@@ -423,3 +423,12 @@ html[lang] .xem-bang .card[data-nb]::after { content: ""; position: absolute; z-
 @media (prefers-reduced-motion: reduce) {
   html [data-list] .card::before, html [data-list] .card::after, html [data-list] .card .card-img::after { animation: none !important; }
 }
+
+/* Nút Về đầu trang (26/12): máy tính ở góc phải dưới; điện thoại đứng ngay trên nút Zalo và nút gọi */
+html[lang] .ve-dau { position: fixed; right: 24px; bottom: 24px; z-index: 24; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--brand); box-shadow: 0 6px 18px rgba(18,38,58,.18); cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s, transform .2s, visibility 0s .2s; }
+html[lang] .ve-dau.hien { opacity: 1; visibility: visible; transform: none; transition: opacity .2s, transform .2s; }
+@media (hover: hover) { html[lang] .ve-dau:hover { background: var(--brand); color: #fff; } }
+html[lang] .ve-dau:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+@media (max-width: 960px) { html[lang] .ve-dau { right: 19px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px); } }
+@media (prefers-reduced-motion: reduce) { html[lang] .ve-dau, html[lang] .ve-dau.hien { transition: none; transform: none; } }
+@media print { .ve-dau { display: none; } }
