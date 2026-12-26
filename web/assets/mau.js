@@ -220,20 +220,20 @@ function anhThe(x, bang) {
   const cc = 'loading="lazy" decoding="async"';
   if (!x.anh[0] || biaPho(x)) { const m = biaPho(x) || minhHoa(x)[0]; return `<img class="ro" src="${esc(bang ? nhoML(m) : m)}" alt="${nhanMH(m)}" ${cc}><span class="mh">Ảnh minh họa</span>`; }
   const a = x.anh[0], g = /lh3\.googleusercontent\.com/.test(a);
-  return `${g && !bang ? `<img class="mo" src="${esc(co(a, 'w40'))}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<img class="ro" src="${esc(co(a, bang ? 'w200' : 'w900'))}" alt="${esc(x.t)}" ${cc} referrerpolicy="no-referrer">`;
+  return `<img class="ro" src="${esc(co(a, bang ? 'w200' : 'w900'))}" alt="${esc(x.t)}" ${cc} referrerpolicy="no-referrer">`;
 }
 // mọi ảnh của một căn, đúng thứ tự trong bài: [ảnh, bản nhỏ, là ảnh minh họa]. Trang chi tiết và vuốt ảnh ở Dạng thẻ dùng chung
 const dsAnh = (x) => { const mh = minhHoa(x).map(a => [a, nhoML(a), 1]), that = x.anh.map(a => [a, co(a, 'w240'), 0]); return biaPho(x) ? mh.concat(that) : that.concat(mh); };
 const LH3 = /^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]+)(?:=[^/=]*)?$/;
 const gonAnh = (x) => dsAnh(x).map(([a, , mh]) => { const m = !mh && LH3.exec(a); return m ? m[1] : (mh ? '!' : '') + a; }).join(' ');   // sổ ảnh gọn cho anh-the.json
 const lopAnh = (s, alt) => { const mh = s[0] === '!', a = mh ? s.slice(1) : /^https?:|\//.test(s) ? s : 'https://lh3.googleusercontent.com/d/' + s, g = /lh3\.googleusercontent\.com/.test(a);
-  return `${g ? `<img class="mo" src="${esc(co(a, 'w40'))}" alt="" aria-hidden="true" referrerpolicy="no-referrer" draggable="false">` : ''}<img class="ro" src="${esc(co(/=/.test(a) || !g ? a : a + '=w900', 'w900'))}" alt="${mh ? nhanMH(a) : esc(alt)}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}`; };
+  return `<img class="ro" src="${esc(co(/=/.test(a) || !g ? a : a + '=w900', 'w900'))}" alt="${mh ? nhanMH(a) : esc(alt)}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}`; };
 // Dạng thẻ (người dùng chốt đêm 25/12): tên quận nằm ở góc dưới trái ảnh, giá ≈ đơn giá ngay dưới tiêu đề; dòng 📍 chỉ còn ở Dạng bảng vì ảnh bảng quá nhỏ để ghi tên quận
 const theBang = x => the(x, true);
 function the(x, bang) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
   const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '', soAnh = bang ? dsAnh(x).length : 0;
-  return `<article class="card" data-ma="${esc(x.id)}"${nhanGap(x) ? ' data-nb="1"' : ''} data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ' data-gap="1"' : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || []), x.nb].join(' ')))}">
+  return `<article class="card" data-ma="${esc(x.id)}"${nhanGap(x) ? ' data-nb="1"' : ''} data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ` data-gap="1" data-ts="${+x.ts || 0}"` : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || []), x.nb].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${anhThe(x, bang)}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}${x.d ? `<span class="tag-quan">${esc(x.d)}</span>` : ''}${soAnh > 1 ? `<span class="tag-so" data-n="${soAnh}">1/${soAnh}</span>` : ''}

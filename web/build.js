@@ -156,7 +156,7 @@ function thanChung(ds) {
   </div>
 </section>
 ${daDS()}
-${khungDanhSach(ds, 'data-chung data-trang-chu', `<h2 class="dau-ds">Tất cả nhà đang bán <span><i data-dem="">${ds.length}</i> căn</span></h2>`)}
+${khungDanhSach(ghimChu(ds), 'data-chung data-trang-chu', `<h2 class="dau-ds">Tất cả nhà đang bán <span><i data-dem="">${ds.length}</i> căn</span></h2>`)}
 <section class="wrap sec chi-chu">
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>
   <div class="areas">${theoQuan.map(([q, n]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${n} tin</span></a>`).join('')}</div>
@@ -183,6 +183,8 @@ function trangChu(ds) {
   });
 }
 
+// ⭐ Trang chủ: tin nổi bật đứng đầu 3 ngày kể từ lúc đăng, tối đa 3 căn (người dùng chốt 26/12); app.js xếp lại y như vậy lúc khách mở
+function ghimChu(ds) { const d = ds.filter(x => x.gap.length && Date.now() - x.ts < 3 * 864e5).sort((a, b) => b.ts - a.ts).slice(0, 3); return [...d, ...ds.filter(x => !d.includes(x))]; }
 // danh sách + bộ lọc: Trang chủ (dòng tên mục "Tất cả nhà đang bán" có luôn nút Bộ lọc), trang từng loại, trang quận dùng chung
 function khungDanhSach(ds, loc, dau = '') {
   return `<section class="wrap list-layout xem-bang" data-list ${loc}>
@@ -199,7 +201,7 @@ function khungDanhSach(ds, loc, dau = '') {
     ${DAU_BANG}
     <div class="khung-luot" data-khung-luot><div class="grid" data-grid>${ds.map(theBang).join('')}</div></div>
     <nav class="so-trang" data-so-trang aria-label="Chuyển trang" hidden></nav>
-    <p class="cuoi-nc">Chưa thấy căn ưng ý? <a href="${url(NC)}">Tìm nhà theo nhu cầu</a></p>
+    <p class="cuoi-nc"><a href="${url(NC)}"><span>Chưa thấy căn ưng ý?</span> <b>Tìm nhà theo nhu cầu <i aria-hidden="true">→</i></b></a></p>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
   </div>
 </section>`;

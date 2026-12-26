@@ -52,11 +52,11 @@
   function doiKieu(k) {
     $$('[data-list]').forEach(function (o) { o.classList.toggle('xem-bang', k === 'bang'); });
     $$('[data-kieu]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.kieu === k)); });
-    // dạng thẻ: đổi sang ảnh to cho nét (cả ảnh trên Google lẫn ảnh phố), thêm nền là chính ảnh đó phóng mờ để ảnh dọc vẫn hiện trọn
+    // dạng thẻ: đổi sang ảnh to cho nét (cả ảnh trên Google lẫn ảnh phố), ảnh dọc lấp đầy ô, không nền mờ (26/12)
     if (k !== 'the') return; taiSoAnh();
     $$('[data-list] img.ro[src*="anh-tuyen-pho/nho/"]').forEach(function (m) { m.src = m.src.replace('anh-tuyen-pho/nho/', 'anh-tuyen-pho/'); });
     $$('[data-list] img.ro[src$="=w200"]').forEach(function (m) {
-      var n = document.createElement('img'), g = m.src.slice(0, -5); n.className = 'mo'; n.alt = ''; n.setAttribute('aria-hidden', 'true'); n.loading = 'lazy'; n.referrerPolicy = 'no-referrer'; m.parentNode.insertBefore(n, m); n.src = g + '=w40'; m.src = g + '=w900';
+      m.src = m.src.slice(0, -5) + '=w900';
     });
   }
   // sổ ảnh từng căn (anh-the.json), chỉ tải khi khách xem Dạng thẻ; căn vừa đổi trên bảng hàng thì ghi đè vào anhMoi
@@ -195,7 +195,7 @@
     var GOI_Y = innerWidth > 960 ? { nhapho: 'Tên phố, ngõ, quận, loại hình', chungcu: 'Tên dự án, tòa nhà, quận', tapthe: 'Tên phố, quận, tầng' } : { nhapho: 'VD: mặt phố Đống Đa', chungcu: 'VD: Vinhomes Skylake', tapthe: 'VD: Thái Thịnh tầng 1' };
 
     // mỗi thẻ đọc một lần rồi nhớ, lọc 500 căn không phải hỏi lại trang
-    var doc = function (c) { var d = c.dataset; return { c: c, d: d, ma: d.ma, cat: d.cat, kieu: d.kieuNha, gap: d.gap === '1', con: ' ' + (d.con || '') + ' ', gia: d.gia === '' ? null : +d.gia, dt: +d.dt || 0, quan: d.quan, ngay: d.ngay || '', ten: d.pho || '', pho: bo(d.pho), text: '-' + d.text + '-' }; };
+    var doc = function (c) { var d = c.dataset; return { c: c, d: d, ma: d.ma, cat: d.cat, kieu: d.kieuNha, gap: d.gap === '1', ts: +d.ts || 0, con: ' ' + (d.con || '') + ' ', gia: d.gia === '' ? null : +d.gia, dt: +d.dt || 0, quan: d.quan, ngay: d.ngay || '', ten: d.pho || '', pho: bo(d.pho), text: '-' + d.text + '-' }; };
     var tin = $$('.card', grid).map(doc);
     // đang lọc gì: loai = nhapho, chungcu, tapthe, hang-gap hoặc một loại nhà phố; con = số phòng / tầng; ht = cơi nới / nguyên bản (đi kèm được với tầng); pho = tên chọn trong danh sách
     var L = {}, chu = false, trang = 0, soTr = 1;
@@ -241,7 +241,9 @@
       });
       var p = new URLSearchParams(), dat = function (k, v) { if (v) p.set(k, v); };
       if (!L.pho) dat('q', oQ.value); if (!fixedQuan) dat('quan', quan); dat('loai', L.loai); dat('pho', L.pho); dat('gia', L.gia); dat('tu', form.elements.tu.value.trim()); dat('den', form.elements.den.value.trim()); dat('con', L.con); dat('ht', L.ht); if (sortSel.value !== 'moi') p.set('sort', sortSel.value);
-      var ghim = !chu || p.toString(), s = sortSel.value, n = ra.length;   // hàng gấp lên đầu mỗi tab; Trang chủ đã có mục riêng phía trên
+      var ghim = !chu || p.toString(), s = sortSel.value, n = ra.length;   // tin nổi bật lên đầu mỗi tab, không hết hạn
+      // Trang chủ (người dùng chốt 26/12): tin nổi bật đứng đầu 3 ngày kể từ lúc đăng, tối đa 3 căn, rồi về xếp theo ngày. build.js (ghimChu) xếp y như vậy
+      var dau3 = ghim ? [] : ra.filter(function (x) { return x.gap && Date.now() - x.ts < 3 * 864e5; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3), cho = function (x) { var i = dau3.indexOf(x); return i < 0 ? 3 : i; };
       ra.sort(function (a, b) {
         if (s === 'gia-tang') return (a.gia == null ? 1e9 : a.gia) - (b.gia == null ? 1e9 : b.gia);
         if (s === 'gia-giam') return (b.gia == null ? -1 : b.gia) - (a.gia == null ? -1 : a.gia);
@@ -249,7 +251,7 @@
         if (s === 'dt-tang') return (a.dt || 1e9) - (b.dt || 1e9);
         if (s === 'ten') return !a.ten - !b.ten || a.ten.localeCompare(b.ten, 'vi', { numeric: true });
         if (s === 'm2-tang' || s === 'm2-giam') { var ma = a.gia && a.dt ? a.gia / a.dt : 0, mb = b.gia && b.dt ? b.gia / b.dt : 0; return !ma - !mb || (s === 'm2-tang' ? ma - mb : mb - ma); }
-        return (ghim ? b.gap - a.gap : 0) || (b.ngay < a.ngay ? -1 : b.ngay > a.ngay ? 1 : 0);
+        return (ghim ? b.gap - a.gap : cho(a) - cho(b)) || (b.ngay < a.ngay ? -1 : b.ngay > a.ngay ? 1 : 0);
       });
       soTr = Math.max(1, Math.ceil(n / MOT)); trang = Math.min(trang, soTr - 1); raDs = ra; bay(); list.classList.add('san'); main.classList.remove('cho-loc');
       // hàng nút + các ô trong bộ lọc theo tab
