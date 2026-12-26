@@ -133,6 +133,17 @@
   // 🔒 vuốt ngang KHÔNG sang trang nữa (người dùng dặn 26/12): chuyển trang bằng dãy số trượt, ‹ ›
 
   /* ---------- Dạng thẻ: vuốt ảnh từng căn ngay trên thẻ, không cần mở bài (người dùng dặn 26/12). Chỉ vuốt trên ảnh, vuốt chỗ khác không có gì xảy ra ---------- */
+  /* Lướt ảnh thì trang phải ĐỨNG YÊN (người dùng gửi video 26/12: tay hơi chéo là trang trôi lên xuống, thanh địa chỉ thò thụt, khung rung).
+     Tay chéo tới gần 60 độ vẫn tính là lướt ngang. iPhone chỉ cho chặn cuộn ngay từ nhịp chạm đầu tiên, nên phải quyết từ nhịp đầu, đừng đợi */
+  function huongTay(dx, dy) { dx = Math.abs(dx); dy = Math.abs(dy); return Math.max(dx, dy) < 5 ? '' : dx > dy * .6 ? 'x' : 'y'; }
+  function khoaTrang(o, nhan) {
+    var a = null, hg = '';
+    o.addEventListener('touchstart', function (e) { var t = e.touches[0]; hg = ''; a = e.touches.length === 1 && nhan(t) ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    o.addEventListener('touchmove', function (e) {
+      if (!a || e.touches.length > 1) { a = null; return; } var dx = e.touches[0].clientX - a.x, dy = e.touches[0].clientY - a.y; if (!hg) hg = huongTay(dx, dy);
+      if (hg === 'y') { a = null; return; } if ((hg === 'x' || Math.abs(dx) > Math.abs(dy)) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+  }
   // Mượt (người dùng dặn 26/12): ảnh kế nằm sẵn hai bên từ trước khi chạm; chạm giữa lúc đang trượt thì ảnh dừng ngay dưới tay, không nhảy cóc.
   // Máy tắt hiệu ứng (Windows, iPhone "Giảm chuyển động") VẪN phải trượt nốt theo tay: bỏ đoạn này thì ảnh nhảy cái rụp
   function vuotAnhThe(grid) {
@@ -157,11 +168,11 @@
     };
     var chuyen = function (h, b) { var di = function () { var v = dungLai(h); w = h.clientWidth; sang(h, b, v, 280); }; if (ds(h)) di(); else taiSoAnh().then(function () { if (ds(h)) di(); }); };
     var tha = function (huy) {
-      var h = hop, keo = ngang; hop = x0 = null; ngang = false; if (!h || (!keo && !x)) return;
-      var v = vet[0], c = vet[vet.length - 1], toc = keo && !huy && v && c[0] > v[0] ? (c[1] - v[1]) / (c[0] - v[0]) : 0, nhanh = Math.abs(toc) > .25 && Math.abs(x - goc) > 12, b = x < 0 ? 1 : -1;
+      var h = hop, keo = ngang; hop = x0 = null; ngang = false; if (h && keo) h.closest('.card').classList.remove('dang-luot'); if (!h || (!keo && !x)) return;
+      var v = vet[0], c = vet[vet.length - 1], toc = keo && !huy && v && c[0] > v[0] ? (c[1] - v[1]) / (c[0] - v[0]) : 0, doi = x - goc, nhanh = Math.abs(toc) > .25 && Math.abs(doi) > 12, du = nhanh || Math.abs(doi) > w * .3, chieu = nhanh ? toc : doi, b = x < 0 ? 1 : -1;
       // vuốt nhanh thì theo chiều tay; vuốt dồn lúc ảnh trước chưa trượt xong vẫn sang thêm một ảnh, còn kéo ngược lại chỗ cũ thì chỉ về chỗ
-      if (nhanh && toc * b > 0 && goc && toc * goc < 0) b = -b;
-      var di = keo && !huy && (nhanh ? toc * b < 0 : Math.abs(x) > w * .3), con = di ? Math.abs(x + b * w) : Math.abs(x);
+      if (du && chieu * b > 0 && goc && chieu * goc < 0) b = -b;
+      var di = keo && !huy && (du ? chieu * b < 0 : Math.abs(x) > w * .3), con = di ? Math.abs(x + b * w) : Math.abs(x);
       var ms = Math.round(Math.max(160, Math.min(320, con / Math.max(Math.abs(toc), .9) * 1.4)));   // vuốt nhanh thì trượt nhanh, kéo chậm thì về êm
       if (di) sang(h, b, x, ms); else veCho(h, x, ms);
     };
@@ -172,7 +183,7 @@
     });
     grid.addEventListener('pointermove', function (e) {
       if (x0 == null || !e.isPrimary) return; var dx = e.clientX - x0;
-      if (!ngang) { if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; ngang = daKeo = true; x0 = e.clientX; dx = 0; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
+      if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { tha(true); return; } ngang = daKeo = true; hop.closest('.card').classList.add('dang-luot'); x0 = e.clientX; dx = 0; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
       vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); var v = Math.max(-w, Math.min(w, goc + dx)), co = v ? them(hop, v < 0 ? 1 : -1) : true; dat(hop, co ? v : v * .25);
     });
     grid.addEventListener('pointerup', function (e) { if (e.isPrimary) tha(); }); grid.addEventListener('pointercancel', function (e) { if (e.isPrimary) tha(true); });
@@ -181,6 +192,8 @@
       var d = e.target.closest('[data-di-the]'); if (d) { e.preventDefault(); e.stopPropagation(); return chuyen(d.closest('.card-img'), +d.dataset.diThe); }
       if (daKeo) { daKeo = false; e.preventDefault(); e.stopPropagation(); }
     }, true);
+    var khoaCa = function () { $$('.card-img', grid).forEach(function (h) { if (h._khoa || !$('.tag-so', h)) return; h._khoa = true; khoaTrang(h, function (t) { return !h.closest('.xem-bang') && t.clientX >= 24 && t.clientX <= innerWidth - 24; }); }); };
+    if (window.MutationObserver) new MutationObserver(khoaCa).observe(grid, { childList: true }); khoaCa();
     // thẻ hiện ra màn hình thì để sẵn ảnh kế; ra khỏi màn hình thì gỡ hai bên cho nhẹ máy
     if (window.IntersectionObserver) {
       var tietKiem = (navigator.connection || {}).saveData, sanSang = function (h) { clearTimeout(h._cho); h._cho = setTimeout(function () { if (h._thay && !h.closest('.xem-bang') && ds(h)) them(h, 1); }, 80); };
@@ -431,7 +444,7 @@
       vung.addEventListener('pointerdown', function (e) { if (e.button || !e.isPrimary) { x0 = null; dat(0, 0, true); return; } x0 = e.clientX; y0 = e.clientY; dx = 0; ngang = false; daKeo = false; lucDau = e.timeStamp; });
       vung.addEventListener('pointermove', function (e) {
         if (x0 == null || !e.isPrimary) return; dx = e.clientX - x0;
-        if (!ngang) { if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; ngang = daKeo = true; try { vung.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } if (n > 1) { tai(i + 1); tai(i - 1); } }
+        if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { x0 = null; return; } ngang = daKeo = true; try { vung.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } if (n > 1) { tai(i + 1); tai(i - 1); } }
         if (n > 1) { var g = Math.max(-1, Math.min(1, dx / (nhoTo ? 104 : khung.clientWidth))); dat(g * khung.clientWidth, g * 104); }
       });
       var tha = function (e) {
@@ -450,7 +463,7 @@
         if (!nhoTo) mo();
       });
     };
-    keo(khung, false); if (dai) keo(dai, true);
+    keo(khung, false); if (dai) keo(dai, true); if (n > 1) [khung, dai].forEach(function (v) { if (v) khoaTrang(v, function () { return true; }); });
     khung.addEventListener('keydown', function (e) { if (e.target !== khung) return; if (e.key === 'ArrowRight') chuyen(1); else if (e.key === 'ArrowLeft') chuyen(-1); else if (e.key === 'Enter') mo(); });
     addEventListener('resize', function () { if (kh.isConnected) dat(0, 0); });
     dat(0, 0); var truoc = function () { tai(1); tai(-1); }; if (n > 1) { if (document.readyState === 'complete') truoc(); else addEventListener('load', truoc); }
