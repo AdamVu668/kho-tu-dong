@@ -25,6 +25,9 @@ const CAM_LECH = 5;             // vân ảnh lệch tới mức này coi là c�
 const SO_TRANG = 10;            // số trang tối đa (tab Tin mới nhất)
 const NGAY_LAI = 2;             // đọc lại thêm 2 ngày trước: căn bị để lại vì AI hết lượt vẫn được làm tiếp
 const LUI_MAX = 3;              // mỗi lượt xen giữa chỉ lấy tối đa 3 căn cũ, để dành lượt AI cho căn mới (người dùng chốt 23/12)
+// ĐỢT CĂN CŨ (người dùng đồng ý chạy thử 20 căn, 26/12): CAN_CU=số căn thì lượt này lấy từng ấy căn cũ, không chờ khung 12-15 giờ. Nhà phố cũ từ 20 tỷ chưa được đồng ý nên bỏ qua
+const CAN_CU = Math.min(60, +process.env.CAN_CU || 0), ANH_CU = 3;      // căn cũ mỗi căn tối đa 3 ảnh để đỡ tốn lượt AI
+let luotXem = 0;      // số lần hỏi Gemini xem ảnh trong lượt này
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';  // rẻ nhất; muốn chính xác hơn: secret AI_MODEL = claude-sonnet-5-5
 const MOI_TRANG = 30;
 const DRY = process.env.DRY_RUN === '1';
@@ -43,7 +46,7 @@ const songSong = async (ds, n, viec) => { const ra = []; let v = 0; await Promis
 let giuNhip = false; const lucGoi = [];
 const goiNhip = async (u, o) => {
   while (giuNhip) { const n = Date.now(); while (lucGoi.length && n - lucGoi[0] > 60e3) lucGoi.shift(); if (lucGoi.length < 12) break; await sleep(Math.max(500, 60e3 - (n - lucGoi[0]))); if (Date.now() - n < 400) break; }
-  lucGoi.push(Date.now()); const r = await fetch(u, o.signal ? { ...o, signal: AbortSignal.timeout(45000) } : o); if (r.status === 429) giuNhip = true; return r;
+  luotXem++; lucGoi.push(Date.now()); const r = await fetch(u, o.signal ? { ...o, signal: AbortSignal.timeout(45000) } : o); if (r.status === 429) giuNhip = true; return r;
 };
 
 /* ---------- Google Apps Script ---------- */
@@ -169,7 +172,8 @@ const GOP_KY = process.env.GOP_KY === '1';      // xem kỹ 6 ảnh một lần:
 const CUU_ANH = process.env.CUU_ANH === '1';
 let daGhiHan = false; const ghiHan = e => { if (!daGhiHan && e && e.han && e.han.length) { daGhiHan = true; console.log('  Hạn mức Google báo: ' + e.han.join('; ')); } };
 const cho1280 = async b => (await sharp(b).rotate().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
-async function chonKy(nhan, buffers, loai) {
+async function chonKy(nhan, buffers, loai, toiDa = ANH_MAX) {
+  const chonAnh = k => CHUAN.chonAnh(k, toiDa);
   for (const n of nhan) if (!n.bo) CHUAN.xetKD(n, loai);      // nhà mặt phố: ảnh thể hiện kinh doanh thì bỏ (người dùng chốt 25/12)
   const xem = async buf => {
     if (kyLoi >= 4) throw new Error('AI hết lượt');
@@ -776,10 +780,11 @@ const chay = async () => {
   try {
     if (!DRY) { cfg = await sheet({ action: 'khoConfig', force: true, from: 'run' }); if (!cfg.ok) throw new Error(cfg.error); }
     else { cfg.max = +process.env.DRY_MAX || 3; cfg.kind = process.env.DRY_KIND || 'moi'; cfg.luiCon = 3; cfg.luiPage = +process.env.DRY_PAGE || 3; }
+    if (CAN_CU && !DRY) cfg.kind = 'lui';
     kq.kind = cfg.kind || 'moi'; const lui = kq.kind === 'lui';
-    if (lui && !DRY) cfg.luiCon = gioLui() ? Math.min(cfg.luiCon || LUI_MAX, LUI_MAX) : 0;      // 0: lượt này chỉ cập nhật giá, hiện trạng
+    if (lui && !DRY) cfg.luiCon = CAN_CU ? CAN_CU : gioLui() ? Math.min(cfg.luiCon || LUI_MAX, LUI_MAX) : 0;      // 0: lượt này chỉ cập nhật giá, hiện trạng
     const kho = await moKho();
-    console.log('Đã kết nối kho.', kq.kind === 'lui' ? `Chưa đến giờ hẹn → đăng lùi bài cũ (tối đa ${cfg.luiCon} căn, từ trang ${cfg.luiPage}).` : 'Đến giờ hẹn → lấy bài mới nhất.');
+    console.log('Đã kết nối kho.', CAN_CU ? `Đợt căn cũ: lấy ${CAN_CU} căn, từ trang ${cfg.luiPage || 1}.` : kq.kind === 'lui' ? `Chưa đến giờ hẹn → đăng lùi bài cũ (tối đa ${cfg.luiCon} căn, từ trang ${cfg.luiPage}).` : 'Đến giờ hẹn → lấy bài mới nhất.');
     let all = [], ngayMoi = '', trangLui = cfg.luiPage || 1, het = false;
     {   // lượt nào cũng xem căn mới trước, kể cả lượt xen giữa (người dùng nhờ 24/12): căn mới chờ tối đa 30 phút thay vì 1 tiếng
       // Tab "Tin mới nhất": lấy hết bài của ngày mới nhất trên kho và NGAY_LAI ngày trước đó (căn đã có thì Google tự bỏ qua), mới nhất đứng đầu
@@ -825,12 +830,12 @@ const chay = async () => {
     if (lui) {
       const soMoi = lam.length, du = () => lam.length - soMoi >= cfg.luiCon;
       // Đăng lùi: đọc tiếp các trang cũ hơn của tab Tin mới nhất, bỏ qua căn đã có, tới khi đủ số căn
-      for (let n = 0; n < 8 && !du(); n++) {
+      for (let n = 0; n < (CAN_CU ? 40 : 8) && !du(); n++) {
         const l = await search(kho, trangLui, 'created_desc'); await sleep(700);
         if (!l.length) { het = true; break; }
         const d2 = dong(l);
         const moi = DRY ? d2.map(x => x.id) : await dongBo(d2);
-        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
+        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !(CAN_CU && (laNhanh(x) || CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat))) && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
         if (!du()) trangLui++;
       }
       lam.slice(soMoi).forEach(x => canCu.add(x));
@@ -851,7 +856,7 @@ const chay = async () => {
       // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn 4-6 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
       const goc = nhanh ? [] : await taiCan(x); taiSan.delete(x); if (!nhanh) taiCan(lam[v + 1]);
       const nhan = await aiLocAnh(goc); if (nhan) await boAnhCam(nhan, goc);
-      const ky = nhan && !hetAI ? await chonKy(nhan, goc, loaiThat(x)) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
+      const ky = nhan && !hetAI ? await chonKy(nhan, goc, loaiThat(x), canCu.has(x0) ? ANH_CU : ANH_MAX) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
       if (hetAI && goc.length) {   // hết lượt thật: dừng ở đây, căn này và các căn sau để nguyên trên kho, lượt sau lấy lại
         console.log(`Gemini hết lượt miễn phí: để lại ${lam.length - v} căn, có lượt thì máy tự làm tiếp.`); if (lui) { trangLui = cfg.luiPage || 1; het = false; } break;
       }
@@ -892,7 +897,7 @@ const chay = async () => {
       if (x.cat === 'tapthe') { x.t = tin.t; x.info = { ...x.info, t: tin.t, duAn: tin.duAn, toa: '' }; }
       else if (x.cat !== 'chungcu') x.t = CHUAN.sachTen(x.t, x.cat) || x.t;
       else if (tin.toa !== x.info.toa) { x.t = 'Căn hộ ' + tin.t.replace(/^(căn hộ|chung cư)\s*/i, ''); x.info = { ...x.info, t: tin.t, toa: tin.toa }; }   // "T22" là tầng, không phải tên toà
-      if (!nhanh) x.bai = await soanBai(x); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
+      if (!nhanh) x.bai = await soanBai(x, canCu.has(x0)); x.desc = CHUAN.sachMoTa(x.desc, x.cat);
       const anh = []; let chuaDon = false;
       if (nhan) {
         const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = canCu.has(x0) && !gioThua() ? { sua: new Map(), het: DON.coMa() } : await donBo(nhan, goc, thuTu, cfg);
@@ -925,8 +930,8 @@ const chay = async () => {
     // căn mới vừa thêm cũng ghi dấu ảnh ở lượt này (bảng trống dấu → so → chỉ nhớ)
     // căn cũ đổi luật ảnh thì để máy soát ban đêm làm (lui: 0), ban ngày dành lượt AI cho căn mới
     if (!DRY) try { const n = await doiAnhTheoKho(daDoc.filter(x => !x.choDem && !choAnh.has(x.id)), cfg, { lui: 0 }); if (n) console.log(`Đổi ảnh theo kho: ${n} căn`); } catch (e) { console.log('Đổi ảnh theo kho lỗi:', e.message); }
-    console.log('Xong:', JSON.stringify(kq), `| AI dùng ${tokenDung.vao} token vào, ${tokenDung.ra} token ra (${AI_MODEL})`);
-    if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' ? trangLui : undefined, luiHet: het });
+    console.log('Xong:', JSON.stringify(kq), `| AI dùng ${tokenDung.vao} token vào, ${tokenDung.ra} token ra (${AI_MODEL}) | Gemini xem ảnh ${luotXem} lượt`);
+    if (!DRY) await sheet({ action: 'khoDone', ...kq, luiPage: kq.kind === 'lui' && !(CAN_CU && !cfg.luiPage) ? trangLui : undefined, luiHet: het });
   } catch (e) {
     if (banMay(e)) {
       console.log((process.env.GITHUB_ACTIONS ? '::warning::' : '') + 'Tài khoản kho đang mở ở thiết bị khác suốt 15 phút, lượt này nghỉ. Lượt sau tự lấy tiếp, không mất căn nào.');
