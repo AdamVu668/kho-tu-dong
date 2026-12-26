@@ -478,18 +478,19 @@ html[data-nen=toi] .chu-web { background: #2b2718; border-color: #6d5a26; }
 @media (max-width: 340px) { html[lang] .top-in .logo { font-size: .84rem; } html[lang] .top-cta { gap: 4px; } html[lang] .top-cta .ic-goi { display: none; } }
 
 /* ===== MỌI nền xanh trên web dùng chung biến --xanh, màu nút Tìm nhà #0a6bd1, cả sáng lẫn tối (người dùng dặn 26/12) ===== */
-/* ===== hàng mục đầu trang là nút chữ trắng nền xanh, riêng Bán gấp chữ đỏ viền trắng cho dễ đọc (người dùng dặn 26/12) ===== */
-html[lang] .nav { gap: 8px; }
-html[lang] .nav a:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 13px; border-radius: 10px; background: var(--xanh); color: #fff; font-weight: 600; box-shadow: none; text-decoration: none; white-space: nowrap; transition: filter .15s; }
-html[lang] .nav a[aria-current]:not([hidden]) { font-weight: 700; box-shadow: inset 0 0 0 2px var(--xanh), inset 0 0 0 4px #fff; }   /* mục đang xem: cùng màu xanh, thêm khung trắng */
-html[lang] .nav a.nav-gap:not([hidden]) { color: #d0021b; font-weight: 700; letter-spacing: .03em; text-shadow: 1px 0 #fff, -1px 0 #fff, 0 1px #fff, 0 -1px #fff, .7px .7px #fff, -.7px -.7px #fff, .7px -.7px #fff, -.7px .7px #fff; }
-@media (hover: hover) { html[lang] .nav a:not([hidden]):hover { filter: brightness(.93); } }
-@media (max-width: 1320px) and (min-width: 961px) { html[lang] .nav { gap: 5px; margin-left: 4px; } html[lang] .nav a:not([hidden]) { padding: 0 9px; font-size: .9rem; } html[lang] .top-in .logo { font-size: 1rem; line-height: 1.2; } html[lang] .top-in .logo span { width: 6em; white-space: normal; } }
-@media (max-width: 960px) { html[lang] .nav { gap: 6px; } html[lang] .nav a:not([hidden]) { min-height: 44px; padding: 0 4px; } html[lang] .nav-chu, html[lang] .nav .nav-lh:not([hidden]) { display: none; } }
-@media (max-width: 350px) { html[lang] .nav { gap: 4px; } html[lang] .nav a:not([hidden]) { min-width: 0; padding: 0 1px; font-size: .7rem !important; } html[lang] .nav a.nav-gap:not([hidden]) { letter-spacing: 0; } }
+/* ===== hàng mục đầu trang: MỘT thanh nền nhạt, chỉ mục đang xem nền xanh chữ trắng; Bán gấp chữ đỏ trên nền nhạt, đang xem thì nền đỏ chữ trắng (người dùng đổi tối 26/12, bỏ kiểu từng khối xanh và chữ đỏ nền xanh) ===== */
+html[lang] .nav { gap: 2px; padding: 3px; border-radius: 13px; background: var(--accent-soft); }
+html[lang] .nav a:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 13px; border-radius: 10px; background: none; color: var(--ink); font-weight: 600; box-shadow: none; text-decoration: none; white-space: nowrap; transition: background .15s; }
+html[lang] .nav a.nav-gap:not([hidden]) { color: var(--do, #d0021b); font-weight: 700; }
+html[lang] .nav a[aria-current]:not([hidden]) { background: var(--xanh); color: #fff; }
+html[lang] .nav a.nav-gap[aria-current]:not([hidden]) { background: #d0021b; color: #fff; }
+@media (hover: hover) { html[lang] .nav a:not([aria-current]):not([hidden]):hover { background: var(--card); } }
 @media (min-width: 961px) { html[lang] .top-in .logo { line-height: 1.2; } }
-/* điện thoại: 5 nút vừa khít một hàng với phông thật */
-@media (max-width: 560px) { html[lang] .nav { gap: 4px; } html[lang] .nav a:not([hidden]) { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: clamp(.6rem, 3.15vw, .9rem) !important; } html[lang] .nav a.nav-gap:not([hidden]) { letter-spacing: 0; } }
-@media (max-width: 350px) { html[lang] .nav a:not([hidden]) { padding: 0 3px; } }
-/* iPad ngang, màn 961-1100: thu gọn cho đủ chỗ nút Zalo */
-@media (min-width: 961px) and (max-width: 1100px) { html[lang] .top-in { gap: 10px; } html[lang] .nav { gap: 4px; margin-left: 0; } html[lang] .nav a:not([hidden]) { padding: 0 7px; font-size: .82rem; } html[lang] .top-in .logo { font-size: .92rem; } html[lang] .top-cta { gap: 6px; } html[lang] .top-cta .btn { padding-inline: 12px; font-size: .9rem; } }
+@media (max-width: 1320px) and (min-width: 961px) { html[lang] .nav { margin-left: 4px; } html[lang] .nav a:not([hidden]) { padding: 0 9px; font-size: .9rem; } html[lang] .top-in .logo { font-size: 1rem; } html[lang] .top-in .logo span { width: 6em; white-space: normal; } }
+/* iPad ngang: thu gọn cho đủ chỗ nút Zalo */
+@media (min-width: 961px) and (max-width: 1100px) { html[lang] .top-in { gap: 10px; } html[lang] .nav { gap: 0; margin-left: 0; } html[lang] .nav a:not([hidden]) { padding: 0 7px; font-size: .82rem; } html[lang] .top-in .logo { font-size: .92rem; } html[lang] .top-cta { gap: 6px; } html[lang] .top-cta .btn { padding-inline: 12px; font-size: .9rem; } }
+@media (max-width: 960px) { html[lang] .nav { gap: 0; margin: 4px 0 6px; } html[lang] .nav a:not([hidden]) { flex: 1 1 auto; padding: 0 4px; } html[lang] .nav-chu, html[lang] .nav .nav-lh:not([hidden]) { display: none; } }
+@media (max-width: 560px) { html[lang] .nav a:not([hidden]) { min-width: 0; padding: 0 3px; font-size: clamp(.68rem, 3.45vw, .92rem) !important; } }
+/* tên ở đầu trang "Vũ Hoàng Hiệp": một dòng, giữa logo, ngang hàng số điện thoại (người dùng dặn 26/12) */
+html[lang] .top-in .logo { align-items: center; line-height: 1; } html[lang] .top-in .logo span { width: auto; white-space: nowrap; }
+@media (max-width: 440px) { html[lang] .top-in { flex-wrap: wrap; gap: 0 5px; } html[lang] .top-in .logo { font-size: 3.6vw; gap: 6px; } html[lang] .top-cta { gap: 5px; } html[lang] .top-cta .btn-call { padding: 8px; font-size: 3.5vw; gap: 4px; } }

@@ -81,7 +81,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <a class="logo" href="${url('')}"><img class="logo-anh" src="${url('logo-hh.png')}" width="44" height="44" alt=""><span>${esc(cfg.name)}</span></a>
+    <a class="logo" href="${url('')}"><img class="logo-anh" src="${url('logo-hh.png')}" width="44" height="44" alt=""><span>${esc(cfg.tenDau || cfg.name)}</span></a>
     <nav class="nav${p === '' ? ' nav-chu' : ''}" aria-label="Loại nhà">
       <a href="${url('')}" data-muc="">Trang chủ</a>
       <a class="nav-gap" href="${url('nha-dat/?loai=hang-gap')}" data-muc="hang-gap"${COGAP ? '' : ' hidden'}>Bán gấp</a>
