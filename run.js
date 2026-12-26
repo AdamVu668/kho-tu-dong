@@ -18,7 +18,8 @@ const API = 'https://api.khonhapho.com';
 const WS_URL = 'wss://api.khonhapho.com/ws';
 const ORIGIN = 'https://khonhapho.com';
 const GIAM = 0.02;              // trừ 2%
-const ANH_MAX = 6;              // số ảnh mỗi căn
+const ANH_MAX = 3;              // số ảnh thật tối đa mỗi căn, cả căn mới lẫn căn cũ (người dùng chốt 26/12: 3 ảnh cho đỡ hết lượt AI, trước là 6)
+const ANH_GIU = 6;              // căn ĐANG có trên web nhiều hơn 3 ảnh thì khi soát lại, kho đổi ảnh vẫn giữ chừng ấy ảnh, không tụt xuống 3
 const ANH_XET = 30;             // số ảnh tối đa đưa AI xem mỗi căn (xem hết ảnh kho rồi mới chọn)
 const ANH_GUI = 14;             // số ảnh tối đa gửi về Google (ảnh chọn + ảnh dự phòng)
 const CAM_LECH = 5;             // vân ảnh lệch tới mức này coi là cùng một ảnh đã bị xoá
@@ -26,7 +27,7 @@ const SO_TRANG = 10;            // số trang tối đa (tab Tin mới nhất)
 const NGAY_LAI = 2;             // đọc lại thêm 2 ngày trước: căn bị để lại vì AI hết lượt vẫn được làm tiếp
 const LUI_MAX = 3;              // mỗi lượt xen giữa chỉ lấy tối đa 3 căn cũ, để dành lượt AI cho căn mới (người dùng chốt 23/12)
 // ĐỢT CĂN CŨ (người dùng đồng ý chạy thử 20 căn, 26/12): CAN_CU=số căn thì lượt này lấy từng ấy căn cũ, không chờ khung 12-15 giờ. Nhà phố cũ từ 20 tỷ chưa được đồng ý nên bỏ qua
-const CAN_CU = Math.min(60, +process.env.CAN_CU || 0), ANH_CU = 3;      // căn cũ mỗi căn tối đa 3 ảnh để đỡ tốn lượt AI
+const CAN_CU = Math.min(60, +process.env.CAN_CU || 0);
 let luotXem = 0;      // số lần hỏi Gemini xem ảnh trong lượt này
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';  // rẻ nhất; muốn chính xác hơn: secret AI_MODEL = claude-sonnet-5-5
 const MOI_TRANG = 30;
@@ -280,7 +281,7 @@ async function soanBai(x, nhanh) {      // nhanh: không dùng lượt Gemini, �
   return CHUAN.soan(VB, info, x.noiDungGoc, 0);
 }
 
-/* ---------- Chọn 4-6 ảnh đẹp, ưu tiên đủ loại phòng ---------- */
+/* ---------- Chọn tối đa ANH_MAX ảnh đẹp, ưu tiên đủ loại phòng ---------- */
 const TEN_LOAI = { phong_khach: 'Phòng khách', phong_ngu: 'Phòng ngủ', bep: 'Bếp', wc: 'WC', cau_thang: 'Cầu thang', san_thuong: 'Sân thượng',
   thang_may: 'Thang máy', gara: 'Tầng 1', phong_trong: 'Phòng trống', khac_trong_nha: 'Trong nhà', mat_tien: 'Mặt tiền', ngoai_troi: 'Ngoài trời', canh_quan: 'Khu vực',
   nguoi: 'Có người', giay_to: 'Giấy tờ', kem: 'Ảnh kém' };
@@ -716,7 +717,7 @@ async function doiAnhTheoKho(ds, cfg, kq = {}) {
       const nhan = await aiLocAnh(goc);
       if (!nhan) { console.log('  Chưa kiểm được ảnh, lượt sau làm tiếp.'); kq.het = true; break; }
       await boAnhCam(nhan, goc);
-      const ky = await chonKy(nhan, goc, loaiThat(x)), chon = ky.chon; if (ky.loi) { console.log('  Chưa kiểm kỹ được ảnh, lượt sau làm tiếp.'); kq.het = true; break; }
+      const ky = await chonKy(nhan, goc, loaiThat(x), Math.min(ANH_GIU, Math.max(ANH_MAX, y.anh.length))), chon = ky.chon; if (ky.loi) { console.log('  Chưa kiểm kỹ được ảnh, lượt sau làm tiếp.'); kq.het = true; break; }
       if (!chon.length) { await gui({ viec: 'bao', nd: lai ? 'Soát lại ảnh: kho không có ảnh nào đạt, web giữ ảnh cũ. Anh xem lại ảnh căn này' : 'Kho đổi ảnh nhưng không có ảnh nào dùng được, web giữ ảnh cũ' }); continue; }
       const coNguoi = new Set(nhan.flatMap((n, i) => n.bo === 'Có người' ? [i] : [])), don = await donBo(nhan, goc, chon, cfg);
       if (lai && kq.choDon && (don.het || don.loi)) { console.log('  Hết lượt dọn ảnh, để lần sau làm tiếp.'); kq.het = true; break; }   // soát ban đêm: chờ có lượt, đừng ghi là đã xong
@@ -853,10 +854,10 @@ const chay = async () => {
     for (let v = 0; v < lam.length; v++) try {
       const x0 = lam[v], nhanh = theoNhanh(x0), x = nhanh ? structuredClone(x0) : x0;      // căn đăng nhanh làm trên bản chép: lỡ là căn ⚠ thì bản gốc còn nguyên để đi đường thường
       if (Date.now() - batDau > 40 * 60e3) { console.log('Đã chạy 40 phút, các căn còn lại để lượt sau.'); if (kq.kind === 'lui') trangLui = cfg.luiPage || 1; break; }   // GitHub cắt ở 60 phút
-      // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn 4-6 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
+      // tải ảnh gốc → AI ghi loại phòng + chấm điểm → chọn tối đa 3 ảnh đẹp; tất cả ảnh vẫn gửi lên để anh tự chọn khi duyệt
       const goc = nhanh ? [] : await taiCan(x); taiSan.delete(x); if (!nhanh) taiCan(lam[v + 1]);
       const nhan = await aiLocAnh(goc); if (nhan) await boAnhCam(nhan, goc);
-      const ky = nhan && !hetAI ? await chonKy(nhan, goc, loaiThat(x), canCu.has(x0) ? ANH_CU : ANH_MAX) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
+      const ky = nhan && !hetAI ? await chonKy(nhan, goc, loaiThat(x)) : { chon: [] }; if (laHet(ky.loi)) hetAI = true;
       if (hetAI && goc.length) {   // hết lượt thật: dừng ở đây, căn này và các căn sau để nguyên trên kho, lượt sau lấy lại
         console.log(`Gemini hết lượt miễn phí: để lại ${lam.length - v} căn, có lượt thì máy tự làm tiếp.`); if (lui) { trangLui = cfg.luiPage || 1; het = false; } break;
       }
