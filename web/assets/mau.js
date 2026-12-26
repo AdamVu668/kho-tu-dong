@@ -83,13 +83,17 @@ const ML = {
   'Đặng Văn Ngữ|Đống Đa': 'ml-dang-van-ngu-dong-da phoenix_mapping_front 2023 1038559140652021',
   'An Dương Vương|Bắc Từ Liêm': 'ml-an-duong-vuong-bac-tu-liem bemaps2_hn 2024 1026071725860700',
   'Nguyễn Trãi|Thanh Xuân': 'ml-nguyen-trai-thanh-xuan phoenix_mapping_front 2023 327148259750439',
-  'Yên Hòa|Cầu Giấy': 'ml-yen-hoa-cau-giay bemaps2_hn 2023 2001896613515823' };
+  'Yên Hòa|Cầu Giấy': 'ml-yen-hoa-cau-giay bemaps2_hn 2023 2001896613515823',
+  'Phương Mai|Đống Đa': 'ml-phuong-mai-dong-da theonenetwork 2024 1152520519293941',
+  'Đặng Thùy Trâm|Cầu Giấy': 'ml-dang-thuy-tram-cau-giay hn_front_1 2025 1234123204747602',
+  'Khương Trung|Thanh Xuân': 'ml-khuong-trung-thanh-xuan phoenix_mapping_front 2023 830141825286368',
+  'Yên Nghĩa|Hà Đông': 'ml-yen-nghia-ha-dong bemaps2_hn 2023 802138395010003' };
 // ML-CUOI
 const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
 // mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
 const khoML = (k) => { const L = ML[k].split('; ').map(v => v.split(' ')[0]); return ['', '-b', '-c'].flatMap(d => L.map(t => t + d)); };
-// nhà mặt phố: luôn 3 ảnh phố; căn khác: bù cho đủ 3, đủ rồi thì 1 ảnh phố làm bìa (người dùng chốt 25/12)
-const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k), n = x.type === 'Mặt phố' ? 3 : Math.max(1, 3 - x.anh.length); return Array.from({ length: n }, (_, i) => url('anh-tuyen-pho/' + L[((x.mlSo || 0) + i) % L.length] + '.jpg')); };
+// 1 ảnh phố làm bìa, thiếu thì minhHoa bù ảnh cùng loại nhà (người dùng chốt 26/12); nhà mặt phố đủ 3 ảnh thật: 3 ảnh phố (chốt 25/12)
+const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k), n = x.type === 'Mặt phố' && x.anh.length > 2 ? 3 : 1; return Array.from({ length: n }, (_, i) => url('anh-tuyen-pho/' + L[((x.mlSo || 0) + i) % L.length] + '.jpg')); };
 // ⭐ ẢNH PHỐ MAPILLARY LÀM BÌA (người dùng chốt 25/12): BẤT CỨ căn nào có dùng ảnh Mapillary thì ảnh đó đứng đầu bài, không trừ căn nào, kể cả khi phố đông căn phải tạm dùng chung ảnh (chốt lại chiều 25/12).
 const biaPho = (x) => anhML(x)[0] || '';
 const nhoML = (a) => a.replace(/anh-tuyen-pho\/(ml-)/, 'anh-tuyen-pho/nho/$1');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
@@ -98,7 +102,7 @@ const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')
 const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-|ml-)/.test(a);
 const nhanMH = (a) => laAnhPho(a) ? 'Ảnh tuyến phố minh họa' : 'Ảnh minh họa';
 function minhHoa(x, so = 3 - x.anh.length) {
-  const ml = anhML(x); if (ml.length) return ml;   // có ảnh phố Mapillary: không dùng ảnh nhà khác nữa
+  const ml = anhML(x); if (ml.length) return [...ml, ...nhaTuongTu(x, so - ml.length)];   // 1 ảnh phố + ảnh thật còn dùng được + ảnh minh họa cho đủ 3 (người dùng chốt 26/12)
   const mp = anhMatPho(x); if (so <= 0) return mp;   // đủ ảnh thật thì vẫn thêm 1 ảnh phố
   const duong = anhPho(x).concat(mp).slice(0, 1); if (duong.length) return [...duong, ...nhaTuongTu(x, so - 1)];
   return nhaTuongTu(x, so);
