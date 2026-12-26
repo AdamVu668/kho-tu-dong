@@ -121,7 +121,7 @@ const TAM = s => new Set(s.split(' ')), CO_THANG_MAY = TAM('nha-10 nha-34 nha-40
 const chuTin = x => (String(x.t || '') + '\n' + String(x.bai || '')).normalize('NFC').toLowerCase();
 const coThangMay = x => /thang máy/.test(chuTin(x).replace(/(?:không|chưa|chờ|sẵn chờ|có thể|dễ|tiện|đủ chỗ|để|thêm|lắp|làm|hố|ô)\s+(?:có\s+|lắp\s+|làm\s+|đặt\s+|chờ\s+|thêm\s+)*thang máy/g, ''));
 const nhaCu = x => /nhà (?:đã |hơi |quá )?(?:cũ|nát)(?!\p{L})|(?:tặng|cho) (?:luôn )?nhà|bán đất (?:tặng|có nhà)|(?:tiện|phá đi|đập đi|mua về|về) xây (?:mới|lại)|xác định (?:bán|mua) đất|(?:cần|phải) (?:xây|sửa) lại/u.test(chuTin(x));
-const laDat = x => /^đất/i.test(x.type || '') && /^(đất|nhà (?:lô góc )?cấp 4)(?!\p{L})/iu.test(String(x.t || '').normalize('NFC'));
+const laDat = x => { const t = String(x.t || '').normalize('NFC'); return x.type === 'Mặt phố' ? /^đất(?!\p{L})/iu.test(t) : /^đất/i.test(x.type || '') && /^(đất|nhà (?:lô góc )?cấp 4)(?!\p{L})/iu.test(t); };
 function hopAnh(x, a) {
   if (/^dat-/.test(a)) return !/mặt phố/i.test(String(x.t || '').normalize('NFC')) && !(x.area > 150);   // kho chỉ có ảnh lô nhỏ trong ngõ
   if (nhaCu(x)) return false;   // nhà cũ, bán đất tặng nhà: không gắn nội thất mới
@@ -136,7 +136,7 @@ function minhHoa(x, so = 3 - x.anh.length) {
 }
 function nhaTuongTu(x, so, coPhoRoi) {
   if (so <= 0 || (x.tuDang && x.anh.length)) return [];   // tin người dùng tự đăng đã có ảnh: giữ đúng ảnh đó, chỉ thêm ảnh đúng tuyến phố
-  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /khách sạn/i.test(t) ? 'khachsan' : /mặt phố|văn phòng|kho xưởng/i.test(t) ? 'matpho' : laDat(x) ? 'dat' : 'nha';
+  const t = x.type || '', b = x.cat === 'chungcu' ? 'canho' : x.cat === 'tapthe' ? 'tapthe' : /CCMN|chung cư mini/i.test(t) ? 'ccmn' : /khách sạn/i.test(t) ? 'khachsan' : laDat(x) ? 'dat' : /mặt phố|văn phòng|kho xưởng/i.test(t) ? 'matpho' : 'nha';
   // gần diện tích và giá nhất đứng trước; 3 bộ gần nhất thì chọn theo mã căn để các tin không trùng ảnh nhau
   const lech = (a, m) => a > 0 && m > 0 ? Math.abs(Math.log(a / m)) : .3, cua = m => m[2].split(' ').some(k => k === x.id || (x.trung || []).includes(k));
   const L = MAU[b].filter(m => b === 'dat' || !cua(m)).sort((p, q) => lech(x.area, p[0]) + lech(x.price, p[1]) / 2 - lech(x.area, q[0]) - lech(x.price, q[1]) / 2);
@@ -206,6 +206,7 @@ function tuBang(ds) {
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
     x.t = BO.kieuNha.hien(x.t, x.ro); { const L = BO.kieuNha.than(x.bai, x.ro).split('\n'); L[0] = BO.kieuNha.hien(L[0], x.ro); x.bai = L.join('\n'); }   // ghi rõ "Tòa CCMN" hay "Tòa CHDV" (người dùng chốt 24/12), link giữ như cũ
+    x.phu = x.cat === 'nhapho' ? BO.kieuNha.mucPhu(x.type, x.t, x.bai) : '';   // đất, C4 hiện ở hai mục (người dùng chốt 27/12)
     x.con = nhomCon(x, x.nguon); x.pho = tenTim(x); delete x.nguon;
     return x;
   }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []));
@@ -247,8 +248,8 @@ const lopAnh = (s, alt, nho) => { const mh = s[0] === '!', a = mh ? s.slice(1) :
 const theBang = x => the(x, true);
 function the(x, bang) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
-  const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '', soAnh = dsAnh(x).length;
-  return `<article class="card" data-ma="${esc(x.id)}"${nhanGap(x) ? ' data-nb="1"' : ''} data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ` data-gap="1" data-ts="${+x.ts || 0}"` : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || []), x.nb].join(' ')))}">
+  const nhan = BO.kieuNha.nhan(x.type, x.phu, x.ro) || x.catName || '', soAnh = dsAnh(x).length;
+  return `<article class="card" data-ma="${esc(x.id)}"${nhanGap(x) ? ' data-nb="1"' : ''} data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${x.phu ? ` data-kieu-phu="${esc(slug(x.phu))}"` : ''}${(x.gap || []).length ? ` data-gap="1" data-ts="${+x.ts || 0}"` : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.phu, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || []), x.nb].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${anhThe(x, bang)}
     ${nhan ? `<span class="tag">${esc(nhan)}</span>` : ''}${nhanGap(x, ' gap-anh')}${x.d ? `<span class="tag-quan">${esc(x.d)}</span>` : ''}${soAnh > 1 ? `<span class="tag-so" data-n="${soAnh}">1/${soAnh}</span>` : ''}
@@ -260,7 +261,7 @@ function the(x, bang) {
       <span class="price">${giaTxt(x)}</span>
       <span class="ppm">${giaM2(x)}</span>
     </div>
-    <ul class="specs">${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    <ul class="specs">${x.phu ? `<li class="nhan-loai">${esc(nhan)}</li>` : ''}${thongSo.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
   </div>
 </article>`;
 }
@@ -279,7 +280,7 @@ const formLienHe = (tin = '') => `<form class="lead" data-tin="${esc(tin)}">
 const ganNhau = (x, ds) => ds.filter(y => y.id !== x.id && (y.d === x.d || y.cat === x.cat)).sort((a, b) => (b.d === x.d) + (b.cat === x.cat) - (a.d === x.d) - (a.cat === x.cat) || Math.abs(a.price - x.price) - Math.abs(b.price - x.price)).slice(0, 3);
 function thanTin(x, ds) {
   const lq = ganNhau(x, ds);
-  const bang = [['Loại hình', BO.kieuNha.hien(x.type, x.ro) || x.catName], ['Khu vực', x.d], ['Địa chỉ', x.diaChi], ['Diện tích', x.area && so(x.area) + ' m²'],
+  const bang = [['Loại hình', BO.kieuNha.nhan(x.type, x.phu, x.ro) || x.catName], ['Khu vực', x.d], ['Địa chỉ', x.diaChi], ['Diện tích', x.area && so(x.area) + ' m²'],
     ['Số tầng', x.floors], ['Mặt tiền', x.front && so(x.front) + ' m'], ['Phòng', x.rooms], ['Pháp lý', x.legal],
     ['Đơn giá', giaM2(x)], ['Ngày đăng', ngayTxt(x.ngay)]].filter(r => r[1]);
   const hinh = dsAnh(x);

@@ -478,7 +478,7 @@
     CGNP8599: [V, R], CGNP1998: [V, R], CGNP3969: [V, R], BDNP3418: [V, R], BDNP8353: [V, C],
     DDNP4743: [R, C], HBTNP1154: [R, C], DDNP2716: [R, C], DDNP9343: [R, C], DDNP3598: [R, C],
     DDNP7673: [C, R], THNP9897: [C, R], HDNP1563: [M, K],
-    DDNP4908: [M, D, 'Đất mặt phố'], BTLNP4377: [R, D], DDNP1762: [D, R], DDNP5990: [D, R], CGNP2261: [K, R], BDNP7519: [R, C] };
+    DDNP4908: [M, M, 'Đất mặt phố'], BTLNP4377: [R, D], DDNP1762: [D, R], DDNP5990: [D, R], CGNP2261: [K, R], BDNP7519: [R, C] };
   const DAU = { [R]: 'Nhà riêng', [V]: 'Toà văn phòng', [C]: 'Toà CCMN', [D]: 'Đất', [M]: 'Nhà mặt phố', [K]: 'Liền kề' };
   const BO = /^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|liền kề|cấp 4)|(?:to[àa]|tòa)(?: nhà)?(?: ccmn| văn phòng)?|liền kề|biệt thự|khách sạn|ccmn|đất|nhà)\s+/iu;
   const thuong = (s) => s.replace(/^./u, c => c.toLowerCase());
@@ -496,7 +496,16 @@
       : l.replace(/(?<!\p{L})(t[oòóỏ]?[aàáả]\s+(?:nhà\s+)?)căn hộ dịch vụ(?!\p{L})/giu, (m, a) => a + hoa(m.slice(a.length), 'chung cư mini')).replace(/^(\+?\s*)căn hộ dịch vụ(?!\p{L})/iu, (m, a) => a + 'Chung cư mini').replace(/^(\+?\s*ngõ[^.\n]*, )căn hộ dịch vụ(?=\s*[.,]|$)/iu, '$1chung cư mini')).join('\n');
   }
   const sua = (x) => { const y = xep(x); return y && y.type === 'Toà CCMN' ? { ...y, ro: ro(y) } : y; };
+  const DAT_MP = /^(?:bán\s+)?(?:lô |mảnh )?(?:đất|nhà cấp 4|nhà c4)\s+(?:lô góc,?\s+)?mặt (?:phố|đường)(?!\p{L})/iu;
+  const HT_DAT = /(?:^|\n)[^\n]{0,3}diện tích[^\n]*nhà cấp (?:4|bốn)(?!\p{L})|(?:xác định|chủ) (?:bán|mua) đất|hiện trạng[^\n.]{0,20}(?:đất trống|nhà cấp (?:4|bốn)|(?<![\p{L}\d])c4(?![\p{L}\d]))|nhà hiện (?:là|đang là) (?:c4|cấp 4)/iu;
+  function mucPhu(type, t, bai) {
+    const ten = String(t || '').normalize('NFC').replace(/^bán\s+/iu, ''), s = String(bai || '').normalize('NFC');
+    if (type === D) return /liền kề/iu.test(ten) ? K : /biệt thự/iu.test(ten) ? 'Biệt thự' : R;
+    return [M, R, K, 'Biệt thự'].includes(type) && (/^(?:lô |mảnh )?(?:đất|nhà cấp 4|nhà c4)(?!\p{L})/iu.test(ten) || HT_DAT.test(s)) ? D : '';
+  }
+  const nhan = (type, phu, r) => hien(type === D && phu ? phu + ' · ' + D : [type, phu].filter(Boolean).join(' · '), r);
   function xep(x) {
+    if (x && x.cat === 'nhapho' && x.type === D && DAT_MP.test(String(x.t || '').normalize('NFC'))) return { ...x, type: M };
     const k = x && x.cat === 'nhapho' && BANG[String(x.ma).toUpperCase()]; if (!k || x.type !== k[0]) return x;
     const dau = k[2] || DAU[k[1]], y = { ...x, type: k[1], t: dau + ' ' + String(x.t || '').normalize('NFC').replace(BO, '') }, L = String(x.bai || '').normalize('NFC').split('\n');
     if (/^bán\s/iu.test(L[0])) L[0] = 'Bán ' + thuong(dau) + ' ' + L[0].replace(/^bán\s+/iu, '').replace(BO, '');
@@ -506,7 +515,7 @@
   const LOAI2 = /(?<!\p{L})(t)(o)?([òóàaáo]{1,2}|òa|oà)(\s+)(?:nhà\s+)?(?:CCMN\/CHDV|CCMN|CHDV|chung cư mini|căn hộ dịch vụ|căn hộ cho thuê)(?!\p{L})/giu;
   const hien = (s, r) => typeof s !== 'string' ? s : s.replace(LOAI2, (m, t, o, v, c) => (/^T\p{Lu}/u.test(m) ? 'TÒA' : t + 'òa') + c + (r || 'CCMN'));
   const goc = (s) => typeof s !== 'string' ? s : s.replace(/(?<!\p{L})(t)(òa|oà)(\s+)(?:CCMN\/CHDV|CCMN|CHDV)(?!\p{L})/giu, (m, t, a, c) => t + (a === a.toUpperCase() ? 'OÀ' : 'oà') + c + 'CCMN');
-  const api = { BANG, sua, ro, than, hien, goc };
+  const api = { BANG, sua, mucPhu, nhan, DAT_MP, ro, than, hien, goc };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.KieuNha = api;
 })(typeof window === 'object' ? window : globalThis);
 

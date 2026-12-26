@@ -85,7 +85,7 @@
   }
   function khopKhoa(c, k) {
     var t = c.text, con = c.con;   // c: tin đã đọc sẵn (doc)
-    return (!k.muc || c.cat === k.muc) && (!k.kieu || c.kieu === k.kieu) && (!k.gap || c.gap) && k.con.every(function (v) { return con.indexOf(' ' + v + ' ') >= 0; })
+    return (!k.muc || c.cat === k.muc) && (!k.kieu || c.kieu === k.kieu || c.phu === k.kieu) && (!k.gap || c.gap) && k.con.every(function (v) { return con.indexOf(' ' + v + ' ') >= 0; })
       && k.chu.every(function (v) { return t.indexOf(v) >= 0; }) && k.roi.every(function (p) { return t.indexOf(p) >= 0 || p.slice(1).split('-').every(function (w) { return t.indexOf('-' + w) >= 0; }); });
   }
 
@@ -185,7 +185,7 @@
     });
     grid.addEventListener('pointermove', function (e) {
       if (x0 == null || !e.isPrimary) return; var dx = e.clientX - x0;
-      if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { tha(true); return; } ngang = daKeo = true; nhaCua(hop).classList.add('dang-luot'); x0 = e.clientX; dx = 0; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
+      if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { tha(true); return; } ngang = daKeo = true; nhaCua(hop).classList.add('dang-luot'); x0 += Math.max(-8, Math.min(8, dx)); dx = e.clientX - x0; /* máy bận: cả cú lướt chỉ báo 1–2 nhịp, đừng lấy nhịp đầu làm mốc (27/12) */ try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
       vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); var v = Math.max(-w, Math.min(w, goc + dx)), co = v ? them(hop, v < 0 ? 1 : -1) : true; dat(hop, co ? v : v * .25);
     });
     grid.addEventListener('pointerup', function (e) { if (e.isPrimary) tha(); }); grid.addEventListener('pointercancel', function (e) { if (e.isPrimary) tha(true); });
@@ -234,7 +234,7 @@
     var GIAI = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }, dauThe = function (h) { var d = {}, m, re = / data-([a-z0-9-]+)="([^"]*)"/g, s = h.slice(0, h.indexOf('>')); while ((m = re.exec(s))) d[m[1].replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); })] = m[2].replace(/&(amp|lt|gt|quot|#39);/g, function (_, k) { return GIAI[k]; }); return d; };
     var theCua = function (x) { if (!x.c) { var o = document.createElement('div'); o.innerHTML = x.html; x.c = o.firstElementChild; o.removeChild(x.c); } if (!x.net && list && !list.classList.contains('xem-bang')) { x.net = true; netAnh(x.c); } return x.c; };
     // mỗi thẻ đọc một lần rồi nhớ, lọc 600 căn không phải hỏi lại trang
-    var doc = function (h) { var d = dauThe(h); return { c: null, html: h, d: d, ma: d.ma, cat: d.cat, kieu: d.kieuNha, gap: d.gap === '1', ts: +d.ts || 0, con: ' ' + (d.con || '') + ' ', gia: d.gia === '' ? null : +d.gia, dt: +d.dt || 0, quan: d.quan, ngay: d.ngay || '', ten: d.pho || '', pho: bo(d.pho), text: '-' + d.text + '-' }; };
+    var doc = function (h) { var d = dauThe(h); return { c: null, html: h, d: d, ma: d.ma, cat: d.cat, kieu: d.kieuNha, phu: d.kieuPhu || '', gap: d.gap === '1', ts: +d.ts || 0, con: ' ' + (d.con || '') + ' ', gia: d.gia === '' ? null : +d.gia, dt: +d.dt || 0, quan: d.quan, ngay: d.ngay || '', ten: d.pho || '', pho: bo(d.pho), text: '-' + d.text + '-' }; };
     var tin = (window.KHO || $$('.card', grid).map(function (c) { return c.outerHTML; })).map(doc); if (fixedQuan) tin = tin.filter(function (x) { return x.quan === fixedQuan; });
     { var san = {}; $$('.card', grid).forEach(function (c) { san[c.dataset.ma] = c; }); tin.forEach(function (x) { if (san[x.ma]) x.c = san[x.ma]; }); }
     // đang lọc gì: loai = nhapho, chungcu, tapthe, hang-gap hoặc một loại nhà phố; con = số phòng / tầng; ht = cơi nới / nguyên bản (đi kèm được với tầng); pho = tên chọn trong danh sách
@@ -278,8 +278,8 @@
       var dem = {}, tong = 0, ra = tin.filter(function (x) {
         if (!khopKhoa(x, khoa) || (L.pho && x.pho !== L.pho) || (quan && x.quan !== quan) || (gMin != null && !(x.gia != null && x.gia >= gMin)) || (gMax != null && !(x.gia != null && (go ? x.gia <= gMax : x.gia < gMax)))) return false;
         var co = function (v) { return x.con.indexOf(' ' + v + ' ') >= 0; };
-        if (muc && x.cat === muc) { tong++; if (muc === 'nhapho') dem[x.kieu] = (dem[x.kieu] || 0) + 1; else x.con.trim().split(' ').forEach(function (v) { if (HT.indexOf(v) >= 0 ? !L.con || co(L.con) : !L.ht || co(L.ht)) dem[v] = (dem[v] || 0) + 1; }); }
-        return (!L.loai || x.cat === L.loai || x.kieu === L.loai || (L.loai === 'hang-gap' && x.gap)) && (!L.con || co(L.con)) && (!L.ht || co(L.ht));
+        if (muc && x.cat === muc) { tong++; if (muc === 'nhapho') { dem[x.kieu] = (dem[x.kieu] || 0) + 1; if (x.phu) dem[x.phu] = (dem[x.phu] || 0) + 1; } else x.con.trim().split(' ').forEach(function (v) { if (HT.indexOf(v) >= 0 ? !L.con || co(L.con) : !L.ht || co(L.ht)) dem[v] = (dem[v] || 0) + 1; }); }
+        return (!L.loai || x.cat === L.loai || x.kieu === L.loai || (x.phu && x.phu === L.loai) || (L.loai === 'hang-gap' && x.gap)) && (!L.con || co(L.con)) && (!L.ht || co(L.ht));
       });
       var p = new URLSearchParams(), dat = function (k, v) { if (v) p.set(k, v); };
       if (!L.pho) dat('q', oQ.value); if (!fixedQuan) dat('quan', quan); dat('loai', L.loai); dat('pho', L.pho); dat('gia', L.gia); dat('tu', form.elements.tu.value.trim()); dat('den', form.elements.den.value.trim()); dat('con', L.con); dat('ht', L.ht); if (sortSel.value !== 'moi') p.set('sort', sortSel.value);

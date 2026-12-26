@@ -13,6 +13,7 @@
   var QUAN = ['Đống Đa', 'Ba Đình', 'Hoàn Kiếm', 'Hai Bà Trưng', 'Cầu Giấy', 'Thanh Xuân', 'Tây Hồ', 'Long Biên', 'Hoàng Mai', 'Hà Đông', 'Nam Từ Liêm', 'Bắc Từ Liêm', 'Thanh Trì'];
   function chu(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
   function co(x, ds) { return ds.some(function (f) { return (x.feats || []).indexOf(f) >= 0; }); }
+  function hopLoai(x, ds) { var k = loaiCua(x); return ds.indexOf(k) >= 0 || (k === 'dat' && ds.indexOf('nha') >= 0) || (/^Đất/.test(x.phu || '') && ds.indexOf('dat') >= 0); }   // đất, C4 hiện ở cả hai mục (27/12)
   function loaiCua(x) { return x.cat === 'chungcu' ? 'cc' : x.cat === 'tapthe' ? 'tt' : /^Đất/.test(x.type) || co(x, ['Đất', 'Cấp 4']) ? 'dat' : 'nha'; }
   /* Tổng số phòng ngủ cả nhà; 0 = bài không ghi rõ. Bài ghi theo từng tầng thì cộng lại; viết mập mờ ("tầng 2, 3: 2 phòng ngủ", "các tầng trên…") thì để 0, không đoán */
   var SO = { 'một': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'năm': 5, 'sáu': 6, 'bảy': 7, 'tám': 8 };
@@ -53,7 +54,7 @@
   function yDt(x, ds) { return x.area ? (ds.some(function (k) { var T = mucTien(k); return x.area >= T[0] && x.area < T[1]; }) ? 1 : -1) : 0; }
   function hopMuc(x, m) {
     var t = x.type || ''; if (!m) return true;
-    if (m === 'xay') return loaiCua(x) === 'dat';
+    if (m === 'xay') return loaiCua(x) === 'dat' || /^Đất/.test(x.phu || '');
     if (m === 'o') return !/CCMN|văn phòng|Khách sạn/i.test(t);
     if (m === 'kd') return t === 'Mặt phố' || /văn phòng|Khách sạn/i.test(t) || co(x, ['Mặt phố', 'Kinh doanh', 'Cửa hàng', 'Văn phòng', 'Thời trang', 'Nhà hàng']);
     return /CCMN|Khách sạn|văn phòng/i.test(t) || co(x, ['Dòng tiền', 'Căn hộ dịch vụ', 'Chung cư Mini', 'HOMESTAY']);
@@ -65,7 +66,7 @@
     ds.forEach(function (x) {
       if (!(x.price > 0)) return; var trongQuan = !q.length || q.indexOf(x.d) >= 0, trongTien = x.price >= lo && x.price <= hi, nhinh = x.price > hi && x.price <= hi * 1.1 + 1e-9;
       if (!trongTien && !nhinh) return;
-      var loaiOk = !(nc.loai || []).length || nc.loai.indexOf(loaiCua(x)) >= 0, k = them.map(function (t) { var v = y(x, t); return [t, v, v > 0 ? TEN[t] : (v ? 'Không có: ' : 'Chưa rõ: ') + thuong(TEN[t])]; }), pn = phongNgu(x), v;
+      var loaiOk = !(nc.loai || []).length || hopLoai(x, nc.loai), k = them.map(function (t) { var v = y(x, t); return [t, v, v > 0 ? TEN[t] : (v ? 'Không có: ' : 'Chưa rõ: ') + thuong(TEN[t])]; }), pn = phongNgu(x), v;
       if (ngu.length) { v = yNgu(x, ngu); k.push(['ngu', v, v > 0 ? pn + ' phòng ngủ' : v ? (pn ? pn + ' phòng ngủ' : 'Không có phòng ngủ') : 'Chưa rõ số phòng ngủ']); } if (dt.length) { v = yDt(x, dt); k.push(['dt', v, v ? 'Rộng ' + chu(x.area) + ' m²' : 'Chưa rõ diện tích']); }
       var thieu = k.filter(function (t) { return t[1] < 0; }), m = hopMuc(x, nc.muc);
       var o = { x: x, diem: 0, co: k.filter(function (t) { return t[1] > 0; }).map(function (t) { return t[2]; }), chua: k.filter(function (t) { return !t[1]; }).map(function (t) { return t[2]; }), thieu: thieu.map(function (t) { return t[2]; }), hon: nhinh ? x.price - hi : 0,
@@ -77,7 +78,7 @@
     var moi = function (a, b) { return b.diem - a.diem || (b.x.ts || 0) - (a.x.ts || 0); };
     ra.dung.sort(moi); ra.nhinh.sort(function (a, b) { return a.hon - b.hon || moi(a, b); }); ra.khac.sort(function (a, b) { return (b.giap.length ? 1 : 0) - (a.giap.length ? 1 : 0) || moi(a, b); }); ra.gan.sort(moi);
     if (ra.dung.length + ra.nhinh.length + ra.khac.length >= 3) ra.gan = [];   // chỉ nới điều kiện khi gần như không có căn nào
-    if (!(ra.dung.length + ra.nhinh.length + ra.khac.length + ra.gan.length)) ra.gan = ds.filter(function (x) { return x.price > 0 && (!(nc.loai || []).length || nc.loai.indexOf(loaiCua(x)) >= 0); }).map(function (x) { return { x: x, co: [], chua: [], thieu: [], giap: [], hon: 0, lech: x.price > hi ? x.price - hi : x.price - lo, q: !q.length || q.indexOf(x.d) >= 0 }; }).sort(function (a, b) { return Math.abs(a.lech) - Math.abs(b.lech) || b.q - a.q; }).slice(0, 6);   // không có căn nào: cùng loại, giá gần nhất
+    if (!(ra.dung.length + ra.nhinh.length + ra.khac.length + ra.gan.length)) ra.gan = ds.filter(function (x) { return x.price > 0 && (!(nc.loai || []).length || hopLoai(x, nc.loai)); }).map(function (x) { return { x: x, co: [], chua: [], thieu: [], giap: [], hon: 0, lech: x.price > hi ? x.price - hi : x.price - lo, q: !q.length || q.indexOf(x.d) >= 0 }; }).sort(function (a, b) { return Math.abs(a.lech) - Math.abs(b.lech) || b.q - a.q; }).slice(0, 6);   // không có căn nào: cùng loại, giá gần nhất
     return ra;
   }
   function thuong(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
