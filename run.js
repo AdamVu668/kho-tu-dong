@@ -897,6 +897,7 @@ const chay = async () => {
           console.log('  Theo bài tả: ' + y.doi.join('; '));
           if (y.x.t !== x.t && y.x.cat === x.cat) x.t = y.x.t;
           x.cat = y.x.cat; x.type = y.x.type; x.floors = y.x.floors; x.legal = y.x.legal; if (x.cat === 'tapthe') x.front = '';
+          if (y.doi.some(d => /^bỏ nhãn ngõ ô tô/.test(d))) { x.feats = [...new Set([...y.x.feats, ...(x.feats || [])])].filter(f => !/^ngõ (?:ô tô|oto)$/iu.test(f)); x.info = { ...x.info, feats: y.x.feats }; x.desc = y.x.feats.map(f => f === 'Ngõ 3 gác' ? 'Ngõ xe 3 gác' : f).slice(0, 3).join(', '); }
           x.info = { ...x.info, cat: x.cat, type: x.type, floors: x.floors, legal: x.legal, ...(x.cat === 'nhapho' ? { t: x.t } : {}) };
         }
         const qh = CHUAN.nhacQH(x.noiDungGoc); if (qh) console.log('  ⚠ Bài kho nói nhà dính quy hoạch: ' + qh);

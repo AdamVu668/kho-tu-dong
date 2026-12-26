@@ -68,6 +68,7 @@ ${canon ? `<link rel="canonical" href="${esc(canon)}">` : ''}
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:locale" content="vi_VN">
 <meta name="theme-color" content="#ffffff">
+<script>try{if(localStorage.getItem('cheDo')==='toi'){document.documentElement.setAttribute('data-nen','toi');document.querySelector('meta[name=theme-color]').content='#142130'}}catch(e){}</script>
 ${anh ? `<meta property="og:image" content="${esc(anh)}">` : SITE ? `<meta property="og:image" content="${esc(SITE + url('app-icon-512.png'))}">` : ''}
 <link rel="icon" href="${url('app-icon-192.png')}"><link rel="apple-touch-icon" href="${url('app-icon-180.png')}">
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -87,7 +88,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
       ${BA_LOAI.map(([k, v]) => `<a href="${url('nha-dat/?loai=' + k)}" data-muc="${k}">${v}</a>`).join('\n      ')}
       <a class="nav-lh" href="${url('lien-he/')}">Liên hệ</a>
     </nav>
-    <div class="top-cta">${lienHe || `<a class="btn btn-call" href="${url('lien-he/')}">Ký gửi / Tư vấn</a>`}</div>
+    <div class="top-cta"><button class="doi-nen" type="button" aria-label="Chế độ tối" aria-pressed="false" title="Chế độ sáng / tối"><svg class="h-trang" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="h-troi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg></button>${lienHe || `<a class="btn btn-call" href="${url('lien-he/')}">Ký gửi / Tư vấn</a>`}</div>
   </div>
 </header>
 ${ma ? DAU_TRANG : ''}<main data-main${lop ? ` class="${lop}"` : ''}>
@@ -97,7 +98,7 @@ ${body}
   <div class="wrap foot-in">
     <div>
       <div class="logo"><img class="logo-anh" src="${url('logo-hh.png')}" width="44" height="44" alt=""><span>${esc(cfg.name)}</span></div>
-      <p>TIN CẬY - TẬN TÂM - TỐC ĐỘ</p>
+      <p class="khau">TIN CẬY - TẬN TÂM - TỐC ĐỘ</p><p class="khau khau-2">Minh bạch thông tin - Kết nối giá trị - Đồng hành dài lâu</p>
       ${cfg.email ? `<p>✉️ <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></p>` : ''}
     </div>
     <div>
@@ -160,15 +161,17 @@ ${khungDanhSach(ds, 'data-chung data-trang-chu', `<h2 class="dau-ds">Tất cả 
   <div class="sec-head"><h2>Nhà đất theo quận</h2><a href="${url('khu-vuc/')}">Tất cả khu vực →</a></div>
   <div class="areas">${theoQuan.map(([q, n]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${n} tin</span></a>`).join('')}</div>
 </section>
-<section class="wrap sec why chi-chu">
-  <div><h3>Pháp lý kiểm tra trước</h3><p>Mỗi căn đều ghi rõ tình trạng sổ đỏ, sổ hồng hoặc hợp đồng mua bán.</p></div>
-  <div><h3>Giá sát thị trường</h3><p>Hiển thị đơn giá theo m² để dễ so sánh giữa các căn cùng khu vực.</p></div>
-  <div><h3>Dẫn xem tận nơi</h3><p>Đặt lịch xem nhà theo giờ của bạn, có người hỗ trợ tới khi công chứng.</p></div>
-</section>
 <section class="wrap sec cta chi-chu">
-  <div class="cta-text"><h2>Anh/chị muốn bán hoặc ký gửi nhà?</h2><p>Vui lòng để lại số điện thoại, bên em sẽ liên hệ lại ngay để tư vấn và hỗ trợ.</p></div>
+  <div class="cta-text"><h2>A/c muốn bán hoặc ký gửi nhà?</h2><p>Xin vui lòng để lại nhu cầu và số điện thoại, bên em sẽ liên hệ lại ngay để tư vấn và hỗ trợ.</p></div>
   ${formLienHe()}
-</section>`;
+</section>${cfg.hotline || cfg.zalo ? `
+<section class="wrap sec lh-em chi-chu">
+  <h2>Liên hệ với em</h2>
+  <p>Anh chị cứ gọi, nhắn Zalo cho em bất kỳ thời gian nào, 24/7 tất cả các ngày trong tuần.</p>
+  <span class="lh-247">Hỗ trợ 24/7</span>
+  ${cfg.hotline ? `<a class="lh-so" href="${telHref(cfg.hotline)}">${esc(cfg.hotline)}</a>` : ''}
+  <div class="lh-nut">${cfg.hotline ? `<a class="btn lh-goi" href="${telHref(cfg.hotline)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h3.6l1.7 4.4-2.2 1.6a12.5 12.5 0 0 0 6.4 6.4l1.6-2.2 4.4 1.7V19a1.9 1.9 0 0 1-2 1.9A16.6 16.6 0 0 1 3.1 5.5a1.9 1.9 0 0 1 1.9-2z"/></svg>Gọi ngay</a>` : ''}${cfg.zalo ? `<a class="btn lh-zalo" href="${zaloHref(cfg.zalo)}"><i aria-hidden="true">Zalo</i>Nhắn Zalo</a>` : ''}</div>
+</section>` : ''}`;
 }
 function trangChu(ds) {
   return trang({

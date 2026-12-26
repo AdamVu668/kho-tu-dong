@@ -25,6 +25,15 @@
   // iPhone: trang còn đang trôi theo tay vuốt thì lệnh về đầu trang bị bỏ qua, nên nhắc lại vài nhịp; khách chạm hay cuộn thì thôi ngay (người dùng báo lỗi đêm 25/12)
   var luotVe = 0, thoiVe = function () { luotVe++; };
   ['touchstart', 'pointerdown', 'wheel', 'keydown', 'popstate'].forEach(function (k) { addEventListener(k, thoiVe, { passive: true, capture: true }); });
+  // nút sáng / tối ở đầu trang (người dùng dặn 26/12): mặc định sáng, máy khách tự nhớ. Đoạn đặt sẵn màu nằm trong <head> (build.js) để không chớp trắng
+  (function () {
+    var b = document.querySelector('.doi-nen'), g = document.documentElement, m = document.querySelector('meta[name=theme-color]'); if (!b) return;
+    var dat = function (toi) { if (toi) g.setAttribute('data-nen', 'toi'); else g.removeAttribute('data-nen'); if (m) m.content = toi ? '#142130' : '#ffffff'; b.setAttribute('aria-pressed', toi ? 'true' : 'false'); };
+    var doc = function () { try { return localStorage.getItem('cheDo') === 'toi'; } catch (e) { return g.getAttribute('data-nen') === 'toi'; } };
+    dat(doc());
+    b.addEventListener('click', function () { var toi = g.getAttribute('data-nen') !== 'toi'; dat(toi); try { localStorage.setItem('cheDo', toi ? 'toi' : 'sang'); } catch (e) { /* không lưu được thì thôi */ } });
+    addEventListener('pageshow', function (e) { if (e.persisted) dat(doc()); }); addEventListener('storage', function (e) { if (e.key === 'cheDo') dat(doc()); });
+  })();
   // nút Về đầu trang (người dùng nhờ 26/12): cuộn quá một màn hình mới hiện
   (function () {
     var b = document.querySelector('.ve-dau'), cho = false; if (!b) return;

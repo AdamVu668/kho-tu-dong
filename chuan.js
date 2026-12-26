@@ -747,6 +747,15 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     const m = /(?:mỗi|1|một) tầng(?: có| gồm| chia| là|:)?\s*(\d|một|hai|ba|bốn)\s*(?:phòng|p)(?!\p{L})(?!\s*(?:ngủ|vs|wc|trọ))/iu.exec(String(tho || '').normalize('NFC')), g = /\s(\d{2,4}(?:[.,]\d+)?)(?:\/\d+(?:[.,]\d+)?)?\s+T?\d{1,2}\s+\d+(?:[.,]\d+)?\s+\d+(?:[.,]\d+)?\s*(?:tỷ|tỉ)/iu.exec(String(x.goc || '').normalize('NFC') + ' ');
     const n = m && (+m[1] || { một: 1, hai: 2, ba: 3, bốn: 4 }[m[1].toLowerCase()]), dt = parseFloat(String(x.area || (g && g[1]) || 0).replace(',', '.')); return n && dt ? Math.max(0, (dt - 10) / n) : 0;
   }
+  // 🚗 bài tả CHỈ nói nhà cách chỗ ô tô một đoạn ("cách 1 nhà ra ngõ ô tô tránh", "20m ra ô tô"), không câu nào nói ô tô tới nhà (người dùng dặn 26/12)
+  function chiCachOto(t) {
+    const s = String(t || '').normalize('NFC').replace(/ôtô|oto/giu, 'ô tô'); let xa = 0, gan = 0;
+    for (const m of s.matchAll(/(?<!\p{L})(?:ô tô|xe hơi|vf\s?\d|gara|\d+\s*chỗ)(?!\p{L})/giu)) {
+      const tr = s.slice(0, m.index).split(/[.,;\n]|\s[-–—|]\s*|[-–—|]\s/).pop(), sau = s.slice(m.index + m[0].length).split(/[.;,\n]|\s[-–—|]\s*/)[0];
+      if (/(?<!\p{L})(?:cách|ra|lên|tới|đến|gần|sát|vài bước)(?!\p{L})|^\P{L}*\d{2,}\s*(?:m|mét)\s*$/iu.test(tr) || /^(?:\s+(?:nhau|dừng|đỗ|tránh|và)){0,3}\s*(?:cách|chỉ|khoảng|tầm)\s*(?:cách |nhà |chỉ |khoảng ){0,3}(?:\d+\s*(?:m|mét)(?!\p{L}|²)|vài bước)/iu.test(sau)) xa++; else gan++;
+    }
+    return xa > 0 && !gan;
+  }
   function theoNoiDung(x, tho) {
     const s = String(tho || '').normalize('NFC'), y = Object.assign({}, x), doi = []; if (s.length < 40) return { x: y, doi };
     if (x.cat === 'tapthe' && laChungCu(x.goc, s)) { y.cat = 'chungcu'; y.type = ''; doi.push('loại: tập thể → chung cư'); if (y.t) y.t = String(y.t).replace(/^(?:căn hộ |nhà )?tập thể /iu, 'Căn hộ '); return { x: y, doi }; }
@@ -758,6 +767,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     if (x.cat === 'chungcu' && (ghiTT || laTT.test(s) || (/(?<!\p{L})(?:tập thể(?! thao)|ktt|tt)(?!\p{L})/iu.test(String(x.goc || '')) && !/chung cư(?! mini| cũ)/iu.test(String(x.goc) + s))) && (ghiTT || !/(?<!\p{L})(?:hầm gửi xe|cư dân|chủ đầu tư)(?!\p{L})/iu.test(s))
       || (x.cat === 'nhapho' && /^\P{L}*(?:bán )?(?:căn hộ |nhà )?tập thể tầng \d/iu.test(s))) { doi.push('loại: ' + (x.cat === 'chungcu' ? 'chung cư' : 'nhà phố') + ' → tập thể'); y.cat = 'tapthe'; y.type = ''; y.floors = ''; y.front = ''; return { x: y, doi }; }
     if (x.cat !== 'nhapho') return { x: y, doi };
+    if ((x.feats || []).some(f => /^ngõ (?:ô tô|oto)$/iu.test(f)) && (chiCachOto(s) || (/ngõ (?:xe )?(?:3|ba) gác/iu.test(s) && !/ô ?tô|oto|xe hơi|(?<!\p{L})vf\s?\d|gara|\d chỗ/iu.test(s)))) { y.feats = x.feats.filter(f => !/^ngõ (?:ô tô|oto)$/iu.test(f)); if (/(?:3|ba) gác\s+(?:\p{L}+\s+)?(?:đỗ|vào|phóng|đua|chạy)|ngõ (?:xe )?(?:3|ba) gác/iu.test(s)) y.feats.unshift('Ngõ 3 gác'); y.t = String(y.t || '').replace(/^nhà ngõ ô tô /iu, 'Nhà riêng '); x = Object.assign({}, x, { feats: y.feats, t: y.t }); doi.push('bỏ nhãn ngõ ô tô (nhà cách chỗ ô tô một đoạn)'); }
     const t = soTang(x, s); if (+t && +t !== +x.floors) { y.floors = t; doi.push('số tầng: ' + (x.floors || '?') + ' → ' + t); }
     // câu nói CHÍNH căn nhà là gì; "ra mặt phố", "cách mặt phố", "phù hợp xây CCMN" không tính
     const NGOAI = /(?:quanh|tập trung|ra|gần|cách|sát|cạnh|sau|đến|tới|kề|lên|thành|xây|làm|mở|hợp|khu)\s*(?:[\p{L}\d]+\s+){0,3}$/iu, la = (re, s0 = s) => [...s0.matchAll(re)].some(m => !NGOAI.test(s0.slice(Math.max(0, m.index - 40), m.index).split(/[\n.;:–]/).pop()));
@@ -787,7 +797,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
     // (2) Phòng rộng thì hợp làm văn phòng: (diện tích - 10m2 thang) / số phòng mỗi tầng từ 30m2, có thang máy, từ 6 tầng, đang cho thuê, bài không tả phòng để ở, không gọi là căn hộ (CGNP7327: 82m2, 2 phòng/tầng, mỗi phòng khoảng 36m2)
     if (/^(?:Nhà riêng|Toà CCMN|Toà văn phòng)$/.test(k) && caoT >= 6 && phongRong(x, s) >= 30 && /(?<!không có )(?<!chờ )thang máy/iu.test(s) && /cho thuê|dòng tiền/iu.test(s) && /văn phòng/iu.test(s) && !deO && !/khép kín|căn hộ(?! dịch vụ)|(?<!\p{L})bếp|phòng trọ|sinh viên/iu.test(s) && !/(?:tòa|toà)[^\n.]{0,12}(?:căn hộ|chdv|ccmn|chung cư)/iu.test(s)) k = 'Toà văn phòng';
     if (k !== x.type) {
-      const nho = (x.feats || []).some(f => /ngõ (?:3 gác|xe máy)/iu.test(f)), oto = !nho && ((x.feats || []).some(f => /ngõ ô tô|gara/iu.test(f)) || /ô tô (?:vào|đỗ|tránh|qua)|oto (?:vào|đỗ|tránh|qua)|ngõ (?:ô tô|oto)|gara/iu.test(s)), ten = String(x.t || '').replace(TEN_T, '');
+      const nho = (x.feats || []).some(f => /ngõ (?:3 gác|xe máy)/iu.test(f)), oto = !nho && ((x.feats || []).some(f => /ngõ ô tô|gara/iu.test(f)) || /ô tô (?:vào|đỗ|tránh|qua)|oto (?:vào|đỗ|tránh|qua)|ngõ (?:ô tô|oto)|gara/iu.test(String(s).replace(/(?<!\p{L})(?:cách|ra|tới|đến|gần|sát|vài bước)(?!\p{L})[^.,;\n]{0,35}?(?:ô tô|oto)[^.,;\n]*|(?:ô tô|oto) (?:tránh|đỗ)[^.,;\n\d]{0,20}\d+\s*(?:m|mét)(?!\p{L}|²)/giu, ' '))), ten = String(x.t || '').replace(TEN_T, '');
       y.type = k; y.t = (KIEU_T[k] || (oto ? 'Nhà ngõ ô tô' : 'Nhà riêng')) + ' ' + ten; doi.push('loại: ' + x.type + ' → ' + k);
     }
     // phố Đê La Thành NHỎ khác đường Đê La Thành (nay là vành đai 1): bài kho ghi "nhỏ" thì tên đường phải có chữ Nhỏ (người dùng chốt 20/12)
@@ -1031,6 +1041,7 @@ LUẬT:
 - ${phanKhuc(x).ai} Ý nào ghi chú không có thì bỏ qua, không nhắc tới.
 - Bản này ưu tiên: ${['đúng thứ tự trên', 'vị trí và tiện ích quanh nhà trước', 'chỉ 3 câu đáng giá nhất', 'khả năng kinh doanh, cho thuê trước', 'công năng từng tầng trước'][pa || 0]}. Mỗi lợi ích chỉ nói 1 lần.
 - Số viết bằng chữ số: "10 phòng", "32 triệu/tháng", "cách phố 50 m", không viết "mười phòng". Ghi chú có con số đo (bề rộng ngõ, khoảng cách, số phòng, tiền thuê) thì phải giữ. Mỗi câu 8-18 chữ.
+- "Cách 1 nhát (1 nhà) ra ngõ ô tô tránh", "20m ra ô tô tránh" nghĩa là nhà CÁCH chỗ ô tô tránh một đoạn: viết "Cách 1 nhà ra ngõ ô tô tránh", KHÔNG viết ngõ nhà rộng, ô tô tránh nhau. Ý nào có chữ "cách", "ra", "gần" thì giữ đủ khoảng cách.
 - Ghi chú tả từng tầng thì không tả lại (đã có dòng riêng).
 - KHÔNG ghi: quy hoạch; mấy sổ, mấy chủ; sổ gửi ngân hàng, khoản nợ; giá bán, diện tích, mặt tiền, số tầng của nhà, pháp lý, sổ (đã có ở dòng khác); số nhà, số ngõ, số căn hộ; số điện thoại, link; hoa hồng, môi giới, lời nhắn nội bộ, lời mời liên hệ; lý do bán, chuyện riêng của gia chủ.
 - Văn nghiêm túc, lịch sự với khách mua. Bỏ hẳn câu đùa, chữ kiểu chat và lời nhắn giữa môi giới: "lun", "thui", "nhé", "quá là", "ông mặt trời", "chia xiền", "hái hoa", "A e làm theo quy định công ty". VD "phố Thái Hà thì quá là trung tâm Đống Đa lun" viết là "Phố Thái Hà, trung tâm Đống Đa".
@@ -1041,7 +1052,25 @@ Trả về JSON: {"cau":["câu 1","câu 2"]}
 GHI CHÚ:
 ${goc.slice(0, 3000)}`;
   // câu AI viết có con số mà bài thô không có = bịa, bỏ
-  function soatAI(ds, tho) { const so = new Set((String(tho).replace(/(?<=\d)\.(?=\d)/g, ',').match(/\d+(?:,\d+)?/g) || [])); return (Array.isArray(ds) ? ds : []).map(c => String(c).replace(/\s+/g, ' ').trim()).filter(c => c.length > 8 && c.length < 260 && (c.replace(/(?<=\d)\.(?=\d)/g, ',').match(/\d+(?:,\d+)?/g) || []).every(n => so.has(n))); }
+  // 🚗 "cách 1 nhà ra ngõ ô tô tránh" KHÔNG phải ngõ trước nhà ô tô tránh (người dùng dặn 26/12, vụ NTLNP5947). Trả { gan, xa } = các vế nói tới ô tô tránh
+  function otoTranh(t) {
+    const s = String(t || '').normalize('NFC').replace(/ôtô|oto/giu, 'ô tô'), k = { gan: [], xa: [] };
+    for (const m of s.matchAll(/(?:ô tô|xe hơi)\s+(?:[\p{L}\d]+\s+){0,3}?tránh(?!\p{L})/giu)) {
+      const tr = s.slice(0, m.index).split(/[.,;\n]|\s[-–—|]\s*|[-–—|]\s/).pop(), sau = s.slice(m.index + m[0].length).split(/[.;\n]|\s[-–—|]\s*/)[0], ve = tr + m[0] + sau.split(',')[0];
+      const xa = /(?<!\p{L})(?:cách|ra|tới|đến|gần|sát|vài bước)(?!\p{L})|^\P{L}*\d{2,}\s*(?:m|mét)\s*$/iu.test(tr) || /^(?:\s+(?:nhau|dừng|đỗ|và)){0,3}\s*(?:cách|chỉ|khoảng|tầm)?\s*(?:cách |nhà |chỉ |khoảng ){0,3}(?:\d+\s*(?:m|mét)(?!\p{L}|²)|vài bước)/iu.test(sau);
+      k[xa ? 'xa' : 'gan'].push(ve.trim());
+    }
+    return k;
+  }
+  // câu nói mạnh hơn ghi chú về ô tô tránh thì bỏ; ghi chú có khoảng cách thì chép lại đúng khoảng cách
+  function giuKhoangCach(cau, tho) {
+    if (!/ô ?tô|oto|xe hơi|(?<!\p{L})vf\s?\d|gara|ga ra|(?:4|5|7|bốn|bảy) chỗ|xe con|dừng đỗ|đỗ xe|đỗ cửa/iu.test(String(tho).normalize('NFC'))) cau = cau.filter(c => !/ô tô|oto|xe hơi/iu.test(c));   // ghi chú không nhắc ô tô mà AI viết "ô tô đỗ cách nhà": bịa
+    const g = otoTranh(tho); if (g.gan.length) return cau;
+    const r = cau.filter(c => !otoTranh(c).gan.length); if (r.length === cau.length || !g.xa.length || r.some(c => otoTranh(c).xa.length)) return r;
+    return r.concat(hoa(g.xa[0].replace(/^[\s+*•-]+/u, '').replace(/(\d+|một|vài)\s+(?:nhát|nhịp)(?!\p{L})/giu, '$1 nhà')) + '.');
+  }
+  function soatAI(ds, tho) { return giuKhoangCach(soatSo(ds, tho), tho); }
+  function soatSo(ds, tho) { const so = new Set((String(tho).replace(/(?<=\d)\.(?=\d)/g, ',').match(/\d+(?:,\d+)?/g) || [])); return (Array.isArray(ds) ? ds : []).map(c => String(c).replace(/\s+/g, ' ').trim()).filter(c => c.length > 8 && c.length < 260 && (c.replace(/(?<=\d)\.(?=\d)/g, ',').match(/\d+(?:,\d+)?/g) || []).every(n => so.has(n))); }
   async function soanAI(VB, x, tho, pa, key, goi = fetch) {
     const goc = sachTho(tho); if (goc.length < 40) return { bai: soan(VB, x, tho, pa), ai: false };
     const r = await hoiGemini(key, [{ text: lenhViet(x, goc, pa) }], .4, goi, (t) => { const j = JSON.parse(t), c = soatAI(j.cau || j, tho); return c.length >= 2 ? c : null; });
@@ -1168,7 +1197,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
   // x: thông tin căn (doi: máy đã sửa gì, qh: câu dính quy hoạch, nhan: nhãn từng ảnh); n: giá trị đang hiện (loai, tang, gia, ten, anh, chua)
   function canXem(x, n) {
     const L = [], so = (v) => { const k = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(k) ? k : 0; }, vn = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$|^đường: /iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
+    const tho = String(x.goc2 || '').normalize('NFC'), tang = so(n.tang), gia = so(n.gia), dt = so(x.area), mt = so(x.front), kho = so(x.giaKho), pho = x.cat === 'nhapho', nhan = x.nhan || [], doi = (x.doi || []).filter(t => !/^sổ hồng → sổ đỏ$|^đường: |^bỏ nhãn ngõ ô tô/iu.test(t));   // kho gần như luôn ghi Sổ hồng, bài ghi Sổ đỏ thì theo bài, không cần xem lại (người dùng chốt 20/12)
     if (pho && /^Đất/.test(n.loai || '') && tang >= 2) L.push(`Loại hình là “${n.loai}” nhưng số tầng ghi ${vn(tang)}. Nếu bán nhà: bấm lại loại hình, sửa chữ “Đất” ở Tiêu đề và Bài viết. Nếu bán đất: xoá ô Số tầng.`);
     if (pho && n.loai && !/^(?:Đất|Loại khác)/.test(n.loai) && /^Đất\s/.test(String(n.ten || '').normalize('NFC'))) L.push(`Loại hình là “${n.loai}” nhưng tiêu đề vẫn ghi “Đất”. Sửa chữ “Đất” ở Tiêu đề và Bài viết.`);
     if (pho && n.loai === 'Mặt phố' && (trongNgoDC(x.goc) || thieuCham(x.goc, tho))) L.push('Loại hình là “Mặt phố” nhưng địa chỉ kho là nhà trong ngõ (có số ngõ hoặc tên đường là tên ngõ). Không phải mặt phố thì bấm lại loại hình, sửa Tiêu đề và Bài viết.');
@@ -1305,7 +1334,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
       ai_reasoning_summary: `Xếp “${chinh}” vì ${canCu.length ? canCu.slice(0, 3).map(c => c.tu).join(', ') : 'không thấy dấu hiệu của loại khác'}${khop ? '' : `; nhưng chữ trong bài nghiêng về “${l.loai}”`}${l.mo ? '. ' + l.lyMo : '.'}` };
   }
 
-  return { docHieu, laChungCu, gonTen, tenToa, hoiGemini, boPhapLy, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH, xetKD, coTen, xetTen };
+  return { docHieu, laChungCu, gonTen, tenToa, hoiGemini, boPhapLy, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, chiCachOto, otoTranh, giuKhoangCach, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH, xetKD, coTen, xetTen };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;
