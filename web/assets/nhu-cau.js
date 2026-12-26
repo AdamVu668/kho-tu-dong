@@ -116,7 +116,7 @@
       return a == null && b == null ? {} : { k: (a == null ? 0 : a) + '-' + (b == null ? '' : b) };
     }
     function the(o, nhom) {
-      var x = o.x, m = M.the(x, true), anh = (/<a class="card-img[\s\S]*?<\/a>/.exec(m) || [''])[0].replace(/<span class="(?:tag|gap)[\s\S]*?<\/span>/g, ''), link = (/href="([^"]+)"/.exec(anh) || [])[1], ts = [x.area && M.so(x.area) + '\u00a0m²', x.floors && x.floors + '\u00a0tầng', x.front && 'MT\u00a0' + M.so(x.front) + '\u00a0m', x.rooms].filter(Boolean).join(' · '), l = [];
+      var x = o.x, m = M.the(x, true), anh = (/<a class="card-img[\s\S]*?<\/a>/.exec(m) || [''])[0].replace(/<span class="(?:tag(?!-so)|gap)[\s\S]*?<\/span>/g, ''), link = (/href="([^"]+)"/.exec(anh) || [])[1], ts = [x.area && M.so(x.area) + '\u00a0m²', x.floors && x.floors + '\u00a0tầng', x.front && 'MT\u00a0' + M.so(x.front) + '\u00a0m', x.rooms].filter(Boolean).join(' · '), l = [];
       if (nhom === 'nhinh') l.push('<li class="cam">Hơn ' + (o.hon >= .1 ? chu(o.hon) + ' tỷ' : Math.round(o.hon * 1000) + ' triệu') + '</li>'); if (nhom === 'khac') l.push('<li class="xanh">' + esc(o.giap.length ? 'Giáp ' + o.giap.join(', ') : 'Vừa tài chính') + '</li>');
       if (o.lech) l.push('<li class="cam">' + (o.lech > 0 ? 'Hơn ' : 'Thấp hơn ') + chu(Math.abs(o.lech)) + ' tỷ</li>');
       o.co.forEach(function (t) { if (!/^Rộng/.test(t)) l.push('<li class="ok">✓ ' + esc(t) + '</li>'); }); o.chua.forEach(function (t) { l.push('<li>' + esc(t) + '</li>'); }); o.thieu.forEach(function (t) { l.push('<li class="cam">' + esc(t) + '</li>'); });

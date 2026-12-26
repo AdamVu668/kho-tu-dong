@@ -201,6 +201,7 @@ function tuBang(ds) {
     x.t = BO.tenPho(x.t); if (x.cat === 'nhapho') x.t = BO.loGocTen(x.t, x.bai);   // tên phố đúng, có lô góc thì lên tiêu đề (24/12)
     if (x.cat === 'nhapho' && BO.laBaGac(x.bai)) { x.t = BO.theoNgo(x.t, x.bai); x.bai = BO.theoNgo(x.bai); x.feats = x.feats.map(f => f === 'Ngõ ô tô' ? 'Ngõ 3 gác' : f).filter((f, i, a) => a.indexOf(f) === i); }   // ngõ theo bài tả, không theo ô kho
     x.t = BO.gonTen(x.t); { const L = x.bai.split('\n'); L[0] = BO.gonTen(L[0]); x.bai = L.join('\n'); }   // tiêu đề tối đa 99 ký tự, cả tin cũ lẫn mới (người dùng chốt 24/12)
+    x.bai = BO.boYLap(x.bai); { const L = x.bai.split('\n'); L[0] = BO.boLapTen(L[0]); x.bai = L.join('\n'); }   // một ý chỉ nói một lần (người dùng dặn 27/12)
     const duong = x.t.replace(/(?<!\p{L})lô góc,?\s+/iu, '').replace(/^(?:\d+ tầng )?(?:nhà (?:mặt phố|mặt ngõ|riêng|ngõ ô tô|trong ngõ|ngõ|phố|liền kề)|to[àa](?: nhà)?(?: ccmn| văn phòng)?|tòa(?: nhà)?(?: ccmn| văn phòng)?|căn hộ(?: chung cư| tập thể)?|chung cư(?: mini)?|ccmn|khách sạn|tập thể|biệt thự|liền kề|đất|nhà)\s+(?=\p{Lu}|\d)/iu, '').replace(/^(?:cấp 4|lô góc|mặt phố)\s+/iu, '').replace(/^(?:căn hộ )?(?:chung cư|tập thể|cấp 4)$/iu, '');
     x.diaChi = [duong !== x.t || x.cat !== 'nhapho' ? duong : '', x.d].filter(Boolean).join(', ');
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
@@ -240,13 +241,13 @@ function anhThe(x, bang) {
 const dsAnh = (x) => { const mh = minhHoa(x).map(a => [a, nhoML(a), 1]), that = x.anh.map(a => [a, co(a, 'w240'), 0]); return biaPho(x) ? mh.concat(that) : that.concat(mh); };
 const LH3 = /^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]+)(?:=[^/=]*)?$/;
 const gonAnh = (x) => dsAnh(x).map(([a, , mh]) => { const m = !mh && LH3.exec(a); return m ? m[1] : (mh ? '!' : '') + a; }).join(' ');   // sổ ảnh gọn cho anh-the.json
-const lopAnh = (s, alt) => { const mh = s[0] === '!', a = mh ? s.slice(1) : /^https?:|\//.test(s) ? s : 'https://lh3.googleusercontent.com/d/' + s, g = /lh3\.googleusercontent\.com/.test(a);
-  return `<img class="ro" src="${esc(co(/=/.test(a) || !g ? a : a + '=w900', 'w900'))}" alt="${mh ? nhanMH(a) : esc(alt)}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}`; };
+const lopAnh = (s, alt, nho) => { const mh = s[0] === '!', a = mh ? s.slice(1) : /^https?:|\//.test(s) ? s : 'https://lh3.googleusercontent.com/d/' + s, g = /lh3\.googleusercontent\.com/.test(a);
+  return `<img class="ro" src="${esc(nho ? (g ? co(/=/.test(a) ? a : a + '=w240', 'w240') : nhoML(a)) : co(/=/.test(a) || !g ? a : a + '=w900', 'w900'))}" alt="${mh ? nhanMH(a) : esc(alt)}" referrerpolicy="no-referrer" draggable="false">${mh ? `<span class="mh">${nhanMH(a)}</span>` : ''}`; };
 // Dạng thẻ (người dùng chốt đêm 25/12): tên quận nằm ở góc dưới trái ảnh, giá ≈ đơn giá ngay dưới tiêu đề; dòng 📍 chỉ còn ở Dạng bảng vì ảnh bảng quá nhỏ để ghi tên quận
 const theBang = x => the(x, true);
 function the(x, bang) {
   const thongSo = [x.area && `${so(x.area)} m²`, x.floors && `${x.floors} tầng`, x.front && `MT ${so(x.front)} m`, x.rooms].filter(Boolean);
-  const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '', soAnh = bang ? dsAnh(x).length : 0;
+  const nhan = BO.kieuNha.hien(x.type, x.ro) || x.catName || '', soAnh = dsAnh(x).length;
   return `<article class="card" data-ma="${esc(x.id)}"${nhanGap(x) ? ' data-nb="1"' : ''} data-cat="${esc(x.cat)}" data-kieu-nha="${x.cat === 'nhapho' ? esc(slug(x.type)) : ''}"${(x.gap || []).length ? ` data-gap="1" data-ts="${+x.ts || 0}"` : ''}${(x.con || []).length ? ` data-con="${x.con.join(' ')}"` : ''} data-quan="${esc(slug(x.d))}" data-gia="${x.price ?? ''}" data-dt="${x.area ?? ''}" data-ngay="${esc(x.ngay || '')}" data-h="${esc(x.h || '')}" data-pho="${esc(x.pho || '')}" data-text="${esc(slug([x.t, x.d, x.diaChi, x.type, x.catName, x.rooms, x.floors && x.floors + ' tầng', ...(x.feats || []), ...(x.gap || []), x.nb].join(' ')))}">
   <a class="card-img ph-${esc(x.cat)}" href="${url('tin/' + x.slug + '/')}">
     ${anhThe(x, bang)}
@@ -318,7 +319,10 @@ function thanTin(x, ds) {
   ${lq.length ? `<div class="sec"><div class="sec-head"><h2>Có thể bạn quan tâm</h2></div><div class="grid">${lq.map(y => the(y)).join('')}</div></div>` : ''}
 </section>`;
 }
-const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
+// tiêu đề trên Google: "Bán nhà riêng Xuân Thủy, Cầu Giấy 36m² – 13,6 tỷ"
+const banGi = x => (x.cat === 'chothue' ? 'Cho thuê ' : 'Bán ') + (/^.[A-ZĐ]/.test(x.t) ? x.t : x.t[0].toLowerCase() + x.t.slice(1)) + (x.d && !x.t.includes(x.d) ? ', ' + x.d : '');
+const tieuDe = x => { const a = banGi(x), dt = x.area ? ' ' + so(x.area) + 'm²' : '', g = ' – ' + giaTxt(x), t = a + dt + g; return t.length <= 65 - cfg.name.length - 3 ? t + ' | ' + cfg.name : t.length <= 70 ? t : a + g; };
+const moTaTin = x => { const ts = [x.area && 'diện tích ' + so(x.area) + 'm²', x.floors && x.floors + ' tầng', x.front && 'mặt tiền ' + so(x.front) + 'm', x.rooms].filter(Boolean).join(', '), s = [banGi(x) + ', Hà Nội' + (ts ? ': ' + ts : ''), 'Giá ' + giaTxt(x) + (giaM2(x) ? ' (' + giaM2(x) + ')' : ''), x.legal].filter(Boolean).join('. ') + '.', d = ' Xem ảnh, vị trí và hẹn xem nhà.'; return s.length + d.length <= 160 ? s + d : s; };
 // ⭐ Bảng hàng mới từ Google (người dùng nhờ làm mượt 26/12): so với các căn đang có, chỉ soạn căn khác dấu. Chạy trong nen.js (luồng ngầm) để màn hình không đứng lúc khách đang vuốt.
 // tin này + tin có thể là cùng một nhà (kho có 2 mã): soạn chung để vẫn gộp đúng
 function cungNha(items, ds) { const k = g => g.cat + '|' + g.d + '|' + g.area + '|' + g.price, co = {}; ds.forEach(g => { co[k(g)] = co[maNha(g.ma)] = 1; }); return items.filter(g => co[k(g)] || co[maNha(g.ma)]); }
@@ -327,7 +331,7 @@ function soanMoi(items, cu, kieu, quan) {   // cu: { mã: dấu đang có }; kie
   return { co: items.map(g => String(g.ma)), doi: doi.map(g => String(g.ma)), gap: items.some(g => coGap(g)),
     ra: kieu === 'nc' ? ra : ra.map(x => ({ id: x.id, h: x.h, quan: slug(x.d), trung: x.trung || [], anh: gonAnh(x), html: cu[x.id] === x.h ? '' : theBang(x).trim() })) };
 }
-return { soanMoi, cungNha, dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
+return { soanMoi, cungNha, dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin, tieuDe };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);

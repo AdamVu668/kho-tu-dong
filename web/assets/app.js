@@ -147,28 +147,30 @@
   // Mượt (người dùng dặn 26/12): ảnh kế nằm sẵn hai bên từ trước khi chạm; chạm giữa lúc đang trượt thì ảnh dừng ngay dưới tay, không nhảy cóc.
   // Máy tắt hiệu ứng (Windows, iPhone "Giảm chuyển động") VẪN phải trượt nốt theo tay: bỏ đoạn này thì ảnh nhảy cái rụp
   function vuotAnhThe(grid) {
+    if (!grid || grid._vuot) return; grid._vuot = true; var beAnh = function (h) { return h.clientWidth < 150; }, nhaCua = function (h) { return h.closest('[data-ma]'); }, tenCua = function (h) { return ($('h3, h4', nhaCua(h)) || {}).textContent || ''; };
     var x0 = null, y0, x = 0, goc = 0, ngang = false, daKeo = false, hop = null, vet = [], w = 0;
     var hopCua = function (e) { var h = !e.target.closest ? null : e.target.closest('.card-img'); return h && $('.tag-so', h) && !h.closest('.xem-bang') ? h : null; };
-    var ds = function (h) { var the = h.closest('.card'), ma = the && the.dataset.ma, s = soAnh.moi[ma] || (soAnh.ds && soAnh.ds[ma]), d = s ? s.split(' ') : null; return d && d.length > 1 ? d : null; };
+    var ds = function (h) { var the = nhaCua(h), ma = the && the.dataset.ma, s = soAnh.moi[ma] || (soAnh.ds && soAnh.ds[ma]), d = s ? s.split(' ') : null; return d && d.length > 1 ? d : null; };
     var so = function (h) { return +(h.dataset.i || 0); }, vong = function (k, n) { return ((k % n) + n) % n; };
     // h._o = { '-1': ảnh trái, 0: ảnh đang xem, 1: ảnh phải }; -2, 2: ảnh vừa đi qua khi vuốt dồn, trượt xong thì gỡ
     var lop = function (h) { if (h._o) return h._o; var o = document.createElement('span'); o.className = 'o-the'; $$('img, .mh', h).forEach(function (m) { if (m.tagName === 'IMG') { m.decoding = 'sync'; setTimeout(function () { m.decoding = 'async'; }, 300); } o.appendChild(m); }); h.insertBefore(o, h.firstChild); h._o = { 0: o }; return h._o; };
     var bo1 = function (h, b) { var o = lop(h); if (o[b]) o[b].remove(); o[b] = null; };
     var them = function (h, b) {
-      var d = ds(h), o = lop(h); if (!d || o[b]) return o[b]; var e = document.createElement('span'); e.className = 'o-the ben'; e.innerHTML = M.lopAnh(d[vong(so(h) + b, d.length)], ($('h3', h.closest('.card')) || {}).textContent || '');
+      var d = ds(h), o = lop(h); if (!d || o[b]) return o[b]; var e = document.createElement('span'); e.className = 'o-the ben'; e.innerHTML = M.lopAnh(d[vong(so(h) + b, d.length)], tenCua(h), beAnh(h));
       e.style.transform = 'translate3d(' + b * 100 + '%,0,0)'; h.insertBefore(e, o[0].nextSibling); $$('img', e).forEach(function (m) { m.decoding = 'async'; if (m.decode) m.decode().catch(function () {}); }); o[b] = e; return e;
     };
-    var taiXa = function (h, b) { var d = ds(h); if (!d || d.length < 4) return; var t = document.createElement('template'); t.innerHTML = M.lopAnh(d[vong(so(h) + 2 * b, d.length)], ''); $$('img', t.content).forEach(function (m) { var i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = m.getAttribute('src'); h._xa = i; }); };   // tải trước thêm một ảnh nữa cho người vuốt nhanh
+    var taiXa = function (h, b) { var d = ds(h); if (!d || d.length < 4) return; var t = document.createElement('template'); t.innerHTML = M.lopAnh(d[vong(so(h) + 2 * b, d.length)], '', beAnh(h)); $$('img', t.content).forEach(function (m) { var i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = m.getAttribute('src'); h._xa = i; }); };   // tải trước thêm một ảnh nữa cho người vuốt nhanh
     var dat = function (h, v, ms) { var o = lop(h); x = v; [-2, -1, 0, 1, 2].forEach(function (b) { if (!o[b]) return; o[b].style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.22,.75,.3,1)' : 'none'; o[b].style.transform = 'translate3d(calc(' + b * 100 + '% + ' + v + 'px),0,0)'; }); };
     var dungLai = function (h) { if (!h._troi) return 0; clearTimeout(h._troi); h._troi = 0; var v = $('.o-the:not(.ben)', h).getBoundingClientRect().left - h.getBoundingClientRect().left; dat(h, v); return v; };   // đang trượt dở: đứng yên ngay tại chỗ
     var veCho = function (h, v, ms) { dat(h, v); void h.offsetWidth; dat(h, 0, ms); h._troi = setTimeout(function () { h._troi = 0; bo1(h, 2); bo1(h, -2); dat(h, 0); them(h, 1); them(h, -1); }, ms + 40); };
     var sang = function (h, b, v, ms) {   // ảnh bên thành ảnh đang xem rồi trượt nốt vào chỗ
-      var o = lop(h), d = ds(h); if (!d || !them(h, b)) return veCho(h, v, ms); bo1(h, 2); bo1(h, -2); o[-2 * b] = o[-b]; o[-b] = o[0]; o[0] = o[b]; o[b] = null; o[0].classList.remove('ben'); o[-b].classList.add('ben');
+      var o = lop(h), d = ds(h); if (!d) { veCho(h, v, ms); taiSoAnh().then(function () { if (ds(h) && h.isConnected && h !== hop) chuyen(h, b); }); return; }   // sổ ảnh chưa về kịp: về xong thì sang ảnh luôn, không bỏ cú lướt đầu (27/12)
+      if (!them(h, b)) return veCho(h, v, ms); bo1(h, 2); bo1(h, -2); o[-2 * b] = o[-b]; o[-b] = o[0]; o[0] = o[b]; o[b] = null; o[0].classList.remove('ben'); o[-b].classList.add('ben');
       h.dataset.i = vong(so(h) + b, d.length); $('.tag-so', h).textContent = (so(h) + 1) + '/' + d.length; veCho(h, v + b * w, ms); taiXa(h, b);
     };
     var chuyen = function (h, b) { var di = function () { var v = dungLai(h); w = h.clientWidth; sang(h, b, v, 280); }; if (ds(h)) di(); else taiSoAnh().then(function () { if (ds(h)) di(); }); };
     var tha = function (huy) {
-      var h = hop, keo = ngang; hop = x0 = null; ngang = false; if (h && keo) h.closest('.card').classList.remove('dang-luot'); if (!h || (!keo && !x)) return;
+      var h = hop, keo = ngang; hop = x0 = null; ngang = false; if (h && keo && nhaCua(h)) nhaCua(h).classList.remove('dang-luot'); if (!h || (!keo && !x)) return;
       var v = vet[0], c = vet[vet.length - 1], toc = keo && !huy && v && c[0] > v[0] ? (c[1] - v[1]) / (c[0] - v[0]) : 0, doi = x - goc, nhanh = Math.abs(toc) > .25 && Math.abs(doi) > 12, du = nhanh || Math.abs(doi) > w * .3, chieu = nhanh ? toc : doi, b = x < 0 ? 1 : -1;
       // vuốt nhanh thì theo chiều tay; vuốt dồn lúc ảnh trước chưa trượt xong vẫn sang thêm một ảnh, còn kéo ngược lại chỗ cũ thì chỉ về chỗ
       if (du && chieu * b > 0 && goc && chieu * goc < 0) b = -b;
@@ -183,7 +185,7 @@
     });
     grid.addEventListener('pointermove', function (e) {
       if (x0 == null || !e.isPrimary) return; var dx = e.clientX - x0;
-      if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { tha(true); return; } ngang = daKeo = true; hop.closest('.card').classList.add('dang-luot'); x0 = e.clientX; dx = 0; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
+      if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { tha(true); return; } ngang = daKeo = true; nhaCua(hop).classList.add('dang-luot'); x0 = e.clientX; dx = 0; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
       vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); var v = Math.max(-w, Math.min(w, goc + dx)), co = v ? them(hop, v < 0 ? 1 : -1) : true; dat(hop, co ? v : v * .25);
     });
     grid.addEventListener('pointerup', function (e) { if (e.isPrimary) tha(); }); grid.addEventListener('pointercancel', function (e) { if (e.isPrimary) tha(true); });
@@ -192,8 +194,10 @@
       var d = e.target.closest('[data-di-the]'); if (d) { e.preventDefault(); e.stopPropagation(); return chuyen(d.closest('.card-img'), +d.dataset.diThe); }
       if (daKeo) { daKeo = false; e.preventDefault(); e.stopPropagation(); }
     }, true);
-    var khoaCa = function () { $$('.card-img', grid).forEach(function (h) { if (h._khoa || !$('.tag-so', h)) return; h._khoa = true; khoaTrang(h, function (t) { return !h.closest('.xem-bang') && t.clientX >= 24 && t.clientX <= innerWidth - 24; }); }); };
-    if (window.MutationObserver) new MutationObserver(khoaCa).observe(grid, { childList: true }); khoaCa();
+    var khoaCa = function () { $$('.card-img', grid).forEach(function (h) { if (h._khoa) return; h._khoa = true; khoaTrang(h, function (t) { return !h.closest('.xem-bang') && t.clientX >= 24 && t.clientX <= innerWidth - 24; }); }); };
+    // chỉ làm lại khi có thẻ mới; ảnh kế vừa dựng thêm thì bỏ qua
+    var theoThe = function (viec) { if (window.MutationObserver) new MutationObserver(function (ds3) { if (ds3.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.classList.contains('card-img') || n.querySelector('.card-img')); }); })) viec(); }).observe(grid, { childList: true, subtree: true }); viec(); };
+    theoThe(khoaCa); if (!(navigator.connection || {}).saveData && !grid.closest('[data-list]')) setTimeout(taiSoAnh, 1200);   // trang bài, trang nhu cầu: tải sẵn sổ ảnh
     // thẻ hiện ra màn hình thì để sẵn ảnh kế; ra khỏi màn hình thì gỡ hai bên cho nhẹ máy
     if (window.IntersectionObserver) {
       var tietKiem = (navigator.connection || {}).saveData, sanSang = function (h) { clearTimeout(h._cho); h._cho = setTimeout(function () { if (h._thay && !h.closest('.xem-bang') && ds(h)) them(h, 1); }, 80); };
@@ -203,7 +207,7 @@
         if (tietKiem || h.closest('.xem-bang')) return; if (soAnh.ds) sanSang(h); else taiSoAnh().then(function () { sanSang(h); });
       }); }, { rootMargin: '50% 0px' });
       var nhin = function () { io.disconnect(); $$('.card-img', grid).forEach(function (h) { if ($('.tag-so', h)) io.observe(h); }); };
-      new MutationObserver(nhin).observe(grid, { childList: true }); new MutationObserver(nhin).observe(grid.closest('[data-list]'), { attributes: true, attributeFilter: ['class'] }); nhin();
+      theoThe(nhin); var oDs = grid.closest('[data-list]'); if (oDs) new MutationObserver(nhin).observe(oDs, { attributes: true, attributeFilter: ['class'] });
     }
     // máy tính: rê chuột vào ảnh thì hiện nút ‹ ›
     grid.addEventListener('pointerover', function (e) {
@@ -216,7 +220,7 @@
   var list = $('[data-list]'), main = $('[data-main]');
   if (list) {
     var form = $('form.search', list), grid = $('[data-grid]', list), sortSel = $('[data-sort]', list), oQ = form.elements.q, chonSel = form.elements.chon, oCon = $('[data-loc-con]', list), oTrang = $('[data-so-trang]', list), nutLoc = $('[data-mo-loc]', list);
-    var fixedQuan = list.getAttribute('data-fixed-quan'), chung = list.hasAttribute('data-chung'), h1 = $('[data-h1]'), h1Goc = h1 ? h1.textContent : '';
+    var loaiDau = list.getAttribute('data-loai-dau') || '', duongDau = location.pathname, fixedQuan = list.getAttribute('data-fixed-quan'), chung = list.hasAttribute('data-chung'), h1 = $('[data-h1]'), h1Goc = h1 ? h1.textContent : '';
     var dsQuan = $$('option', form.elements.quan).map(function (o) { return o.value; }).filter(Boolean), MOT = 8;   // 8 căn một trang (người dùng chốt 25/12)
     var H1 = { nhapho: 'Nhà phố Hà Nội', chungcu: 'Căn hộ chung cư Hà Nội', tapthe: 'Căn hộ tập thể Hà Nội', 'hang-gap': 'Hàng cần bán gấp' };
     var KIEU = SITE.kieu || [], laKieu = function (v) { return KIEU.some(function (k) { return k[0] === v; }); }, GIA = SITE.gia || { '': [['', 'Mọi mức giá']] };
@@ -238,10 +242,11 @@
     var tenPho = function (s) { var t = tin.filter(function (x) { return x.pho === s; })[0]; return t ? t.ten : ''; };
     var docLink = function () {
       var p = new URLSearchParams(location.search), g = function (k) { return p.get(k) || ''; };
-      L = { loai: g('loai'), con: g('con').replace(/^([12])n[tc]$/, '$1n'), ht: g('ht'), pho: g('pho'), gia: g('gia') }; if (HT.indexOf(L.con) >= 0) { L.ht = L.con; L.con = ''; }
+      L = { loai: g('loai') || loaiDau, con: g('con').replace(/^([12])n[tc]$/, '$1n'), ht: g('ht'), pho: g('pho'), gia: g('gia') }; if (HT.indexOf(L.con) >= 0) { L.ht = L.con; L.con = ''; }
       oQ.value = L.pho ? tenPho(L.pho) : g('q'); if (L.pho && !oQ.value) { oQ.value = L.pho.replace(/-/g, ' '); L.pho = ''; }
       ['tu', 'den'].forEach(function (k) { form.elements[k].value = g(k); }); form.elements.quan.value = fixedQuan || g('quan'); sortSel.value = g('sort') || 'moi'; if (!sortSel.value) sortSel.value = 'moi';
-      chu = chung && !p.toString() && location.pathname === SITE.base; trang = (history.state || {}).trang || 0;
+      chu = chung && !['q', 'quan', 'loai', 'pho', 'gia', 'tu', 'den', 'con', 'ht', 'sort'].some(g) && location.pathname === SITE.base;   // khách từ Facebook, Zalo, Google vào có đuôi fbclid, utm…: vẫn là Trang chủ
+      trang = (history.state || {}).trang || 0;
     };
     var mang = function (m, o) { return m.some(function (x) { return x[0] === o; }); };
     var chuGia = function (muc, tu, den) { if (tu != null || den != null) { var s = function (v) { return String(v).replace('.', ','); }; return tu != null && den != null ? 'Từ ' + s(tu) + ' đến ' + s(den) + ' tỷ' : tu != null ? 'Từ ' + s(tu) + ' tỷ' : 'Đến ' + s(den) + ' tỷ'; } return (GIA[muc] || GIA['']).filter(function (x) { return x[0] === L.gia; })[0][1]; };
@@ -306,7 +311,7 @@
       if (h1 && !fixedQuan) { var ten = H1[L.loai] || (muc === 'nhapho' ? (KIEU.filter(function (k) { return k[0] === L.loai; })[0] || ['', 'Nhà phố'])[1] + ' Hà Nội' : quan ? 'Nhà đất Hà Nội' : h1Goc); if (quan) { var tq = form.elements.quan.selectedOptions[0].text; ten = / Hà Nội$/.test(ten) ? ten.replace(/Hà Nội$/, tq) : ten + ' ' + tq; } if (h1.textContent !== ten) h1.textContent = ten; if (chung) document.title = (chu ? SITE.cfg.name + ' – Mua bán nhà đất Hà Nội' : ten + ' | ' + SITE.cfg.name); }
       if (chung) { main.classList.toggle('o-chu', chu); main.classList.toggle('o-ds', !chu); $('.nav').classList.toggle('nav-chu', chu); if (chu) list.setAttribute('data-trang-chu', ''); else list.removeAttribute('data-trang-chu'); }
       // Trang chủ mà đang lọc thì link là trang danh sách: tải lại, gửi link đi vẫn ra đúng kết quả
-      var link = (fixedQuan ? location.pathname : p.toString() ? SITE.base + 'nha-dat/' : SITE.base) + (p.toString() ? '?' + p : '');
+      var link = loaiDau && p.toString() === 'loai=' + loaiDau ? duongDau : (fixedQuan ? location.pathname : p.toString() ? SITE.base + 'nha-dat/' : SITE.base) + (p.toString() ? '?' + p : '');
       if (link !== location.pathname + location.search || ((history.state || {}).trang || 0) !== trang) try { history.replaceState(Object.assign({}, history.state, { trang: trang }), '', link); } catch (e) { /* iPhone chặn khi đổi link quá 100 lần trong 30 giây */ }
     };
 
@@ -468,7 +473,7 @@
     addEventListener('resize', function () { if (kh.isConnected) dat(0, 0); });
     dat(0, 0); var truoc = function () { tai(1); tai(-1); }; if (n > 1) { if (document.readyState === 'complete') truoc(); else addEventListener('load', truoc); }
   }
-  boAnh($('[data-gallery]'));
+  boAnh($('[data-gallery]')); vuotAnhThe($('.detail > .sec .grid'));   // "Có thể bạn quan tâm" cũng lướt ảnh được (người dùng dặn 27/12)
   // ⓘ trên ảnh: hiện, ẩn dòng chú thích và nguồn ảnh minh họa
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-tin-anh]'), kh = b && b.closest('[data-gallery]'); if (!kh) return; var t = $('[data-anh-tin]', kh); t.hidden = !t.hidden; $('.g-tin', kh).setAttribute('aria-expanded', String(!t.hidden)); if (t.hidden) $('.g-tin', kh).focus({ preventScroll: true });
@@ -579,7 +584,7 @@
   var o404 = $('[data-404]'), maLink = (/\/tin\/(?:[^/]*-)?([a-z]{2,5}\d{3,6})\/?$/i.exec(location.pathname) || [])[1], oTong = $('[data-tong]');
   // trang Tìm nhà theo nhu cầu: hiện ngay các căn có lúc dựng web, đọc xong bảng hàng thì chỉ soạn lại căn khác dấu
   var oNC = $('[data-nhu-cau]'), nc = null, ncDS = null;
-  var veNC = function (ds) { ncDS = ds; if (nc) nc.doi(ds); else { oNC.textContent = ''; nc = window.NhuCau.gan(oNC, M, ds, SITE.cfg, { day: dayTrang }); } };
+  var veNC = function (ds) { ncDS = ds; vuotAnhThe(oNC); if (nc) nc.doi(ds); else { oNC.textContent = ''; nc = window.NhuCau.gan(oNC, M, ds, SITE.cfg, { day: dayTrang }); } };
   var ncSan = oNC && M && window.NhuCau ? fetch(oNC.dataset.nhuCau).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(veNC).catch(function () { /* thì chờ bảng hàng */ }) : null;
   function capNC(chu) {
     return ncSan.then(function () {
@@ -644,7 +649,7 @@
     }
     if ($('.gallery.toan')) return true;   // khách đang phóng to ảnh thì để yên
     var y = window.scrollY, lq = !o404 && $$('.sec', main).pop(); main.innerHTML = M.thanTin(x, ds); if (lq) { var l2 = $$('.sec', main).pop(); if (l2) l2.replaceWith(lq); else $('.detail', main).appendChild(lq); }
-    boAnh($('[data-gallery]', main)); banDo(main); if (window.CHU_WEB) window.CHU_WEB(main, x.id); document.title = x.t + ' – ' + M.giaTxt(x) + ' | ' + SITE.cfg.name; SITE.h = x.h; window.scrollTo(0, y);
+    boAnh($('[data-gallery]', main)); vuotAnhThe($('.detail > .sec .grid', main)); banDo(main); if (window.CHU_WEB) window.CHU_WEB(main, x.id); document.title = M.tieuDe(x); SITE.h = x.h; window.scrollTo(0, y);
     if (o404) { history.replaceState(null, '', M.url('tin/' + x.slug + '/')); SITE.ma = x.id; o404 = null; }
     return true;
   }

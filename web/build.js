@@ -13,6 +13,8 @@ const OUT = process.env.OUT_DIR || path.join(ROOT, 'dist');
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.config.json'), 'utf8'));
 const BASE = (process.env.BASE_PATH || cfg.basePath || '/').replace(/\/?$/, '/');
 const SITE = (process.env.SITE_URL || cfg.siteUrl || '').replace(/\/$/, '');
+// địa chỉ báo với Google là trang gốc (người dùng chọn link gửi khách bdshn.pages.dev 26/12): hai nơi cùng nội dung, chỉ một nơi được tính
+const CHINH = (cfg.linkChinh || '').replace(/\/$/, ''), daydu = u => CHINH ? CHINH + '/' + u.replace(BASE, '') : SITE ? SITE + u : '';
 const QUAN = ['Hoàn Kiếm', 'Ba Đình', 'Đống Đa', 'Hai Bà Trưng', 'Cầu Giấy', 'Thanh Xuân', 'Tây Hồ', 'Nam Từ Liêm',
   'Bắc Từ Liêm', 'Hà Đông', 'Long Biên', 'Hoàng Mai', 'Thanh Trì'];
 const GIA = [['', 'Mọi mức giá'], ['0-6', 'Dưới 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-50', '20 – 50 tỷ'], ['50-100', '50 – 100 tỷ'], ['100-', 'Trên 100 tỷ']];
@@ -32,7 +34,7 @@ const NUT_KIEU = `<div class="thanh-ds"><div class="kieu" role="group" aria-labe
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho, gonAnh } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, tieuDe, biaPho, gonAnh } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
 let KHO_PB = '', LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
@@ -51,8 +53,8 @@ async function docTin() {
 /* ---------- khung trang ---------- */
 // mở một căn thì LUÔN ở đầu trang: điện thoại hay giữ vị trí cuộn của trang trước, hoặc bản đồ cuối trang giành tiêu điểm rồi kéo xuống (người dùng báo 25/12)
 const DAU_TRANG = `<script>(function(){var cham=0,ve=function(){if(!cham&&(window.scrollY||window.pageYOffset)>0)scrollTo(0,0)},thoi=function(){cham=1};try{history.scrollRestoration='manual'}catch(e){}['touchstart','pointerdown','wheel','keydown'].forEach(function(n){addEventListener(n,thoi,{passive:true,capture:true})});['scroll','DOMContentLoaded','load','pageshow'].forEach(function(n){addEventListener(n,ve,{passive:true})});ve()})();</script>`;
-function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '', nc }) {
-  const canon = SITE ? SITE + url(p) : '';
+function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '', nc, goc = p, an }) {
+  const canon = an ? '' : daydu(url(goc));
   const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i>${esc(cfg.hotline)}</a>`,
     cfg.zalo && `<a class="btn btn-zalo" href="${zaloHref(cfg.zalo)}">Zalo</a>`].filter(Boolean).join('');
   return `<!DOCTYPE html>
@@ -62,14 +64,14 @@ function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '', nc })
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-${canon ? `<link rel="canonical" href="${esc(canon)}">` : ''}
+${canon ? `<link rel="canonical" href="${esc(canon)}"><meta property="og:url" content="${esc(canon)}">` : ''}${an ? '<meta name="robots" content="noindex">' : ''}
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:locale" content="vi_VN">
 <meta name="theme-color" content="#ffffff">
 <script>try{if(localStorage.getItem('cheDo')==='toi'){document.documentElement.setAttribute('data-nen','toi');document.querySelector('meta[name=theme-color]').content='#142130'}}catch(e){}</script>
-${anh ? `<meta property="og:image" content="${esc(anh)}">` : SITE ? `<meta property="og:image" content="${esc(SITE + url('app-icon-512.png'))}">` : ''}
+${anh ? `<meta property="og:image" content="${esc(anh)}">` : daydu(url('')) ? `<meta property="og:image" content="${esc(daydu(url('anh-bia.jpg')))}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ''}
 <link rel="icon" href="${url('app-icon-192.png')}"><link rel="apple-touch-icon" href="${url('app-icon-180.png')}">
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -103,7 +105,7 @@ ${body}
     </div>
     <div>
       <h4>Loại hình</h4>
-      <ul class="foot-links">${LOAI.map(([k, v]) => `<li><a href="${url('nha-dat/?loai=' + k)}">${v}</a></li>`).join('')}
+      <ul class="foot-links">${LOAI.map(([k, v]) => `<li><a href="${url((TRANG_LOAI.find(t => t[0] === k) || [])[1] || 'nha-dat/?loai=' + k)}">${v}</a></li>`).join('')}
       <li><a href="${url('lien-he/')}">Ký gửi nhà đất</a></li></ul>
     </div>
   </div>
@@ -177,7 +179,7 @@ function trangChu(ds) {
   return trang({
     lop: 'o-chu', path: '', title: `${cfg.name} – Mua bán nhà đất Hà Nội`,
     desc: `Mua bán nhà phố, chung cư, tập thể tại Hà Nội. ${ds.length} tin đang bán, cập nhật hằng ngày, pháp lý rõ ràng.`,
-    jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: cfg.name, url: SITE || undefined,
+    jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: cfg.name, url: daydu(url('')) || undefined, image: daydu(url('anh-bia.jpg')) || undefined, areaServed: 'Hà Nội',
       telephone: cfg.hotline || undefined, address: { '@type': 'PostalAddress', addressLocality: 'Hà Nội', addressCountry: 'VN', streetAddress: cfg.diaChi || undefined } },
     body: thanChung(ds),
   });
@@ -207,26 +209,33 @@ function khungDanhSach(ds, loc, dau = '') {
 </section>`;
 }
 
-function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1 }) {
+// đường đi "Trang chủ › Cầu Giấy › Nhà riêng Xuân Thủy" cho Google hiện dưới kết quả tìm
+const duongDi = (...ds) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Trang chủ', ''], ...ds].map(([n, p], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: daydu(url(p)) || undefined })) });
+// danh sách chữ của mọi căn: trang chỉ bày 8 căn, Google cần đường dẫn tới đủ các căn. Khách bấm mới mở ra
+const moiCan = (ds, ten) => ds.length > 8 ? `<section class="wrap sec moi-can"><details><summary>Danh sách đủ ${ds.length} căn ${esc(ten)}</summary><ul>${ds.map(x => `<li><a href="${url('tin/' + x.slug + '/')}">${esc(x.t)}</a> <span>${[x.area && String(x.area).replace('.', ',') + ' m²', giaTxt(x)].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul></details></section>` : '';
+const oQuan = ds => `<section class="wrap sec"><div class="sec-head"><h2>Xem theo quận</h2></div><div class="areas">${QUAN.map(q => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${ds.filter(x => x.d === q).length} tin</span></a>`).join('')}</div></section>`;
+// ba trang riêng cho Google: người ta hay tìm "bán nhà phố Hà Nội", "bán chung cư Hà Nội"… (27/12)
+const TRANG_LOAI = [['nhapho', 'nha-pho/', 'Nhà phố Hà Nội', 'Bán nhà phố Hà Nội', 'Nhà mặt phố, nhà riêng, nhà ngõ, đất, biệt thự, liền kề'], ['chungcu', 'chung-cu/', 'Căn hộ chung cư Hà Nội', 'Bán căn hộ chung cư Hà Nội', 'Căn hộ chung cư từ studio tới 4 phòng ngủ'], ['tapthe', 'tap-the/', 'Căn hộ tập thể Hà Nội', 'Bán căn hộ tập thể Hà Nội', 'Căn hộ tập thể đủ các tầng, căn cơi nới và nguyên bản']];
+function trangDanhSach(ds, { tieuDe, moTa, p, loc = '', h1, duoi = '' }) {
   return trang({
-    path: p, title: tieuDe, desc: moTa,
+    path: p, title: tieuDe, desc: moTa, jsonld: duongDi([h1, p]),
     body: `<section class="page-head"><div class="wrap"><h1 data-h1>${esc(h1)}</h1><p>${esc(moTa)}</p></div></section>
-${khungDanhSach(ds, loc)}`,
+${khungDanhSach(ds, loc)}${duoi}`,
   });
 }
 
 function trangTin(x, ds) {
-  return trang({ path: 'tin/' + x.slug + '/', title: `${x.t} – ${giaTxt(x)} | ${cfg.name}`, desc: moTaTin(x), anh: biaPho(x) ? (SITE || '') + biaPho(x) : x.anh[0], ma: x.id, h: x.h,
-    jsonld: { '@context': 'https://schema.org', '@type': 'RealEstateListing', name: x.t, description: x.bai.replace(/\n+/g, ' '),
-      url: SITE ? SITE + url('tin/' + x.slug + '/') : undefined, datePosted: x.ngay || undefined, image: x.anh.length ? x.anh : undefined,
+  return trang({ path: 'tin/' + x.slug + '/', title: tieuDe(x), desc: moTaTin(x), anh: biaPho(x) ? daydu(biaPho(x)) : x.anh[0], ma: x.id, h: x.h,
+    jsonld: [duongDi([x.d, 'khu-vuc/' + slug(x.d) + '/'], [x.t, 'tin/' + x.slug + '/']), { '@context': 'https://schema.org', '@type': 'RealEstateListing', name: x.t, description: x.bai.replace(/\n+/g, ' '),
+      url: daydu(url('tin/' + x.slug + '/')) || undefined, datePosted: x.ngay || undefined, image: x.anh.length ? x.anh : undefined,
       offers: x.price && x.cat !== 'chothue' ? { '@type': 'Offer', price: Math.round(x.price * 1e9), priceCurrency: 'VND' } : undefined,
-      about: { '@type': 'Place', address: { '@type': 'PostalAddress', streetAddress: x.diaChi, addressLocality: x.d, addressRegion: 'Hà Nội', addressCountry: 'VN' } } },
+      about: { '@type': 'Place', address: { '@type': 'PostalAddress', streetAddress: x.diaChi, addressLocality: x.d, addressRegion: 'Hà Nội', addressCountry: 'VN' } } }],
     body: thanTin(x, ds) });
 }
 
 function trangLienHe() {
   return trang({
-    path: 'lien-he/', title: `Liên hệ – ${cfg.name}`, desc: 'Tư vấn mua nhà, hẹn xem nhà và ký gửi bán nhà đất tại Hà Nội.',
+    path: 'lien-he/', jsonld: duongDi(['Liên hệ', 'lien-he/']), title: `Liên hệ – ${cfg.name}`, desc: 'Tư vấn mua nhà, hẹn xem nhà và ký gửi bán nhà đất tại Hà Nội.',
     body: `
 <section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › Liên hệ</nav><h1>Liên hệ & ký gửi</h1>
 <p>Cần tìm nhà theo tài chính, hẹn xem nhà hay muốn ký gửi bán – để lại thông tin, chúng tôi sẽ gọi lại.</p></div></section>
@@ -247,7 +256,7 @@ function trangLienHe() {
 // Tìm nhà theo nhu cầu: khách bấm chọn, máy khách tự lọc (assets/nhu-cau.js). nhu-cau.json là các căn lúc dựng web, app.js đọc bảng hàng mới rồi cập nhật
 const nhuCau = require('./assets/nhu-cau.js'), gonNC = x => ({ ...x, bai: '', anh: x.anh.slice(0, 3), ngu: nhuCau.phongNgu(x) });
 function trangNhuCau() {
-  return trang({ path: NC, nc: 1, title: `Tìm nhà theo nhu cầu | ${cfg.name}`, desc: 'Chọn mức tài chính, khu vực, loại nhà: xem ngay các căn phù hợp tại Hà Nội. Không cần để lại số điện thoại.',
+  return trang({ path: NC, nc: 1, jsonld: duongDi(['Tìm nhà theo nhu cầu', NC]), title: `Tìm nhà theo nhu cầu | ${cfg.name}`, desc: 'Chọn mức tài chính, khu vực, loại nhà: xem ngay các căn phù hợp tại Hà Nội. Không cần để lại số điện thoại.',
     body: `<div class="wrap"><div class="nc-dau"><h1>Tìm nhà theo nhu cầu</h1><button type="button" class="nc-dong" data-lui aria-label="Thoát, về chỗ đang xem trước đó">✕</button></div>
 <div data-nhu-cau="${url('nhu-cau.json')}?v=${LUC}"><p class="nc-trong" role="status">Đang tải…</p></div></div>` });
 }
@@ -256,32 +265,37 @@ function trangNhuCau() {
 async function main() {
   const ds = await docTin();
   const ghi = (p, html) => { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
-  const urls = [''];
+  const urls = [''], ngay = {};
   // cả bảng hàng thành một sổ chữ, trang chỉ mang 8 căn đầu: trang nhẹ, vuốt mượt (người dùng nhờ 26/12). app.js đọc window.KHO
   const kho = 'window.KHO=' + JSON.stringify(ds.map(x => theBang(x).trim())).replace(/\u2028|\u2029/g, ' ') + ';'; KHO_PB = require('crypto').createHash('md5').update(kho).digest('hex').slice(0, 8);
 
   ghi('index.html', trangChu(ds));
   // không kèm bộ lọc thì về Trang chủ: Tất cả và Trang chủ đã gộp làm một
-  ghi('nha-dat/index.html', trang({ lop: 'o-ds cho-loc', path: 'nha-dat/', title: `Mua bán nhà đất Hà Nội – ${ds.length} tin | ${cfg.name}`, desc: 'Nhà phố, chung cư, tập thể đang bán tại các quận Hà Nội. Lọc theo quận, loại nhà, khoảng giá.',
+  ghi('nha-dat/index.html', trang({ lop: 'o-ds cho-loc', path: 'nha-dat/', goc: '', title: `Mua bán nhà đất Hà Nội – ${ds.length} tin | ${cfg.name}`, desc: 'Nhà phố, chung cư, tập thể đang bán tại các quận Hà Nội. Lọc theo quận, loại nhà, khoảng giá.',
     body: `<script>if (!location.search && !location.hash) location.replace(${JSON.stringify(url(''))});</script>` + thanChung(ds) }));
 
   const khuVuc = QUAN.map(q => [q, ds.filter(x => x.d === q)]);
-  ghi('khu-vuc/index.html', trang({ path: 'khu-vuc/', title: `Nhà đất theo quận Hà Nội | ${cfg.name}`, desc: 'Danh sách nhà đất đang bán theo từng quận Hà Nội.',
+  ghi('khu-vuc/index.html', trang({ path: 'khu-vuc/', jsonld: duongDi(['Khu vực', 'khu-vuc/']), title: `Nhà đất theo quận Hà Nội | ${cfg.name}`, desc: `${ds.length} căn nhà phố, chung cư, tập thể đang bán, xếp theo 13 quận Hà Nội. Chọn quận để xem giá, diện tích và ảnh từng căn.`,
     body: `<section class="page-head"><div class="wrap"><nav class="crumb"><a href="${url('')}">Trang chủ</a> › Khu vực</nav><h1>Nhà đất theo quận</h1></div></section>
-<section class="wrap sec"><div class="areas">${khuVuc.map(([q, l]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${l.length} tin</span></a>`).join('')}</div></section>` }));
+<section class="wrap sec"><div class="areas">${khuVuc.map(([q, l]) => `<a class="area" href="${url('khu-vuc/' + slug(q) + '/')}"><b>${esc(q)}</b><span>${l.length} tin</span></a>`).join('')}</div></section>
+<section class="wrap sec"><div class="sec-head"><h2>Theo loại nhà</h2></div><div class="areas">${TRANG_LOAI.map(([k, p, h1]) => `<a class="area" href="${url(p)}"><b>${h1}</b><span>${ds.filter(x => x.cat === k).length} tin</span></a>`).join('')}</div></section>` }));
   urls.push('khu-vuc/');
   for (const [q, l] of khuVuc) {
     const p = 'khu-vuc/' + slug(q) + '/';
-    ghi(p + 'index.html', trangDanhSach(l, { p, h1: `Nhà đất ${q}`, loc: `data-fixed-quan="${slug(q)}"`,
+    ghi(p + 'index.html', trangDanhSach(l, { p, h1: `Nhà đất ${q}`, loc: `data-fixed-quan="${slug(q)}"`, duoi: moiCan(l, 'tại ' + q),
       tieuDe: `Mua bán nhà đất ${q}, Hà Nội – ${l.length} tin | ${cfg.name}`,
       moTa: `Nhà phố, chung cư, tập thể đang bán tại quận ${q}, Hà Nội. Thông tin diện tích, giá, pháp lý rõ ràng.` }));
     urls.push(p);
   }
-  for (const x of ds) { ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
+  for (const [k, p, h1, ten, gi] of TRANG_LOAI) {
+    const l = ds.filter(x => x.cat === k); if (!l.length) continue;
+    ghi(p + 'index.html', trangDanhSach(l, { p, h1, loc: `data-loai-dau="${k}"`, tieuDe: `${ten} – ${l.length} căn | ${cfg.name}`, moTa: `${gi} đang bán tại Hà Nội. ${l.length} căn có ảnh, giá, diện tích, cập nhật hằng ngày.`, duoi: oQuan(l) })); urls.push(p);
+  }
+  for (const x of ds) { ngay[urls.length] = /^\d{4}-\d\d-\d\d$/.test(x.ngay || '') ? x.ngay : ''; ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
   ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const so = {}; ds.forEach(x => { so[x.id] = gonAnh(x); }); ghi('anh-the.json', JSON.stringify(so)); }   // ảnh của từng căn, để vuốt ngay trên thẻ
   ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
-  ghi('404.html', trang({ path: '404.html', title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
+  ghi('404.html', trang({ path: '404.html', an: 1, title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
     body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('')}">Xem các căn đang bán →</a></p></section>
 <script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */
 if (/\\/tin\\/(?:[^/]*-)?[a-z]{2,5}\\d{3,6}\\/?$/i.test(location.pathname)) { document.title = 'Đang tải thông tin căn nhà…'; document.querySelector('[data-404]').innerHTML = '<div class="dang-tai" role="status"><div class="o-cho anh"></div><h1>Đang tải ảnh và giá căn nhà…</h1><p data-loi>Anh/chị chờ vài giây nhé.</p><div class="o-cho"></div><div class="o-cho ngan"></div></div>'; }</script>` }));
@@ -293,8 +307,8 @@ if (/\\/tin\\/(?:[^/]*-)?[a-z]{2,5}\\d{3,6}\\/?$/i.test(location.pathname)) { do
   for (const d of ['anh-tuyen-pho', 'anh-minh-hoa']) { const o = path.join(OUT, d), n = path.join(o, 'nho'); fs.mkdirSync(n, { recursive: true }); for (const f of fs.readdirSync(o)) if (/\.jpg$/.test(f) && !f.startsWith('mp-') && !fs.existsSync(path.join(n, f))) fs.copyFileSync(path.join(o, f), path.join(n, f)); }   // ảnh chưa có bản nhỏ thì dùng tạm bản to, không để ảnh vỡ
   fs.cpSync(path.join(ROOT, 'goc'), OUT, { recursive: true });   // trang Đăng tin + biểu tượng
   ghi('can.json', JSON.stringify(Object.fromEntries(ds.flatMap(x => [x.id, ...(x.trung || [])].map(m => [m, x.slug])))));   // link kiểu cũ #can/MÃ -> trang của căn
-  ghi('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${url('dang-tin.html')}\n${SITE ? `Sitemap: ${SITE}${url('sitemap.xml')}\n` : ''}`);
-  if (SITE) ghi('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${esc(SITE + url(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
+  ghi('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${url('dang-tin.html')}\n${daydu(url('')) ? `Sitemap: ${daydu(url('sitemap.xml'))}\n` : ''}`);
+  if (daydu(url(''))) ghi('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u, i) => `  <url><loc>${esc(daydu(url(u)))}</loc>${ngay[i] ? `<lastmod>${ngay[i]}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
   ghi('.nojekyll', '');
   console.log(`Đã tạo ${urls.length} trang (${ds.length} tin) → ${path.relative(process.cwd(), OUT) || OUT}`);
 }
