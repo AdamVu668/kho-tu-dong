@@ -173,7 +173,7 @@ const TOA_GOI = { DDCC1988: 'ROX Center', DDCC3443: 'M3-M4 Nguyễn Chí Thanh �
 function tenTim(x) {
   if (x.cat === 'chungcu') {
     if (TOA_GOI[x.id]) return TOA_GOI[x.id];
-    const k = BO.tenToa.BANG[x.id] ? BO.tenToa.tim(x.id) : null, m = k ? null : /^Căn hộ (?:((?:Tòa|Tháp|Sảnh|Nhà) \S+)(?: - | ))?(.+)$/u.exec(x.t), khoi = k ? k.khoi : m && m[1], ten = k ? k.ten : m ? m[2] : '';
+    const k = BO.tenToa.BANG[x.id] ? BO.tenToa.tim(x.id) : null, m = k ? null : /^Căn hộ (?:((?:(?:Tòa|Tháp|Sảnh|Nhà) [^\s,]+|[A-Z]+\d+[A-Z\d.-]*(?=,)))(?: - |, | ))?(.+)$/u.exec(x.t), khoi = k ? k.khoi : m && m[1], ten = k ? k.ten : m ? m[2] : '';
     return ten ? ten.split(', ')[0] + (khoi ? ' – ' + khoi : '') : '';
   }
   const p = x.diaChi.endsWith(', ' + x.d) ? x.diaChi.slice(0, -x.d.length - 2) : '';
@@ -195,7 +195,7 @@ function tuBang(ds) {
     x.ngay = x.ts ? new Date(x.ts + 7 * 36e5).toISOString().slice(0, 10) : ''; x.rooms = docPhong(g);
     x.bai = giaMoi(BO.bai(g.bai || g.desc || '', g.cat), x).trim(); if (x.cat === 'nhapho') x.bai = BO.boNghe(BO.tenPho(x.bai), x); x.bai = BO.boViTri(x.bai, x);   // nhà mặt phố không ghi rõ nghề đang kinh doanh (25/12); tên phố đúng cả ở dòng giới thiệu khi chia sẻ link, trên Google
     // 🏢 chung cư: tiêu đề có tên toà "Căn hộ Tòa B - 283 Khương Trung" (người dùng chốt 24/12, app\mo-dun\ten-toa.js)
-    if (x.cat === 'chungcu') { const k = BO.tenToa.BANG[x.id] && BO.tenToa.web(BO.tenToa.tim(x.id)); if (k) x.t = k; if (k || /\d|Tòa|Tháp/.test(x.t)) x.bai = x.bai.replace(/^Bán căn hộ[^\n]*/u, 'Bán ' + x.t.replace(/^Căn hộ/, 'căn hộ chung cư') + ', ' + x.d); }
+    if (x.cat === 'chungcu') { const k = BO.tenToa.BANG[x.id] && BO.tenToa.web(BO.tenToa.tim(x.id)); x.t = k || BO.tenToa.phay(BO.tenPho(x.t)); if (k || /\d|Tòa|Tháp|,/.test(x.t)) x.bai = x.bai.replace(/^Bán căn hộ[^\n]*/u, 'Bán ' + x.t.replace(/^Căn hộ/, 'căn hộ chung cư') + ', ' + x.d); }
     { const n = /sửa (?:lại )?thành (\d) phòng ngủ/iu.exec(x.bai); if (n) x.bai = x.bai.replace(/^(\+ Diện tích[^\n]*?)\d phòng ngủ/mu, '$1' + n[1] + ' phòng ngủ'); }   // chủ đã sửa số phòng: dòng diện tích ghi số phòng hiện tại
     if (BO.tenToa.PHO[x.id]) { x.t = 'Tập thể ' + BO.tenToa.PHO[x.id]; x.bai = x.bai.replace(/^Bán[^\n]*/u, 'Bán căn hộ tập thể ' + BO.tenToa.PHO[x.id] + ', ' + x.d); }
     x.t = BO.tenPho(x.t); if (x.cat === 'nhapho') x.t = BO.loGocTen(x.t, x.bai);   // tên phố đúng, có lô góc thì lên tiêu đề (24/12)
