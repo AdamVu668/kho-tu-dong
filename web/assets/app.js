@@ -133,47 +133,68 @@
   // 🔒 vuốt ngang KHÔNG sang trang nữa (người dùng dặn 26/12): chuyển trang bằng dãy số trượt, ‹ ›
 
   /* ---------- Dạng thẻ: vuốt ảnh từng căn ngay trên thẻ, không cần mở bài (người dùng dặn 26/12). Chỉ vuốt trên ảnh, vuốt chỗ khác không có gì xảy ra ---------- */
+  // Mượt (người dùng dặn 26/12): ảnh kế nằm sẵn hai bên từ trước khi chạm; chạm giữa lúc đang trượt thì ảnh dừng ngay dưới tay, không nhảy cóc.
+  // Máy tắt hiệu ứng (Windows, iPhone "Giảm chuyển động") VẪN phải trượt nốt theo tay: bỏ đoạn này thì ảnh nhảy cái rụp
   function vuotAnhThe(grid) {
-    var x0 = null, y0, dx = 0, ngang = false, daKeo = false, hop = null, ke = null, ben = 0, vet = [], w = 0, hen = 0, xong = null;
+    var x0 = null, y0, x = 0, goc = 0, ngang = false, daKeo = false, hop = null, vet = [], w = 0;
     var hopCua = function (e) { var h = !e.target.closest ? null : e.target.closest('.card-img'); return h && $('.tag-so', h) && !h.closest('.xem-bang') ? h : null; };
-    var ds = function (h) { var ma = h.closest('.card').dataset.ma, s = soAnh.moi[ma] || (soAnh.ds && soAnh.ds[ma]); return s ? s.split(' ') : null; };
-    var nay = function (h) { var o = $('.o-the', h); if (o) return o; o = document.createElement('span'); o.className = 'o-the'; h.insertBefore(o, h.firstChild); $$('img, .mh', h).forEach(function (m) { o.appendChild(m); }); return o; };
-    var so = function (h) { return +(h.dataset.i || 0); }, vong = function (h, k, n) { return ((k % n) + n) % n; };
-    var truoc = function (h) { var d = ds(h); if (d) [1, -1].forEach(function (b) { var t = document.createElement('template'); t.innerHTML = M.lopAnh(d[vong(h, so(h) + b, d.length)], ''); $$('img', t.content).forEach(function (m) { var i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = m.getAttribute('src'); }); }); };   // tải sẵn ảnh hai bên
-    var dungKe = function (b) { if (ke && ben === b) return ke; if (ke) ke.remove(); ke = null; ben = b; var d = ds(hop); if (!d || d.length < 2) return null;
-      ke = document.createElement('span'); ke.className = 'o-the'; ke.innerHTML = M.lopAnh(d[vong(hop, so(hop) + b, d.length)], ($('h3', hop.closest('.card')) || {}).textContent || ''); nay(hop); hop.insertBefore(ke, nay(hop).nextSibling); return ke; };
-    var dat = function (x, ms) { [[nay(hop), 0], [ke, ben * w]].forEach(function (v) { if (!v[0]) return; v[0].style.transition = ms ? 'transform ' + ms + 'ms ease-out' : 'none'; v[0].style.transform = 'translate3d(' + (v[1] + x) + 'px,0,0)'; }); };
-    var ket = function () { clearTimeout(hen); if (xong) { var f = xong; xong = null; f(); } };
-    var thaRa = function (sang) {
-      var h = hop, moi = ke, b = ben, cu = nay(h), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 200; if (!moi) sang = false; dat(sang ? -b * w : 0, ms);
-      xong = function () { if (sang) { var n = +$('.tag-so', h).dataset.n, d = ds(h); if (d) n = d.length; h.dataset.i = vong(h, so(h) + b, n); cu.remove(); moi.style.cssText = ''; $('.tag-so', h).textContent = (so(h) + 1) + '/' + n; truoc(h); } else { if (moi) moi.remove(); cu.style.cssText = ''; } hop = ke = null; ben = 0; };
-      hen = setTimeout(ket, ms + 30);
+    var ds = function (h) { var the = h.closest('.card'), ma = the && the.dataset.ma, s = soAnh.moi[ma] || (soAnh.ds && soAnh.ds[ma]), d = s ? s.split(' ') : null; return d && d.length > 1 ? d : null; };
+    var so = function (h) { return +(h.dataset.i || 0); }, vong = function (k, n) { return ((k % n) + n) % n; };
+    // h._o = { '-1': ảnh trái, 0: ảnh đang xem, 1: ảnh phải }; -2, 2: ảnh vừa đi qua khi vuốt dồn, trượt xong thì gỡ
+    var lop = function (h) { if (h._o) return h._o; var o = document.createElement('span'); o.className = 'o-the'; $$('img, .mh', h).forEach(function (m) { if (m.tagName === 'IMG') { m.decoding = 'sync'; setTimeout(function () { m.decoding = 'async'; }, 300); } o.appendChild(m); }); h.insertBefore(o, h.firstChild); h._o = { 0: o }; return h._o; };
+    var bo1 = function (h, b) { var o = lop(h); if (o[b]) o[b].remove(); o[b] = null; };
+    var them = function (h, b) {
+      var d = ds(h), o = lop(h); if (!d || o[b]) return o[b]; var e = document.createElement('span'); e.className = 'o-the ben'; e.innerHTML = M.lopAnh(d[vong(so(h) + b, d.length)], ($('h3', h.closest('.card')) || {}).textContent || '');
+      e.style.transform = 'translate3d(' + b * 100 + '%,0,0)'; h.insertBefore(e, o[0].nextSibling); $$('img', e).forEach(function (m) { m.decoding = 'async'; if (m.decode) m.decode().catch(function () {}); }); o[b] = e; return e;
     };
-    var chuyen = function (h, b) { ket(); var di = function () { hop = h; w = h.clientWidth; if (!dungKe(b)) { hop = null; return; } dat(0); void h.offsetWidth; thaRa(true); }; if (ds(h)) di(); else taiSoAnh().then(function () { if (!hop && ds(h)) di(); }); };
+    var taiXa = function (h, b) { var d = ds(h); if (!d || d.length < 4) return; var t = document.createElement('template'); t.innerHTML = M.lopAnh(d[vong(so(h) + 2 * b, d.length)], ''); $$('img', t.content).forEach(function (m) { var i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = m.getAttribute('src'); h._xa = i; }); };   // tải trước thêm một ảnh nữa cho người vuốt nhanh
+    var dat = function (h, v, ms) { var o = lop(h); x = v; [-2, -1, 0, 1, 2].forEach(function (b) { if (!o[b]) return; o[b].style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.22,.75,.3,1)' : 'none'; o[b].style.transform = 'translate3d(calc(' + b * 100 + '% + ' + v + 'px),0,0)'; }); };
+    var dungLai = function (h) { if (!h._troi) return 0; clearTimeout(h._troi); h._troi = 0; var v = $('.o-the:not(.ben)', h).getBoundingClientRect().left - h.getBoundingClientRect().left; dat(h, v); return v; };   // đang trượt dở: đứng yên ngay tại chỗ
+    var veCho = function (h, v, ms) { dat(h, v); void h.offsetWidth; dat(h, 0, ms); h._troi = setTimeout(function () { h._troi = 0; bo1(h, 2); bo1(h, -2); dat(h, 0); them(h, 1); them(h, -1); }, ms + 40); };
+    var sang = function (h, b, v, ms) {   // ảnh bên thành ảnh đang xem rồi trượt nốt vào chỗ
+      var o = lop(h), d = ds(h); if (!d || !them(h, b)) return veCho(h, v, ms); bo1(h, 2); bo1(h, -2); o[-2 * b] = o[-b]; o[-b] = o[0]; o[0] = o[b]; o[b] = null; o[0].classList.remove('ben'); o[-b].classList.add('ben');
+      h.dataset.i = vong(so(h) + b, d.length); $('.tag-so', h).textContent = (so(h) + 1) + '/' + d.length; veCho(h, v + b * w, ms); taiXa(h, b);
+    };
+    var chuyen = function (h, b) { var di = function () { var v = dungLai(h); w = h.clientWidth; sang(h, b, v, 280); }; if (ds(h)) di(); else taiSoAnh().then(function () { if (ds(h)) di(); }); };
+    var tha = function (huy) {
+      var h = hop, keo = ngang; hop = x0 = null; ngang = false; if (!h || (!keo && !x)) return;
+      var v = vet[0], c = vet[vet.length - 1], toc = keo && !huy && v && c[0] > v[0] ? (c[1] - v[1]) / (c[0] - v[0]) : 0, nhanh = Math.abs(toc) > .25 && Math.abs(x - goc) > 12, b = x < 0 ? 1 : -1;
+      // vuốt nhanh thì theo chiều tay; vuốt dồn lúc ảnh trước chưa trượt xong vẫn sang thêm một ảnh, còn kéo ngược lại chỗ cũ thì chỉ về chỗ
+      if (nhanh && toc * b > 0 && goc && toc * goc < 0) b = -b;
+      var di = keo && !huy && (nhanh ? toc * b < 0 : Math.abs(x) > w * .3), con = di ? Math.abs(x + b * w) : Math.abs(x);
+      var ms = Math.round(Math.max(160, Math.min(320, con / Math.max(Math.abs(toc), .9) * 1.4)));   // vuốt nhanh thì trượt nhanh, kéo chậm thì về êm
+      if (di) sang(h, b, x, ms); else veCho(h, x, ms);
+    };
     grid.addEventListener('pointerdown', function (e) {
-      daKeo = false; if (!e.isPrimary) { if (x0 != null) { x0 = null; if (ngang) thaRa(false); else hop = null; ngang = false; } return; }
-      var h = hopCua(e); if (!h || e.button || e.target.closest('[data-di-the]')) return; ket(); if (e.pointerType !== 'mouse' && (e.clientX < 24 || e.clientX > innerWidth - 24)) return;
-      hop = h; x0 = e.clientX; y0 = e.clientY; dx = 0; ngang = false; vet = []; if (ds(h)) truoc(h); else taiSoAnh();
+      daKeo = false; if (!e.isPrimary) { tha(true); return; }
+      var h = hopCua(e); if (!h || e.button || e.target.closest('[data-di-the]')) return; if (e.pointerType !== 'mouse' && (e.clientX < 24 || e.clientX > innerWidth - 24)) return;
+      hop = h; x0 = e.clientX; y0 = e.clientY; ngang = false; vet = []; w = h.clientWidth; x = goc = dungLai(h); if (ds(h)) { them(h, 1); them(h, -1); taiXa(h, 1); } else taiSoAnh();
     });
     grid.addEventListener('pointermove', function (e) {
-      if (x0 == null || !e.isPrimary) return; dx = e.clientX - x0;
-      if (!ngang) { if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; ngang = daKeo = true; x0 = e.clientX; dx = 0; w = hop.clientWidth; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
-      vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); if (dx) dungKe(dx < 0 ? 1 : -1); dx = Math.max(-w, Math.min(w, dx)); dat(ke ? dx : dx * .25);
+      if (x0 == null || !e.isPrimary) return; var dx = e.clientX - x0;
+      if (!ngang) { if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; ngang = daKeo = true; x0 = e.clientX; dx = 0; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
+      vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); var v = Math.max(-w, Math.min(w, goc + dx)), co = v ? them(hop, v < 0 ? 1 : -1) : true; dat(hop, co ? v : v * .25);
     });
-    var tha = function (e) {
-      if (x0 == null || !e.isPrimary) return; x0 = null; if (!ngang) { hop = null; return; } ngang = false;
-      var v = vet[0], toc = v && e.timeStamp > v[0] ? (vet[vet.length - 1][1] - v[1]) / (e.timeStamp - v[0]) : 0;
-      thaRa(e.type === 'pointerup' && (Math.abs(toc) > .25 && Math.abs(dx) > 12 ? toc * ben < 0 : Math.abs(dx) > w * .22));
-    };
-    grid.addEventListener('pointerup', tha); grid.addEventListener('pointercancel', tha);
+    grid.addEventListener('pointerup', function (e) { if (e.isPrimary) tha(); }); grid.addEventListener('pointercancel', function (e) { if (e.isPrimary) tha(true); });
     grid.addEventListener('dragstart', function (e) { if (hopCua(e)) e.preventDefault(); });
     grid.addEventListener('click', function (e) {
       var d = e.target.closest('[data-di-the]'); if (d) { e.preventDefault(); e.stopPropagation(); return chuyen(d.closest('.card-img'), +d.dataset.diThe); }
       if (daKeo) { daKeo = false; e.preventDefault(); e.stopPropagation(); }
     }, true);
+    // thẻ hiện ra màn hình thì để sẵn ảnh kế; ra khỏi màn hình thì gỡ hai bên cho nhẹ máy
+    if (window.IntersectionObserver) {
+      var tietKiem = (navigator.connection || {}).saveData, sanSang = function (h) { clearTimeout(h._cho); h._cho = setTimeout(function () { if (h._thay && !h.closest('.xem-bang') && ds(h)) them(h, 1); }, 80); };
+      var io = new IntersectionObserver(function (ds2) { ds2.forEach(function (v) {
+        var h = v.target; h._thay = v.isIntersecting && h.isConnected;
+        if (!h._thay) { clearTimeout(h._cho); if (h._o && h !== hop && !h._troi) { bo1(h, 1); bo1(h, -1); } return; }
+        if (tietKiem || h.closest('.xem-bang')) return; if (soAnh.ds) sanSang(h); else taiSoAnh().then(function () { sanSang(h); });
+      }); }, { rootMargin: '50% 0px' });
+      var nhin = function () { io.disconnect(); $$('.card-img', grid).forEach(function (h) { if ($('.tag-so', h)) io.observe(h); }); };
+      new MutationObserver(nhin).observe(grid, { childList: true }); new MutationObserver(nhin).observe(grid.closest('[data-list]'), { attributes: true, attributeFilter: ['class'] }); nhin();
+    }
     // máy tính: rê chuột vào ảnh thì hiện nút ‹ ›
     grid.addEventListener('pointerover', function (e) {
-      if (e.pointerType !== 'mouse') return; var h = hopCua(e); if (!h || $('[data-di-the]', h)) return; if (ds(h)) truoc(h); else taiSoAnh();
+      if (e.pointerType !== 'mouse') return; var h = hopCua(e); if (!h || $('[data-di-the]', h)) return; if (ds(h)) { them(h, 1); them(h, -1); } else taiSoAnh();
       [[-1, '‹'], [1, '›']].forEach(function (v) { var n = document.createElement('span'); n.className = 'di-the' + (v[0] > 0 ? ' sau' : ''); n.dataset.diThe = v[0]; n.setAttribute('aria-hidden', 'true'); n.textContent = v[1]; h.appendChild(n); });
     });
   }
