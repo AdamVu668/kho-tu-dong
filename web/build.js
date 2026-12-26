@@ -33,7 +33,7 @@ const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
 const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, biaPho, gonAnh } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
-let LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
+let KHO_PB = '', LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
 async function docTin() {
@@ -112,7 +112,7 @@ ${body}
 <button class="ve-dau" type="button" aria-label="Về đầu trang" title="Về đầu trang"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i></a>` : ''}</div>
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
-<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
+<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}${body.includes('data-list') ? `<script src="${url('assets/kho.js')}?v=${KHO_PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
 }
@@ -199,7 +199,7 @@ function khungDanhSach(ds, loc, dau = '') {
     <div class="loc-con" data-loc-con role="group" aria-label="Chọn loại chi tiết" hidden></div>
     ${NUT_KIEU}
     ${DAU_BANG}
-    <div class="khung-luot" data-khung-luot><div class="grid" data-grid>${ds.map(theBang).join('')}</div></div>
+    <div class="khung-luot" data-khung-luot><div class="grid" data-grid>${ds.slice(0, 8).map(theBang).join('')}</div></div>
     <nav class="so-trang" data-so-trang aria-label="Chuyển trang" hidden></nav>
     <p class="cuoi-nc"><a href="${url(NC)}"><span>Chưa thấy căn ưng ý?</span> <b>Tìm nhà theo nhu cầu <i aria-hidden="true">→</i></b></a></p>
     <p class="empty" data-empty hidden>Chưa có tin phù hợp. Hãy nới khoảng giá hoặc <a href="${url('lien-he/')}">để lại nhu cầu</a> – chúng tôi sẽ tìm giúp.</p>
@@ -257,6 +257,8 @@ async function main() {
   const ds = await docTin();
   const ghi = (p, html) => { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
   const urls = [''];
+  // cả bảng hàng thành một sổ chữ, trang chỉ mang 8 căn đầu: trang nhẹ, vuốt mượt (người dùng nhờ 26/12). app.js đọc window.KHO
+  const kho = 'window.KHO=' + JSON.stringify(ds.map(x => theBang(x).trim())).replace(/\u2028|\u2029/g, ' ') + ';'; KHO_PB = require('crypto').createHash('md5').update(kho).digest('hex').slice(0, 8);
 
   ghi('index.html', trangChu(ds));
   // không kèm bộ lọc thì về Trang chủ: Tất cả và Trang chủ đã gộp làm một
@@ -284,10 +286,11 @@ async function main() {
 <script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */
 if (/\\/tin\\/(?:[^/]*-)?[a-z]{2,5}\\d{3,6}\\/?$/i.test(location.pathname)) { document.title = 'Đang tải thông tin căn nhà…'; document.querySelector('[data-404]').innerHTML = '<div class="dang-tai" role="status"><div class="o-cho anh"></div><h1>Đang tải ảnh và giá căn nhà…</h1><p data-loi>Anh/chị chờ vài giây nhé.</p><div class="o-cho"></div><div class="o-cho ngan"></div></div>'; }</script>` }));
 
-  for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f)));
+  for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f))); ghi('assets/kho.js', kho);
   fs.cpSync(path.join(ROOT, 'anh-tuyen-pho'), path.join(OUT, 'anh-tuyen-pho'), { recursive: true });   // ảnh thật dọc phố, ngõ, dùng chung cho tin thiếu ảnh cùng phố
   for (const t of Object.values(cfg.matPho)) fs.copyFileSync(path.join(TU_VE, t + '.jpg'), path.join(OUT, 'anh-tuyen-pho', t + '.jpg'));
   fs.cpSync(path.join(ROOT, 'anh-minh-hoa'), path.join(OUT, 'anh-minh-hoa'), { recursive: true });   // ảnh minh họa AI cho tin dưới 3 ảnh
+  for (const d of ['anh-tuyen-pho', 'anh-minh-hoa']) { const o = path.join(OUT, d), n = path.join(o, 'nho'); fs.mkdirSync(n, { recursive: true }); for (const f of fs.readdirSync(o)) if (/\.jpg$/.test(f) && !f.startsWith('mp-') && !fs.existsSync(path.join(n, f))) fs.copyFileSync(path.join(o, f), path.join(n, f)); }   // ảnh chưa có bản nhỏ thì dùng tạm bản to, không để ảnh vỡ
   fs.cpSync(path.join(ROOT, 'goc'), OUT, { recursive: true });   // trang Đăng tin + biểu tượng
   ghi('can.json', JSON.stringify(Object.fromEntries(ds.flatMap(x => [x.id, ...(x.trung || [])].map(m => [m, x.slug])))));   // link kiểu cũ #can/MÃ -> trang của căn
   ghi('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${url('dang-tin.html')}\n${SITE ? `Sitemap: ${SITE}${url('sitemap.xml')}\n` : ''}`);

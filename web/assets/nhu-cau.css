@@ -38,3 +38,4 @@
 /* ô số căn: mọi nhóm cùng màu xanh, luôn cùng hàng cuối tiêu đề; điện thoại thì nút Sắp xếp xuống hàng chú thích (người dùng dặn 26/12) */
 .nc-nhom h3 { white-space: nowrap; } .nc-nhom h3 span { background: var(--xanh); }
 @media (max-width: 560px) { .nc-hd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; } .nc-hd > div:first-child { display: contents; } .nc-hd h3 { grid-column: 1 / -1; font-size: clamp(.94rem, 4.5vw, 1.12rem); } .nc-hd > div:first-child:last-child p { grid-column: 1 / -1; } }
+[data-nhu-cau]:has(> .nc-trong) { min-height: 100vh; } /* đang tải thì giữ chỗ, chân trang không nhảy */

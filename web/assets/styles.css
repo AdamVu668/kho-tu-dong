@@ -68,7 +68,7 @@ h3 { font-size: 1.08rem; }
 .o-tim { position: relative; display: block; flex: 1; min-width: 0; color: var(--ink); } .o-tim input { width: 100%; padding-right: 92px !important; text-overflow: ellipsis; } .o-tim > button { position: absolute; top: 0; height: 100%; max-height: 50px; width: 44px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 1.1rem; line-height: 1; padding: 0; cursor: pointer; } .tim-mo { right: 2px; } .tim-xoa { right: 44px; } .tim-mo i { display: block; margin: -4px auto 0; }
 .tim-ds { position: absolute; z-index: 15; left: 0; min-width: 100%; width: min(330px, 100vw - 32px); top: calc(100% + 4px); max-height: min(340px, 52vh); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,36,51,.2); } .tim-ds button { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; } .tim-ds button:hover, .tim-ds button:focus { background: var(--accent-soft); outline: 0; } .tim-ds i { flex: none; white-space: nowrap; font-style: normal; color: var(--muted); font-size: .88rem; } .tim-ds p { margin: 0; padding: 12px 14px; color: var(--muted); }
 /* Trang chủ và danh sách chung một thân */
-.o-ds > .chi-chu, .o-chu > .chi-ds { display: none; } .cho-loc [data-grid], .cho-loc .so-trang { visibility: hidden; }
+.o-ds > .chi-chu, .o-chu > .chi-ds { display: none; } .cho-loc [data-list] > div:last-child { visibility: hidden; }
 .loi-gia { color: #b42318; font-weight: 600; font-size: .85rem; }
 .search { display: grid; gap: 12px; background: var(--card); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); }
 .search-hero { grid-template-columns: repeat(3, 1fr); align-items: end; color: var(--ink); }
@@ -494,3 +494,9 @@ html[lang] .nav a.nav-gap[aria-current]:not([hidden]) { background: #d0021b; col
 /* tên ở đầu trang "Vũ Hoàng Hiệp": một dòng, giữa logo, ngang hàng số điện thoại (người dùng dặn 26/12) */
 html[lang] .top-in .logo { align-items: center; line-height: 1; } html[lang] .top-in .logo span { width: auto; white-space: nowrap; }
 @media (max-width: 440px) { html[lang] .top-in { flex-wrap: wrap; gap: 0 5px; } html[lang] .top-in .logo { font-size: 3.6vw; gap: 6px; } html[lang] .top-cta { gap: 5px; } html[lang] .top-cta .btn-call { padding: 8px; font-size: 3.5vw; gap: 4px; } }
+/* ===== mượt (người dùng nhờ 26/12) ===== */
+/* sang trang khác thì mờ dần rất nhanh, không chớp trắng; máy không hỗ trợ thì như cũ */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; } }
+/* mỗi thẻ tự lo phần mình: đổi một căn không bắt máy tính lại cả trang */
+[data-grid] .card { contain: layout style; }
+a, button { -webkit-tap-highlight-color: transparent; }

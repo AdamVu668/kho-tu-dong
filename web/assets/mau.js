@@ -111,7 +111,7 @@ const khoML = (k) => { const L = ML[k].split('; ').map(v => v.split(' ')[0]); re
 const anhML = (x) => { const k = phoML(x); if (!k) return []; const L = khoML(k), n = x.type === 'Mặt phố' && x.anh.length > 2 ? 3 : 1; return Array.from({ length: n }, (_, i) => url('anh-tuyen-pho/' + L[((x.mlSo || 0) + i) % L.length] + '.jpg')); };
 // ⭐ ẢNH PHỐ MAPILLARY LÀM BÌA (người dùng chốt 25/12): BẤT CỨ căn nào có dùng ảnh Mapillary thì ảnh đó đứng đầu bài, không trừ căn nào, kể cả khi phố đông căn phải tạm dùng chung ảnh (chốt lại chiều 25/12).
 const biaPho = (x) => anhML(x)[0] || '';
-const nhoML = (a) => a.replace(/anh-tuyen-pho\/(ml-)/, 'anh-tuyen-pho/nho/$1');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
+const nhoML = (a) => a.replace(/(anh-tuyen-pho|anh-minh-hoa)\/(?!nho\/|mp-)([^/]+)$/, '$1/nho/$2');   // bản 320 điểm ảnh cho danh sách, hàng ảnh nhỏ
 const chiaPho = (ds) => { const n = {}; for (const x of ds.slice().sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) { const k = phoML(x); if (k) { x.mlSo = n[k] || 0; n[k] = x.mlSo + 1; } } return ds; };   // căn đăng trước lấy ảnh 1, căn sau lấy ảnh 2, 3…; căn mới vào không làm đổi ảnh căn cũ
 const nguonPho = (a) => { const v = Object.values(ML).flatMap(v => v.split('; ')).map(v => v.split(' ')).find(v => a.replace(/-[bc]\.jpg$/, '.jpg').endsWith('/' + v[0] + '.jpg') || a === v[0] + '.jpg'); return v ? `Ảnh phố: <a href="https://www.mapillary.com/app/?pKey=${v[3]}" rel="nofollow noopener" target="_blank">${esc(v[1])} / Mapillary</a>, ${v[2]}, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" rel="nofollow noopener" target="_blank">CC BY-SA 4.0</a>, đã chỉnh nắng, trời và biển hiệu.` : ''; };
 const laAnhPho = (a) => /anh-tuyen-pho\/(?!mp-|ml-)/.test(a);
@@ -319,7 +319,15 @@ function thanTin(x, ds) {
 </section>`;
 }
 const moTaTin = x => `${x.t}, ${x.d}. ${x.area ? so(x.area) + 'm², ' : ''}giá ${giaTxt(x)}. ${x.legal || ''}`.trim();
-return { dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
+// ⭐ Bảng hàng mới từ Google (người dùng nhờ làm mượt 26/12): so với các căn đang có, chỉ soạn căn khác dấu. Chạy trong nen.js (luồng ngầm) để màn hình không đứng lúc khách đang vuốt.
+// tin này + tin có thể là cùng một nhà (kho có 2 mã): soạn chung để vẫn gộp đúng
+function cungNha(items, ds) { const k = g => g.cat + '|' + g.d + '|' + g.area + '|' + g.price, co = {}; ds.forEach(g => { co[k(g)] = co[maNha(g.ma)] = 1; }); return items.filter(g => co[k(g)] || co[maNha(g.ma)]); }
+function soanMoi(items, cu, kieu, quan) {   // cu: { mã: dấu đang có }; kieu 'ds' trả thẻ đã vẽ sẵn, 'nc' trả tin cho trang Tìm nhà theo nhu cầu
+  const doi = items.filter(g => !(quan && slug(g.d) !== quan) && cu[g.ma] !== bam(g)), ra = doi.length ? tuBang(cungNha(items, doi)) : [];
+  return { co: items.map(g => String(g.ma)), doi: doi.map(g => String(g.ma)), gap: items.some(g => coGap(g)),
+    ra: kieu === 'nc' ? ra : ra.map(x => ({ id: x.id, h: x.h, quan: slug(x.d), trung: x.trung || [], anh: gonAnh(x), html: cu[x.id] === x.h ? '' : theBang(x).trim() })) };
+}
+return { soanMoi, cungNha, dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);
