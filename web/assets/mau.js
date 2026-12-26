@@ -87,7 +87,22 @@ const ML = {
   'Phương Mai|Đống Đa': 'ml-phuong-mai-dong-da theonenetwork 2024 1152520519293941',
   'Đặng Thùy Trâm|Cầu Giấy': 'ml-dang-thuy-tram-cau-giay hn_front_1 2025 1234123204747602',
   'Khương Trung|Thanh Xuân': 'ml-khuong-trung-thanh-xuan phoenix_mapping_front 2023 830141825286368',
-  'Yên Nghĩa|Hà Đông': 'ml-yen-nghia-ha-dong bemaps2_hn 2023 802138395010003' };
+  'Yên Nghĩa|Hà Đông': 'ml-yen-nghia-ha-dong bemaps2_hn 2023 802138395010003',
+  'Phú Diễn|Bắc Từ Liêm': 'ml-phu-dien-bac-tu-liem bemaps2_hn 2023 1037930384093444',
+  'Pháo Đài Láng|Đống Đa': 'ml-phao-dai-lang-dong-da phoenix_mapping_front 2023 636384211928055',
+  'Thái Thịnh 1|Đống Đa': 'ml-thai-thinh-1-dong-da bemaps2_hn 2023 1130259338349391',
+  'Đê La Thành|Đống Đa': 'ml-de-la-thanh-dong-da phoenix_mapping_front 2023 692067528935425',
+  'Đông Các|Đống Đa': 'ml-dong-cac-dong-da phoenix_mapping_front 2023 1337230363866495',
+  'Hoàng Cầu|Đống Đa': 'ml-hoang-cau-dong-da theonenetwork 2024 1281953906277365',
+  'Hoàng Ngọc Phách|Đống Đa': 'ml-hoang-ngoc-phach-dong-da phoenix_mapping_front 2023 1453423015198734',
+  'Yên Phúc|Hà Đông': 'ml-yen-phuc-ha-dong bemaps_hn_kien 2023 859656608986451',
+  'Hoàng Đạo Thúy|Thanh Xuân': 'ml-hoang-dao-thuy-thanh-xuan theonenetwork 2025 1389711445778615',
+  'Vũ Tông Phan|Thanh Xuân': 'ml-vu-tong-phan-thanh-xuan phoenix_mapping_front 2023 1363313327557792',
+  'Nguyễn Khả Trạc|Cầu Giấy': 'ml-nguyen-kha-trac-cau-giay bemaps_hn_kien 2023 1872526126482664',
+  'Lạc Long Quân|Cầu Giấy': 'ml-lac-long-quan-cau-giay bemaps_hn_kien 2023 315941337748725',
+  'Hồ Văn Chương|Đống Đa': 'ml-ho-van-chuong-dong-da phoenix_mapping_front 2023 177519821962626',
+  'Kim Ngưu|Hai Bà Trưng': 'ml-kim-nguu-hai-ba-trung theonenetwork 2025 1360627362381843',
+  'Hồ Tùng Mậu|Cầu Giấy': 'ml-ho-tung-mau-cau-giay bemaps2_hn 2023 1226241212112144' };
 // ML-CUOI
 const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
 // mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
