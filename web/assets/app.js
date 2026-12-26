@@ -148,7 +148,7 @@
   // Máy tắt hiệu ứng (Windows, iPhone "Giảm chuyển động") VẪN phải trượt nốt theo tay: bỏ đoạn này thì ảnh nhảy cái rụp
   function vuotAnhThe(grid) {
     if (!grid || grid._vuot) return; grid._vuot = true; var beAnh = function (h) { return h.clientWidth < 150; }, nhaCua = function (h) { return h.closest('[data-ma]'); }, tenCua = function (h) { return ($('h3, h4', nhaCua(h)) || {}).textContent || ''; };
-    var x0 = null, y0, x = 0, goc = 0, ngang = false, daKeo = false, hop = null, vet = [], w = 0;
+    var x0 = null, y0, x = 0, tay = 0, goc = 0, ngang = false, daKeo = false, hop = null, vet = [], w = 0;
     var hopCua = function (e) { var h = !e.target.closest ? null : e.target.closest('.card-img'); return h && $('.tag-so', h) && !h.closest('.xem-bang') ? h : null; };
     var ds = function (h) { var the = nhaCua(h), ma = the && the.dataset.ma, s = soAnh.moi[ma] || (soAnh.ds && soAnh.ds[ma]), d = s ? s.split(' ') : null; return d && d.length > 1 ? d : null; };
     var so = function (h) { return +(h.dataset.i || 0); }, vong = function (k, n) { return ((k % n) + n) % n; };
@@ -171,7 +171,7 @@
     var chuyen = function (h, b) { var di = function () { var v = dungLai(h); w = h.clientWidth; sang(h, b, v, 280); }; if (ds(h)) di(); else taiSoAnh().then(function () { if (ds(h)) di(); }); };
     var tha = function (huy) {
       var h = hop, keo = ngang; hop = x0 = null; ngang = false; if (h && keo && nhaCua(h)) nhaCua(h).classList.remove('dang-luot'); if (!h || (!keo && !x)) return;
-      var v = vet[0], c = vet[vet.length - 1], toc = keo && !huy && v && c[0] > v[0] ? (c[1] - v[1]) / (c[0] - v[0]) : 0, doi = x - goc, nhanh = Math.abs(toc) > .25 && Math.abs(doi) > 12, du = nhanh || Math.abs(doi) > w * .3, chieu = nhanh ? toc : doi, b = x < 0 ? 1 : -1;
+      var v = vet[0], c = vet[vet.length - 1], toc = keo && !huy && v && c[0] > v[0] ? (c[1] - v[1]) / (c[0] - v[0]) : 0, doi = (keo ? tay : x) - goc /* quãng tay thật: sổ ảnh chưa về thì ảnh chỉ nhích 1/4 quãng tay, đừng lấy đó mà bỏ cú lướt (27/12) */, nhanh = Math.abs(toc) > .25 && Math.abs(doi) > 12, du = nhanh || Math.abs(doi) > w * .3, chieu = nhanh ? toc : doi, b = x < 0 ? 1 : -1;
       // vuốt nhanh thì theo chiều tay; vuốt dồn lúc ảnh trước chưa trượt xong vẫn sang thêm một ảnh, còn kéo ngược lại chỗ cũ thì chỉ về chỗ
       if (du && chieu * b > 0 && goc && chieu * goc < 0) b = -b;
       var di = keo && !huy && (du ? chieu * b < 0 : Math.abs(x) > w * .3), con = di ? Math.abs(x + b * w) : Math.abs(x);
@@ -186,7 +186,7 @@
     grid.addEventListener('pointermove', function (e) {
       if (x0 == null || !e.isPrimary) return; var dx = e.clientX - x0;
       if (!ngang) { var hg = huongTay(dx, e.clientY - y0); if (!hg) return; if (hg === 'y') { tha(true); return; } ngang = daKeo = true; nhaCua(hop).classList.add('dang-luot'); x0 += Math.max(-8, Math.min(8, dx)); dx = e.clientX - x0; /* máy bận: cả cú lướt chỉ báo 1–2 nhịp, đừng lấy nhịp đầu làm mốc (27/12) */ try { grid.setPointerCapture(e.pointerId); } catch (er) { /* bỏ qua */ } }
-      vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); var v = Math.max(-w, Math.min(w, goc + dx)), co = v ? them(hop, v < 0 ? 1 : -1) : true; dat(hop, co ? v : v * .25);
+      vet.push([e.timeStamp, e.clientX]); if (vet.length > 5) vet.shift(); var v = Math.max(-w, Math.min(w, goc + dx)), co = v ? them(hop, v < 0 ? 1 : -1) : true; tay = v; dat(hop, co ? v : v * .25);
     });
     grid.addEventListener('pointerup', function (e) { if (e.isPrimary) tha(); }); grid.addEventListener('pointercancel', function (e) { if (e.isPrimary) tha(true); });
     grid.addEventListener('dragstart', function (e) { if (hopCua(e)) e.preventDefault(); });
@@ -599,6 +599,43 @@
       });
     });
   }
+  /* ⚡ bấm thẻ là mở ngay (người dùng báo 27/12): tải sẵn trang của các thẻ đang ở trước mắt, chạm vào thẻ nào thì tải thẻ đó trước. Máy chủ cho nhớ 10 phút nên quá 9 phút thì tải lại */
+  (function () {
+    var luc = {}, hang = [], dang = 0, hen = 0, lucTai = Date.now(), goc = SITE.base + 'tin/', mang = navigator.connection || {}, it = mang.saveData || /2g/.test(mang.effectiveType || '');
+    if (!window.fetch || !SITE.base) return;
+    var tai = function (h, gap) {
+      if (luc[h] && Date.now() - luc[h] < 54e4) return Promise.resolve();
+      luc[h] = Date.now();
+      return fetch(h, { credentials: 'same-origin', priority: gap ? 'high' : 'low' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }).catch(function () { delete luc[h]; });
+    };
+    var chay = function () { while (dang < 2 && hang.length) { dang++; tai(hang.shift()).then(function () { dang--; chay(); }); } };
+    var la = function (a) { return a && a.origin === location.origin && a.pathname.indexOf(goc) === 0 && a.pathname !== location.pathname; };
+    var quet = function () {
+      if (document.hidden) return;
+      var cao = innerHeight, co = {}; hang = [];
+      $$('a[href*="/tin/"]').forEach(function (a) {
+        if (!la(a) || co[a.pathname]) return;
+        var r = a.getBoundingClientRect(); if (r.width < 9 || r.bottom < -cao / 2 || r.top > cao * 1.5 || r.right < 0 || r.left > innerWidth) return;
+        co[a.pathname] = 1; hang.push(a.pathname);
+      });
+      // khách xem lâu: tệp kiểu dáng sắp hết hạn nhớ thì lấy lại trước
+      if (Date.now() - lucTai > 48e4) { lucTai = Date.now(); $$('link[rel=stylesheet][href*="/assets/"],script[src*="/assets/"]').forEach(function (e) { fetch(e.href || e.src, { priority: 'low' }).catch(function () {}); }); }
+      chay();
+    };
+    var henQuet = function (ms) { if (it) return; clearTimeout(hen); hen = setTimeout(quet, ms); };
+    if (document.readyState === 'complete') henQuet(500); else addEventListener('load', function () { henQuet(500); });
+    addEventListener('scroll', function () { henQuet(250); }, { passive: true });
+    addEventListener('pointerup', function () { henQuet(600); }, { passive: true });
+    addEventListener('pageshow', function (e) { $$('.dang-mo').forEach(function (o) { o.classList.remove('dang-mo'); }); if (e.persisted) henQuet(500); });
+    ['touchstart', 'mousedown', 'mouseover'].forEach(function (s) {
+      document.addEventListener(s, function (e) { var a = e.target.closest && e.target.closest('a[href]'); if (la(a)) tai(a.pathname, true); }, { passive: true });
+    });
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!la(a) || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+      (a.closest('.card') || a).classList.add('dang-mo');
+    });
+  })();
   if (!M || !SITE.sheetUrl || !(list || SITE.ma || ncSan || (o404 && maLink))) return;
   // link cũ sai tên nhưng căn đã có trang riêng: chuyển sang ngay, khỏi chờ bảng hàng
   if (o404 && maLink) fetch(SITE.base + 'can.json').then(function (r) { return r.json(); }).then(function (m) { var g = m[maLink.toUpperCase()]; if (g && location.pathname.indexOf('/tin/' + g + '/') < 0) location.replace(SITE.base + 'tin/' + g + '/'); }).catch(function () { /* thì chờ bảng hàng */ });

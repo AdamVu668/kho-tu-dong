@@ -12,7 +12,8 @@
 <meta name="theme-color" content="#0C2F2D">
 <title>ĐĂNG TIN</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="chuan.js" as="script">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   color-scheme:light;
@@ -341,6 +342,7 @@ body:has(#lockView:not([hidden])) header{display:none}
   </div>
 
   <div id="appView" hidden>
+    <div class="card" id="matMang" role="status" hidden><p style="margin:0 0 10px"></p><button class="btn" type="button">Thử lại</button></div>
     <form class="card lk" id="tkBox" hidden>
       <h3 id="tkTen">Tạo đăng nhập bằng số điện thoại</h3>
       <p class="hint" id="tkGoi">Tạo 1 lần. Sau đó mở trang này bằng số điện thoại và mật khẩu. Mã PIN vẫn dùng được khi cần.</p>
@@ -507,6 +509,7 @@ body:has(#lockView:not([hidden])) header{display:none}
   <div class="msg" id="msg" role="status"></div>
 </div></div>
 
+<script>/* máy đã đăng nhập: hiện trang ngay, không chờ (27/12) */ try{ if(localStorage.getItem("hh_phien") || /(?:^|; )hh_phien=[^;]/.test(document.cookie)){ document.getElementById("lockView").hidden = true; document.getElementById("appView").hidden = document.getElementById("bar").hidden = false; } }catch(e){}</script>
 <script>addEventListener("error", function(e){ if(e.message && !window.DA_CHAY){ var m = document.getElementById("lockMsg"); if(m) m.textContent = "Trình duyệt này quá cũ nên trang không chạy được. Cập nhật iOS / Android, hoặc mở bằng Chrome mới."; } });</script>
 <script id="vb">
 /* ===== VIẾT BÀI TỰ ĐỘNG (dùng chung cho máy lấy hàng kho và app Đăng tin) =====
@@ -805,8 +808,12 @@ if(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !store.get("hh
 const saved = store.get("hh_pin"), phienCu = store.get("hh_phien") || ck.get(); if(phienCu){ nhoPhien(phienCu); store.set("hh_tk","1"); } $("#vSdt").value = store.get("hh_sdt")||"";
 const loiMo = t => { hienLk("vao"); baoLk(t); $("#lkLai").hidden = false; };   // mạng hỏng khi đang tự mở: giữ đăng nhập, cho bấm thử lại
 const moLai = () => { PHIEN = phienCu; hienLk("cho"); gap(api({action:"check"})).then(j=>{ if(j.ok){ $("#tkMo").hidden = false; baoLk(""); vaoTrang(); } else if(!j.hetPhien) loiMo(j.error); }).catch(e=>loiMo(loiMang(e))); };
+// ⚡ đã đăng nhập thì vào thẳng (người dùng báo 27/12), Google kiểm phiên ở phía sau. Trang chỉ là khung trống: mọi dữ liệu vẫn phải có phiên đúng mới lấy được;
+// phiên hết hạn thì api() đưa về màn đăng nhập. Mất mạng thì vẫn ở lại trang
+const kiemNgam = () => { $("#matMang").hidden = true; return gap(api({action:"check"})).then(j => { if(!j.ok && !j.hetPhien) throw new Error(j.error); }).catch(e => { if(!PHIEN) return; $("#matMang p").textContent = loiMang(e); $("#matMang").hidden = false; }); };
+const vaoThang = () => { PHIEN = phienCu; $("#tkMo").hidden = false; vaoTrang(); kiemNgam(); }; $("#matMang button").onclick = kiemNgam;
 $("#lkLai").onclick = moLai; hienLk("vao"); window.DA_CHAY = true;
-if(phienCu) moLai();
+if(phienCu){ $("#lockView").hidden = true; $("#appView").hidden = $("#bar").hidden = false; setTimeout(vaoThang, 0); }
 else if(store.get("hh_tk")) hienLk("vao");
 else { if(saved){ $("#pin").value = saved; hienLk("pin"); unlock(saved); } goi({action:"tkCo"}).then(t=>{ if(!t.ok || PHIEN) return; if(t.co) store.del("hh_pin"); else if(!saved && !$("#vSdt").value && !$("#vMk").value) hienLk("pin"); }).catch(()=>{}); }
 

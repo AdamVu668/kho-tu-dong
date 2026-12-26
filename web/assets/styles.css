@@ -519,3 +519,4 @@ html[lang] .card .gap-anh { position: absolute; padding: 8px 12px; transform-ori
 html[lang] .card .gap::before { content: ""; position: absolute; z-index: -2; left: 50%; top: 50%; width: max(130%, 60px); aspect-ratio: 1; background: conic-gradient(#ffd873 0 12%, #fff 22%, #ffd873 32% 40%, #ff7a2f 50%, #ffd873 60% 64%, #fff 72%, #ffd873 82%); transform: translate(-50%, -50%); animation: the-xoay 2s linear infinite; }
 html[lang] .card .gap::after { content: ""; position: absolute; z-index: -1; inset: 2px; border-radius: 999px; background: var(--do-nen, #d0021b); }
 @media (prefers-reduced-motion: reduce) { html[lang] .card .gap, html[lang] .card .gap::before { animation: none; } }
+.dang-mo{opacity:.72;transition:opacity .12s .12s}

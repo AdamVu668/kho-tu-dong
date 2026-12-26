@@ -915,6 +915,7 @@ const chay = async () => {
       } else for (const b of goc.slice(0, ANH_GUI)) { try { anh.push({ data: 'data:image/jpeg;base64,' + (await xuLyAnh(b, cfg.sang !== false)).toString('base64'), chon: false, nhan: 'Chưa kiểm' }); } catch (e) { console.log('  bỏ 1 ảnh:', e.message); } }
       if (DRY) anh.forEach((a, n) => fs.writeFileSync(path.join('thu-nghiem', `${x.id}-${String(n + 1).padStart(2, '0')}-${a.chon ? 'CHON' : 'khac'}-${a.nhan.replace(/[^\p{L}\d]+/gu, '_')}.jpg`), Buffer.from(a.data.split(',')[1], 'base64')));
       x.aiLoc = !!nhan;
+      if (x.cat === 'chungcu') { const k = CHUAN.tenToa.web(CHUAN.tenToa.tach(x.goc, x.noiDungGoc)); if (k) { x.t = k; console.log('  Tên toà: ' + k); } else console.log('  ⚠ Chưa đọc được tên toà từ dòng kho'); }   // "Căn hộ Tòa B - 283 Khương Trung" (24/12); bài kho nói thuộc khu đô thị nào thì ghi cả khu (27/12)
       // ⚠ căn cần xem lại: bật Tự động đăng cũng không tự lên web, nằm ở Duyệt kho chờ người dùng
       const canXem = CHUAN.canXem({ cat: x.cat, d: x.d, area: x.area, front: (x.info || {}).front || x.front, goc: x.goc, giaKho: x.giaKho, legal: x.legal, st: x.st, goc2: x.noiDungGoc, doi: doiTheoBai, qh: CHUAN.nhacQH(x.noiDungGoc), soAnh: nhanh ? 3 : anh.length, nhan: nhan ? anh.map(a => a.nhan) : [] },
         { loai: x.type, tang: x.floors, gia: x.price, ten: x.t, anh: nhanh ? 3 : anh.filter(a => a.chon).length, chua: nhan ? 0 : anh.length });      // đăng nhanh: web tự bù 3 ảnh phố, thiếu ảnh không tính là cần xem lại
@@ -922,7 +923,6 @@ const chay = async () => {
       if (nhanh) x.bai = await soanBai(x, true);
       x.giu = canXem.length ? 1 : 0; if (x.giu) console.log(`  ⚠ Cần xem lại: ${canXem.length} mục`);
       if (x.giu && cfg.mode === 'auto' && !cfg.coGiu) { console.log('  Đang Tự động đăng mà Google Apps Script chưa biết giữ căn lại: CHƯA gửi căn này.'); continue; }
-      if (x.cat === 'chungcu') { const k = CHUAN.tenToa.web(CHUAN.tenToa.tach(x.goc)); if (k) { x.t = k; console.log('  Tên toà: ' + k); } else console.log('  ⚠ Chưa đọc được tên toà từ dòng kho'); }   // "Căn hộ Tòa B - 283 Khương Trung" (24/12)
       x.t = CHUAN.gonTen(x.t);   // tiêu đề tối đa 99 ký tự (người dùng chốt 24/12)
       const { anh: _, anhTat: _t, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }

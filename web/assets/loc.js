@@ -560,7 +560,7 @@
     ten = ten.replace(/\s*[.–,-]+\s*$/, '').replace(new RegExp('(?:\\s*[,–-]\\s*|\\s+)(?:quận\\s+)?(?:' + QUAN + ')$', 'iu'), (m, i, t) => /^\s*[,–-]/.test(m) || /\p{Lu}\p{L}*\s+\p{Lu}/u.test(t.slice(0, i)) ? '' : m).replace(/\s*[,–-]?\s*(?:thành phố |tp\.? )?Hà Nội$/iu, '').trim();
     const phoTS = () => { const m = /^[\d.+\-\/A-Z\s]*?\s*(\p{Lu}\p{L}*(?:\s+(?:\p{Lu}\p{L}*|\d{1,2}(?=\s+\p{Lu}?\d)))*)\s+\d/u.exec(String(b.thongSo || '').normalize('NFC').replace(/^\S+\s+/, 'x ').replace(/^x /, '')); return m ? m[1] : ''; };
     if (/^(?:căn hộ (?:chung cư|tập thể)|nhà riêng|nhà mặt phố|nhà ngõ ô tô|nhà|tòa|toà|đất|toà CCMN)$/iu.test(ten)) { const p = b.nhan && /\p{Lu}/u.test(b.nhan) ? b.nhan.replace(/^(?:đường|phố)\s+/iu, '').split(',')[0] : phoTS(); if (p) ten += ' ' + p; }
-    const toa = cc && F.TenToa ? F.TenToa.tim(ma, b.thongSo) : null; if (toa) ten = (/officetel/iu.test(ca) ? 'officetel' : 'căn hộ') + ' chung cư ' + F.TenToa.app(toa);
+    const toa = cc && F.TenToa ? F.TenToa.tim(ma, b.thongSo, ca) : null; if (toa) ten = (/officetel/iu.test(ca) ? 'officetel' : 'căn hộ') + ' chung cư ' + F.TenToa.app(toa);
     if (tt) { ten = LB.boTenKhu(ten, true) || ten; if (!/tập thể/iu.test(ten)) ten = 'căn hộ tập thể ' + ten.replace(/^(?:nhà cấp 4|nhà riêng|căn hộ|nhà)\s+(?:phố\s+)?/iu, ''); const k = F.TenToa && F.TenToa.PHO[(/([A-Z]+\d+)$/.exec(ma) || [])[1]]; if (k) ten = 'căn hộ tập thể ' + k; } if (!cc && !tt) { ten = LB.theoNgo(ten, ca).replace(/^nhà riêng(?= )/iu, 'nhà'); ten = LB.loGocTen(LB.loGocTen('Bán ' + ten, tho || chuBai), chuBai).replace(/^Bán\s+/iu, ''); }
     if (ten === ten.toUpperCase()) ten = ten.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, c) => a + c.toUpperCase()); ten = ten.replace(/^(?:Căn Hộ|Nhà|Tòa|Toà|Đất|Căn hộ|Lô)(?: Chung Cư| Tập Thể| Riêng| Mặt Phố)?(?: Mini)?/u, m => m.toLowerCase()).replace(/^(căn hộ tập thể|căn hộ chung cư|nhà|đất) phố /iu, '$1 ');
     ten = F.TenPho ? F.TenPho.sua(ten) : ten; if (cc && F.TenToa) ten = F.TenToa.phay(LB.suaChinhTa(ten)).replace(/\s+[–-]\s+(?!Kim Lũ)/gu, ', ');
@@ -571,6 +571,7 @@
     if (!dt && !gia) return '';
     ten = KN.hien(ten, b.ro); const ghep = (ph) => ['Bán ' + ten, dt && 'DT ' + dt + 'm2', tang && tang + ' tầng', ph, gia && 'giá ' + gia].filter(Boolean).join(', ');
     let t = ghep([p.ngu && p.ngu + ' ngủ', p.vs && p.vs + ' vệ sinh'].filter(Boolean).join(' ')); if (t.length > MAX) t = ghep([p.ngu && p.ngu + 'PN', p.vs && p.vs + 'VS'].filter(Boolean).join(' '));
+    while (cc && t.length > MAX && (/^căn hộ chung cư (?:Tòa|Tháp|Sảnh|Park|Nhà) /u.test(ten) ? 3 : 2) <= ten.split(', ').length) { ten = ten.replace(/,\s*[^,]*$/, ''); t = ghep([p.ngu && p.ngu + 'PN', p.vs && p.vs + 'VS'].filter(Boolean).join(' ')); }
     return t.length > MAX ? gonTieuDe(t) : t;
   }
   const chuTron = (t) => String(t || '').normalize('NFC').toLowerCase().replace(/[^\p{L}]/gu, '');
@@ -587,34 +588,52 @@
 
 (function (g) {
   const BANG = {
-    NTLCC7480: 'Tòa P2|Mỹ Đình Pearl, Châu Văn Liêm', CGCC1747: 'Tòa V4|Home City, 177 Trung Kính', CGCC7168: 'Tòa B6A|Nam Trung Yên', THCC4136: '|Oriental Westlake, 174 Lạc Long Quân',
+    HMCC5083: 'Park 3|Times City', BDCC4787: 'Tòa M1|Vinhomes Metropolis, Liễu Giai', HMCC1201: 'Tòa CT12C|KĐT Kim Văn Kim Lũ', BTLCC8431: 'Tòa N03-T3|KĐT Ngoại Giao Đoàn, Hoàng Minh Thảo', CGCC5390: '|KĐT Nghĩa Đô, ngõ 106 Hoàng Quốc Việt', CGCC8291: 'Tòa N06|KĐT Dịch Vọng, Trần Đăng Ninh', CGCC5157: 'Tòa N07|KĐT Dịch Vọng, Trần Đăng Ninh', CGCC6515: 'Tòa N06|KĐT Dịch Vọng, Trần Quý Kiên', TXCC1832: 'Tòa R4|Royal City, Nguyễn Trãi', CGCC5626: 'Tòa CT4-5|KĐT Yên Hòa, số 6 Dương Đình Nghệ', HDCC8680: 'Tòa CT5A|KĐT Văn Khê, Tố Hữu', HDCC9988: '|Hemisco, KĐT Xa La',
+    NTLCC7480: 'Tòa P2|Mỹ Đình Pearl, Châu Văn Liêm', CGCC1747: 'Tòa V4|Home City, 177 Trung Kính', CGCC7168: 'Tòa B6A|KĐT Nam Trung Yên', THCC4136: '|Oriental Westlake, 174 Lạc Long Quân',
     HDCC9570: 'Tòa CT3|The Pride, Tố Hữu', TXCC5798: 'Tòa N5D|Hoàng Đạo Thúy', HDCC5259: 'Tháp A|New Skyline, Văn Quán', TXCC9897: '|Thống Nhất Complex, 82 Nguyễn Tuân',
     HBTCC6837: 'Tòa D|Imperia Sky Garden, 423 Minh Khai', TXCC6636: 'Tòa 17T1|Hapulico, Vũ Trọng Phụng', NTLCC1867: 'Tòa C|Lê Đức Thọ', THCC6305: 'Tháp NH2|Kosmo, Xuân La',
     TXCC6671: 'Tòa R4A|Royal City, Nguyễn Trãi', HBTCC5671: 'Tòa A|Hinode, 201 Minh Khai', HDCC3485: 'Tòa CT2|Khu nhà ở Bộ Tư lệnh Thủ đô, Quyết Thắng', CGCC2311: 'Tòa S2|Vinhomes Skylake, Phạm Hùng',
     NTLCC9964: 'Tòa C|789 Mỹ Đình', HMCC6560: 'Tòa B2|Sky Central, 176 Định Công', NTLCC7804: '|36 Nguyễn Hoàng', NTLCC3483: 'Tòa E|Trịnh Văn Bô',
-    BTLCC7840: 'Tòa HHA|Nhà ở cán bộ chiến sỹ Bộ Công an, Phạm Văn Đồng', HMCC8148: 'Tòa Nơ 5|Linh Đàm', LBCC7001: 'Tòa CT2A|Thạch Bàn', BTLCC2702: 'Tòa CT2B|KĐT Nghĩa Đô, 106 Hoàng Quốc Việt',
-    THCC3222: 'Tòa R3|Sunshine Riverside, Võ Chí Công', TXCC3767: 'Tòa Summer 2|Nguyễn Tuân', HMCC5724: 'Tòa Nam|Rice City, Bùi Quốc Khái', TXCC8984: 'Tòa G4|Five Star, Kim Giang',
+    BTLCC7840: 'Tòa HHA|Nhà ở cán bộ chiến sỹ Bộ Công an, Phạm Văn Đồng', HMCC8148: 'Tòa Nơ 5|KĐT Linh Đàm', LBCC7001: 'Tòa CT2A|KĐT Thạch Bàn', BTLCC2702: 'Tòa CT2B|KĐT Nghĩa Đô, 106 Hoàng Quốc Việt',
+    THCC3222: 'Tòa R3|Sunshine Riverside, Võ Chí Công', TXCC3767: 'Tòa Summer 2|Goldseason, 47 Nguyễn Tuân', HMCC5724: 'Tòa Nam|Rice City, Bùi Quốc Khái', TXCC8984: 'Tòa G4|Five Star, Kim Giang',
     NTLCC8746: '|FLC Complex, 36 Phạm Hùng', NTLCC9191: '|An Lạc, Lưu Hữu Phước', HBTCC5107: 'Sảnh B|Imperia Sky Garden, 423 Minh Khai', NTLCC9123: 'Tòa CT2A|KĐT Mỹ Đình 2, Lưu Hữu Phước',
-    HDCC4462: '|Bình Vượng, 200 Quang Trung', HDCC7615: 'Tòa CT2|HPC Landmark 105, Tố Hữu', HDCC8709: '|Xa La, Phúc La', CGCC8207: 'Nhà A|Trần Bình', CGCC7082: 'Tòa NO04B1|KĐT Dịch Vọng, Thành Thái',
+    HDCC4462: '|Bình Vượng, 200 Quang Trung', HDCC7615: 'Tòa CT2|HPC Landmark 105, Tố Hữu', HDCC8709: '|KĐT Xa La, Phúc La', CGCC8207: 'Nhà A|Trần Bình', CGCC7082: 'Tòa NO04B1|KĐT Dịch Vọng, Thành Thái',
     CGCC7158: 'Tòa A|Thăng Long Number One, Khuất Duy Tiến', HDCC3196: 'Tháp B|Thiên Niên Kỷ, 4 Quang Trung', TXCC5111: 'Tòa B|283 Khương Trung', NTLCC7696: 'Tòa D|Báo Nhân Dân, Trịnh Văn Bô',
     THCC2545: 'Tòa CT13B|Ciputra, Lạc Long Quân', TXCC6459: 'Tòa C|Imperia Garden, 203 Nguyễn Huy Tưởng', HDCC3179: '|Sông Đà, 131 Trần Phú', CGCC5055: 'Tòa S1|Vinhomes Skylake, Phạm Hùng',
-    HDCC8974: 'Tòa CT7G|KĐT Dương Nội, Nguyễn Văn Trác', HDCC6297: 'Tòa 3|Hưng Thịnh, KĐT Kiến Hưng, Phúc La', BTLCC3898: 'Tòa Ruby 2|Hồ Tùng Mậu', DDCC5049: '|187 Nguyễn Lương Bằng',
+    HDCC8974: 'Tòa CT7G|KĐT Dương Nội, Nguyễn Văn Trác', HDCC6297: 'Tòa 3|Hưng Thịnh, KĐT Kiến Hưng, Phúc La', BTLCC3898: 'Tòa Ruby 2|Goldmark City, 136 Hồ Tùng Mậu', DDCC5049: '|187 Nguyễn Lương Bằng',
     HDCC9371: 'Tòa CT01|Viện 103, Nguyễn Khuyến', LBCC8953: 'Tòa H5|Hope Residences, Nguyễn Lam', CGCC5940: 'Tòa 34T|Yên Hòa Condominium, Hoàng Đạo Thúy', THCC3469: 'Tòa T1|Heritage West Lake, Lạc Long Quân',
-    HDCC7048: 'Tòa CT1|ICID Complex, Lê Trọng Tấn', HBTCC9432: 'Tòa A|Hinode, 201 Minh Khai', BTLCC3794: 'Tòa OCT5B|Phạm Văn Đồng', HDCC9376: 'Tòa E|Mulberry Lane, Mỗ Lao',
-    BTLCC3165: 'Tòa N03-T8|Ngoại Giao Đoàn, Nguyễn Xuân Khoát', BTLCC5930: 'Tòa NOVO|Kosmo Tây Hồ, 161 Xuân La', TXCC8425: '|Pandora, 53 Triều Khúc', CGCC2259: 'Tòa B|Thăng Long Number One, Khuất Duy Tiến',
-    DDCC1477: '|ROX Center, 90 Đường Láng', DDCC1988: '|90 Đường Láng', DDCC1742: '|Meco Complex, 102 Trường Chinh', DDCC8700: '|Meco Complex, 102 Trường Chinh', DDCC3467: 'Tòa N01|84 Chùa Láng',
+    HDCC7048: 'Tòa CT1|ICID Complex, Lê Trọng Tấn', HBTCC9432: 'Tòa A|Hinode, 201 Minh Khai', BTLCC3794: 'Tòa OCT5B|KĐT Resco, Phạm Văn Đồng', HDCC9376: 'Tòa E|Mulberry Lane, Mỗ Lao',
+    BTLCC3165: 'Tòa N03-T8|KĐT Ngoại Giao Đoàn, Nguyễn Xuân Khoát', BTLCC5930: 'Tòa NOVO|Kosmo Tây Hồ, 161 Xuân La', TXCC8425: '|Pandora, 53 Triều Khúc', CGCC2259: 'Tòa B|Thăng Long Number One, Khuất Duy Tiến',
+    DDCC1477: '|ROX Center, 90 Đường Láng', DDCC1988: '|ROX Center, 90 Đường Láng', DDCC1742: '|Meco Complex, 102 Trường Chinh', DDCC8700: '|Meco Complex, 102 Trường Chinh', DDCC3467: 'Tòa N01|84 Chùa Láng',
     DDCC5952: '|Vườn Xuân, 71 Nguyễn Chí Thanh', DDCC4300: '|The Gloria, 8 Nguyên Hồng', DDCC4943: '|187 Tây Sơn', DDCC7544: 'Tòa CT2A|34 Hoàng Cầu', DDCC5867: 'Tòa M3-M4|91 Nguyễn Chí Thanh',
     DDCC9760: 'Tòa B|Hà Thành Plaza, Thái Thịnh', DDCC3443: 'Tòa A|M3, 91 Nguyễn Chí Thanh', DDCC9644: '|GP Building, 170 Đê La Thành',
   };
   const PHO = { DDTT4722: 'Lương Định Của' };
   const DUOI = /\s+\d+(?:[.,]\d+)?(?:\/\d+(?:[.,]\d+)?)?\s+(?:T\d+|C4)\s+(?:\d+(?:[.,]\d+)?\s+)?\d+(?:[.,]\d+)?\s*(?:tỷ|tỉ).*$/iu, KHOI = /^(?:CT|OCT|NO|N|S|R|V|B|T|G|H|HH|NH|M|K|A|C|D|E|U|P|L|I)\d{0,2}[A-Z]?\d{0,2}$/;
-  function tach(dong) {
+  const RIENG = /(?<!\p{L})(Park|Ruby|Sapphire|Spring|Summer|Autumn|Winter)\s?(\d{1,2})(?![\d\p{L}])/iu;
+  const hoa = (t) => t[0].toUpperCase() + t.slice(1).toLowerCase();
+  function khuTrongBai(bai) {
+    const m = /(?<!\p{L})(?:thuộc|(?:nằm|tọa lạc|toạ lạc)\s+(?:trong|tại|ở)|trong lõi|căn hộ tại|căn hộ ở)\s+(khu đô thị|kđt|dự án|khu chung cư)(?:\s+mới)?\s+((?:\p{Lu}[\p{L}\d]*)(?:\s+(?:\p{Lu}[\p{L}\d]*|\d{1,2}(?![\d\p{L}])))*)/iu.exec(String(bai || '').normalize('NFC'));
+    if (!m) return ''; const t = (/^(?:\p{Lu}[\p{L}\d]*(?:\s+(?=\p{Lu}|\d)|$)|\d{1,2}(?:\s+(?=\p{Lu})|$))+/u.exec(m[2]) || [''])[0].trim(); return t && t.length <= 30 && !/^(?:Hà Nội|Cao|Trung tâm)/u.test(t) && !QUAN.test(t) ? (/^(?:khu đô thị|kđt)$/iu.test(m[1]) ? 'KĐT ' : '') + t : '';
+  }
+  function tach(dong, bai) {
+    const r = tachDong(dong, bai); if (!r) return null;
+    if (/^(?:Ruby|Sapphire) \d/.test(r.khoi.slice(4)) && /Hồ Tùng Mậu/.test(r.ten) && !/Goldmark/i.test(r.ten)) r.ten = 'Goldmark City, 136 Hồ Tùng Mậu';
+    if (/^(?:Spring|Summer|Autumn|Winter) \d/.test(r.khoi.slice(4)) && /Nguyễn Tuân/.test(r.ten) && !/Gold\s?season/i.test(r.ten)) r.ten = 'Goldseason, 47 Nguyễn Tuân';
+    if (chiCoPho(r.ten)) { const k = khuTrongBai(bai); if (k && !khong(r.ten).includes(khong(k).replace(/^kdt /, ''))) r.ten = k + ', ' + r.ten; }
+    return r;
+  }
+  function tachDong(dong, bai) {
     let s = String(dong || '').normalize('NFC').replace(/\s+/g, ' ').trim(); if (!DUOI.test(s)) return null; s = s.replace(DUOI, '').replace(/toà/g, 'tòa').replace(/Toà/g, 'Tòa').replace(/TOÀ/g, 'TÒA');
+    s = s.replace(/\(\s*\d+(?:[.,/]\d+)*\s*\)/g, ' ').replace(/(?<![\p{L}\d])\p{Lu}\d{2,4}\.\p{Lu}\d{1,3}(?![\p{L}\d])/gu, ' ').replace(/\s+/g, ' ');
     let khoi = ''; const lay = (re, f) => { const m = re.exec(s); if (m && !khoi) { khoi = f(m); s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); } };
     s = s.replace(/khu đô thị(?: mới)?|KĐTM|KĐT mới/giu, 'KĐT').replace(/(?<!\p{L})(?:P|PH)\.?\s?\d{1,2}\p{Lu}\d{1,2}(?![\p{L}\d])/gu, ' ').replace(/(?<!\p{L})(\p{Lu}\d)\.\s*(?=P?\d{3,4})/gu, '$1 ');
+    if (/time'?s?\s*city/iu.test(s)) { const m = /(?<!\p{L})(Park|T)\s?(\d{1,2})(?![\d\p{L}])/iu.exec(s) || /(?<!\p{L})(?:tòa|toà)\s*:?\s*(Park|T)\s?(\d{1,2})(?![\d\p{L}])/iu.exec(String(bai || '').normalize('NFC')); return { khoi: m ? (/^t$/i.test(m[1]) ? 'Tòa T' : 'Park ') + +m[2] : '', ten: 'Times City' }; }
+    if (/royal\s*city/iu.test(s)) { const m = /(?<![\p{L}\d])R(\d)([AB]?)\s?[.-]?\s?(?:\d{4}(?!\d)|(?![\d\p{L}]))/iu.exec(s); return { khoi: m ? 'Tòa R' + m[1] + m[2].toUpperCase() : '', ten: 'Royal City, Nguyễn Trãi' }; }
     s = s.replace(/^(?:căn hộ|phòng|căn|p|ch)\s*(?:cc)?\s*\.?\s*\p{Lu}?\d{3,4}\p{Lu}?\d{0,2}(?=[\s\-–,.]|$)/iu, ' ').replace(/(?<![\p{L}\d])(?:p|ph|phòng|căn)\s*\.?\s*\p{Lu}?\d{3,4}\p{Lu}?\d{0,2}(?![\p{L}\d])/giu, ' ');
+    s = s.replace(/^\s*căn hộ\s+/iu, ' '); lay(new RegExp('(?:tòa\\s+)?' + RIENG.source, 'iu'), m => 'Tòa ' + hoa(m[1]) + ' ' + +m[2]);
     lay(/(?<!\p{L})(tòa|tháp|sảnh|nhà|đơn nguyên)\s+(\p{Lu}{0,3}\d{0,2}\p{Lu}?\d{0,2})(?![\p{L}\d])(?!\s*(?:ở|hỗn))/iu, m => !/^(?:\p{Lu}+[\dA-Z]*|\p{L}|\d[\dA-Z]*)$/u.test(m[2]) || /[À-ỹ]/u.test(m[2]) ? '?' : (/^(?:tháp|sảnh)$/iu.test(m[1]) ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : 'Tòa') + ' ' + m[2].toUpperCase());
-    if (!khoi) { const m = s.replace(/^[\s\-–,.]+/, '').split(/[\s,]+/)[0]; if (/\d/.test(m) && KHOI.test(m)) { khoi = 'Tòa ' + m; s = s.replace(m, ' '); } }
+    s = s.replace(/^[\s\-–,.]*(?:cc|chung cư)\s+(?=(?:CT|OCT|NO|N|HH|B|S|R)\d)/iu, ' '); if (!khoi) { const m = s.replace(/^[\s\-–,.]+/, '').split(/[\s,]+/)[0]; if (/\d/.test(m) && KHOI.test(m)) { khoi = 'Tòa ' + m; s = s.replace(m, ' '); } }
     if (khoi && !khoi.split(' ')[1]) return null;
     let ten = s.replace(/(?<!\p{L})(?:khu\s+)?(?:chung cư|cc|tòa nhà|tòa)(?!\p{L})/giu, ' ').replace(/^[\s\-–,.:]+|[\s\-–,.:]+$/g, '').replace(/\s+[-–]\s+/g, ', ').replace(/\s*,[\s,]*/g, ', ').replace(/\s+/g, ' ').trim();
     ten = ten.replace(/((?:\p{Lu}\p{L}*\s+){1,3}\p{Lu}\p{L}*)\s+\1$/u, '$1').replace(/^số\s+(?=\d)/iu, '');
@@ -622,7 +641,7 @@
     if ((ten.match(/\d{3}/g) || []).length > 1 || /\p{L}\d{3}/u.test(ten)) return null;
     return { khoi, ten };
   }
-  function tim(ma, dong) { const k = (/([A-Z]{2,5}\d{3,5})$/.exec(String(ma || '')) || [])[1], v = BANG[k]; if (v) { const [khoi, ten] = v.split('|'); return { khoi, ten }; } return tach(dong); }
+  function tim(ma, dong, bai) { const k = (/([A-Z]{2,5}\d{3,5})$/.exec(String(ma || '')) || [])[1], v = BANG[k]; if (v) { const [khoi, ten] = v.split('|'); return { khoi, ten }; } return tach(dong, bai); }
   const PHOS = () => typeof module === 'object' && module.exports ? require('./ten-pho.js') : g.TenPho;
   const KHU = ['nam trung yên', 'mỗ lao', 'trung hòa', 'nhân chính', 'pháp vân'], LIEN = /(?:Kim Văn[ -]*Kim Lũ|789 Mỹ Đình|Kosmo Tây Hồ|Heritage West Lake|Royal City|Times City)$/u, QUAN = /^(?:Ba Đình|Hoàn Kiếm|Hai Bà Trưng|Đống Đa|Tây Hồ|Cầu Giấy|Thanh Xuân|Hoàng Mai|Long Biên|Nam Từ Liêm|Bắc Từ Liêm|Hà Đông|Thanh Trì|Gia Lâm|Đông Anh)$/u;
   const khong = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -647,9 +666,11 @@
     return m[1] + v.join(', ');
   }
   const thuanDiaChi = (ten) => !/,/.test(ten) && ten !== '789 Mỹ Đình' && (/^\d+[A-Z]?\s/.test(ten) || PHOS().co(ten) || KHU.includes(ten.toLowerCase()));
+  const chiCoPho = (ten) => { const t = String(ten || '').replace(/^(?:ngõ|ngách|hẻm|đường|phố)\s+(?:[\d/.]+\s+)?/iu, '').trim(); return !/[,\d]/.test(t) && (PHOS().co(t) || KHU.includes(t.toLowerCase())); };
+  const thieu = (t) => { const m = /^(?:bán\s+)?căn hộ(?:\s+chung cư)?\s*(.*)$/iu.exec(String(t || '').normalize('NFC').trim()); return m && (!m[1] || chiCoPho(m[1])) ? 'toa-khu' : ''; };
   const web = (t) => t ? 'Căn hộ ' + (t.khoi ? t.khoi + (thuanDiaChi(t.ten) ? ', ' : ' - ') : '') + t.ten : '';
-  const app = (t) => t ? (t.khoi && !/[\d,]/.test(t.ten) ? t.khoi + ', ' : '') + t.ten : '';
-  const api = { BANG, PHO, tach, tim, web, app, phay };
+  const app = (t) => t ? (t.khoi ? t.khoi + ', ' : '') + t.ten : '';
+  const api = { BANG, PHO, tach, tim, web, app, phay, thieu, khuTrongBai };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.TenToa = api;
 })(typeof window === 'object' ? window : globalThis);
 (() => {
