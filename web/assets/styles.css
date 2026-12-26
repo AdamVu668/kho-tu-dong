@@ -79,8 +79,8 @@ h3 { font-size: 1.08rem; }
 .card { background: var(--card); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; transition: transform .15s; }
 .card:hover { transform: translateY(-2px); }
 /* ảnh nằm trong khung bằng vị trí tuyệt đối: iPhone, Android đời cũ tính chiều cao theo % khác nhau nên từng bị đẩy lệch, che mất ảnh. Máy không có aspect-ratio thì dùng ::before */
-.card-img { position: relative; display: block; overflow: hidden; } .card-img::before { content: ""; display: block; padding-top: 75%; }
-.card-img img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }   /* ảnh thẻ lấp đầy ô, ảnh dọc cắt bớt trên dưới, không nền mờ (người dùng dặn 26/12); trong bài vẫn hiện trọn ảnh */
+.card-img { position: relative; display: block; overflow: hidden; } .card-img::before { content: ""; display: block; padding-top: 66.667%; }
+.card-img img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }   /* ảnh thẻ lấp đầy ô, ảnh dọc cắt bớt trên dưới, không nền mờ (người dùng dặn 26/12); trong bài cũng vậy, chỉ xem cả màn hình mới hiện trọn */
 .tag { position: absolute; top: 10px; left: 10px; background: #9a4fd6; color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1.3; padding: 3px 8px; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
 .card-body h3 { margin-bottom: 4px; }
@@ -180,13 +180,13 @@ h3 { font-size: 1.08rem; }
 /* ⓘ chú thích ảnh minh họa, nguồn ảnh: ẩn sẵn cho đỡ chiếm chỗ, bấm nút mới hiện (người dùng nhờ 25/12) */
 .g-tin { position: absolute; z-index: 2; left: 4px; bottom: 2px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; } .g-tin::before { content: "i"; display: grid; place-items: center; width: 28px; height: 28px; margin: auto; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font: italic 700 1rem/1 Georgia, serif; } .anh-tin { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; background: var(--card); box-shadow: 0 -8px 24px rgba(0,0,0,.25); } .anh-tin[hidden], .toan .anh-tin, .toan .g-tin { display: none; } .anh-tin:not(:last-child) { bottom: 84px; } .anh-tin p { padding-right: 44px; } .anh-tin button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; color: #555; font-size: 1.05rem; cursor: pointer; }
 .nguon-anh { margin: 0; padding: 0 12px 8px; background: var(--card); width: 100%; font-size: .78rem; line-height: 1.4; color: #6f6f6f; } .nguon-anh a { color: inherit; } .mh-note { margin: 0; padding: 8px 12px; background: var(--card); width: 100%; font-size: .86rem; color: #555; }
-/* mọi ảnh trong bài cùng một khung; ảnh dọc, ảnh ngang đều hiện trọn, không kéo giãn, hai bên là chính ảnh đó làm mờ */
-.khung { position: relative; width: 100%; height: 560px; overflow: hidden; background: #1c2526; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: zoom-in; } .khung:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.o-anh { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; will-change: transform; } .o-anh .nen { position: absolute; top: -30px; left: -30px; width: calc(100% + 60px); max-width: none; height: calc(100% + 60px); object-fit: cover; filter: blur(18px) brightness(.72); }
-.o-anh .g-main { position: absolute; top: 0; left: 0; max-width: none; width: 100%; height: 100%; object-fit: contain; } .o-anh img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+/* mọi ảnh trong bài cùng một khung NGANG, ảnh lấp đầy, ảnh dọc cắt bớt trên dưới, không dải mờ hai bên (người dùng dặn 26/12, theo hoanghiep.netlify.app); chạm vào xem cả màn hình thì hiện trọn. .nen là ảnh nhỏ lót sẵn trong lúc chờ ảnh nét */
+.khung::before { content: ""; display: block; padding-top: 66.667%; } .khung { position: relative; width: 100%; overflow: hidden; background: #1c2526; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: zoom-in; } .khung:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.o-anh { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; will-change: transform; } .o-anh .nen { position: absolute; top: 0; left: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; }
+.o-anh .g-main { position: absolute; top: 0; left: 0; max-width: none; width: 100%; height: 100%; object-fit: cover; } .toan .o-anh .g-main { object-fit: contain; } .toan .khung::before { display: none; } .o-anh img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .g-di, .g-dong { position: absolute; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; font-family: inherit; font-size: 1.9rem; line-height: 1; padding: 0 0 4px; cursor: pointer; } .g-di { top: calc(50% - 22px); left: 12px; } .g-di.sau { left: auto; right: 12px; } .g-dong { display: none; top: 12px; right: 12px; font-size: 1.1rem; padding: 0; }
 .g-so { position: absolute; z-index: 2; right: 12px; bottom: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: .85rem; padding: 3px 10px; border-radius: 999px; }
-.gallery.toan.toan { position: fixed; top: 0; right: 0; bottom: 0; left: 0; margin: 0; z-index: 60; border-radius: 0; background: #000; display: flex; flex-direction: column; } .toan .khung { flex: 1; height: auto; background: #000; cursor: default; } .toan .o-anh .nen, .toan .mh-note, .toan .nguon-anh { display: none; } .toan .g-dong { display: block; } .toan .thumbs { background: #000; } html.khoa { overflow: hidden; }
+.gallery.toan.toan { align-self: stretch; position: fixed; top: 0; right: 0; bottom: 0; left: 0; margin: 0; z-index: 60; border-radius: 0; background: #000; display: flex; flex-direction: column; } .toan .khung { flex: 1; height: auto; background: #000; cursor: default; } .toan .o-anh .nen, .toan .mh-note, .toan .nguon-anh { display: none; } .toan .g-dong { display: block; } .toan .thumbs { background: #000; } html.khoa { overflow: hidden; }
 /* ✕ góc phải ảnh: thoát bài, về đúng chỗ đang xem; xem ảnh cả màn hình thì nhường chỗ nút đóng ảnh (người dùng nhờ 25/12) */
 .crumb[hidden] { display: none; }
 .g-lui { position: absolute; z-index: 4; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-family: inherit; font-size: 1.15rem; font-weight: 600; line-height: 1; cursor: pointer; }
@@ -314,7 +314,7 @@ a, button, select, input { touch-action: manipulation; } .khung button { touch-a
 @media (max-width: 960px) { .hero-gon { padding: 18px 0 16px; } .hero-gon .o-loai { margin: 0; } .hero-gon .hero-sub { display: none; } .hero-gon h1 { font-size: clamp(.92rem, 4.35vw, 1.3rem); margin: 0 0 10px; } [data-trang-chu]:not(.mo-loc) .filters { display: none; } [data-trang-chu] > .dau-ds { grid-column: 1; grid-row: 1; font-size: clamp(.92rem, 4.2vw, 1.1rem); } .list-layout[data-trang-chu] > .nut-loc { grid-column: 2; grid-row: 1; } }
 @media (max-width: 960px) {
   .so-trang { margin-right: 66px; } .noi { display: grid; gap: 12px; position: fixed; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 30; } .float-call { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 1.5rem; box-shadow: 0 6px 18px rgba(0,0,0,.25); text-decoration: none; } .float-call.noi-zalo { background: var(--xanh); font-size: .95rem; font-weight: 800; }
-  .khung { height: min(100vw, 62vh); } .gallery { margin-inline: -16px; border-radius: 0; } .toan .g-di { display: none; } .foot { padding-bottom: 150px; }
+  .khung::before { padding-top: 60%; } .gallery { margin-inline: -16px; border-radius: 0; } .toan .g-di { display: none; } .foot { padding-bottom: 150px; }
 }
 @media (max-width: 560px) {   /* 3 hàng, mỗi hàng 3 nút (người dùng chốt 25/12) */
   .loc-con:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .loc-con button { min-height: 44px; padding: 4px 3px; border-radius: 12px; font-size: clamp(.72rem, 3.35vw, .86rem); line-height: 1.2; white-space: normal; }
@@ -500,3 +500,12 @@ html[lang] .top-in .logo { align-items: center; line-height: 1; } html[lang] .to
 /* mỗi thẻ tự lo phần mình: đổi một căn không bắt máy tính lại cả trang */
 [data-grid] .card { contain: layout style; }
 a, button { -webkit-tap-highlight-color: transparent; }
+/* điện thoại: ảnh trong bài tỉ lệ 4:3 */
+@media (max-width: 560px) { .khung::before { padding-top: 75%; } }
+/* máy tính: ảnh nằm cột trái, khung liên hệ cạnh bên từ trên cùng, để ảnh không bị kéo dẹt */
+@media (min-width: 961px) {
+  .detail { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 32px; }
+  .detail > .gallery { grid-column: 1; grid-row: 1; align-self: start; } .detail > .detail-grid { display: contents; }
+  .detail-grid > div { grid-column: 1; grid-row: 2; min-width: 0; margin-top: 24px; } .detail-grid > .side { grid-column: 2; grid-row: 1 / span 2; }
+  .detail > .sec { grid-column: 1 / -1; min-width: 0; }
+}
