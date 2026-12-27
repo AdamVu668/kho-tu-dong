@@ -123,16 +123,18 @@ async function moKho() {
     console.log(`  Kho đang mở ở thiết bị khác, chờ ${CHO_BAN[lan] / 60e3} phút rồi vào lại (lần ${lan + 1}/${CHO_BAN.length}).`); await sleep(CHO_BAN[lan]); } }; let k = await lamLai('Kho', noi, e => !e.tuChoi);
   return { call: (...a) => lamLai('Kho', async lan => { if (lan) { try { k.close(); } catch (e) {} k = await noi(); } return k.call(...a); }, e => !e.tuChoi), close: () => k.close() };
 }
-const search = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
+const trangKho = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
   title: '', branch_id: 1, depart_id: 0, user_id: 0, city: 0, districts: [], streets: [], max_price: '', min_price: '', price_ranges: [],
   project: '', property_features: [], property_type: '', sale_status: '', status: 1, sort, page, limit: MOI_TRANG
-}).then(r => (r && r.data && r.data.list) || []);
+}).then(r => ({ list: (r && r.data && r.data.list) || [], tong: +((r && r.data && r.data.total) || 0) }));
+const search = (...a) => trangKho(...a).then(r => r.list);
 
 /* ---------- Ngày đăng của bài trên kho ("30/11/2026 15:48:24") ---------- */
 const ngayCua = d => { const m = String(d.created_date || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
 /* ---------- AI lọc ảnh: bỏ ảnh mặt tiền nhà, số nhà, ảnh có người ---------- */
 const DON = require('./sua-anh-kho.js');   // dọn ảnh nhà cũ, bừa bộn
+const NB = require('./nhan-ban.js');   // file Trang tính riêng: bản sao bảng kho
 const CHUAN = require('./chuan.js');   // luật soạn bài theo phân khúc + luật lọc ảnh, dùng chung với trang Đăng tin
 let ai = null;
 const tokenDung = { vao: 0, ra: 0 };
@@ -819,6 +821,8 @@ const chay = async () => {
       if (p >= 2 && (!cfg.lastSync || (cu && cu < moc))) break;
     }
     console.log(`Tin có cập nhật gần đây: ${capNhat.length} tin.`);
+    // bản sao kho lỗi thì chỉ báo, không làm hỏng việc lấy căn lên web
+    if (!DRY && !CAN_CU) try { await NB.theoLuot(sheet, all.concat(capNhat)); } catch (e) { console.log('Bản sao kho lỗi, lượt sau ghi tiếp:', e.message); }
     const dong = l => l.map(parse).filter(Boolean).filter(x => !cfg.districts || !cfg.districts.length || cfg.districts.includes(x.d));
     const daDoc = [];
     const dongBo = async list => {
