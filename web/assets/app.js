@@ -703,6 +703,12 @@
     canhLui = new IntersectionObserver(function (v) { n.classList.toggle('hien', !v[v.length - 1].isIntersecting); }, { rootMargin: '-60px 0px 0px' }); canhLui.observe(x);
   }
   hienLui();
+  // iPhone nuốt cú chạm khi trang còn đang trôi (chỉ để dừng trang, web không nhận được gì), nên phải bấm 2 lần. Trang trôi thì giấu nút, đứng yên mới hiện: đã thấy nút là bấm được ngay (28/12)
+  (function () {
+    if (!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'))) return; var hen = 0, goc = document.documentElement;
+    var dung = function () { clearTimeout(hen); if (!goc.classList.contains('dang-troi')) return; goc.classList.remove('dang-troi'); document.dispatchEvent(new Event('hh-dung')); };
+    addEventListener('scroll', function () { goc.classList.add('dang-troi'); clearTimeout(hen); hen = setTimeout(dung, 160); }, { passive: true }); addEventListener('pageshow', dung);
+  })();
   // Sổ đo cú chạm: chỉ hiện khi tự mở web với ?do=1 ở cuối link, để biết iPhone thật báo gì (28/12). Đóng thẻ là tắt
   (function () {
     var so; try { so = JSON.parse(sessionStorage.getItem('hh_do')); } catch (e) { return; } if (!so) return;
@@ -713,7 +719,7 @@
       so.push(d.getSeconds() + '.' + String(d.getMilliseconds()).padStart(3, '0') + ' ' + e.type + (e.persisted ? ' giữ' : '') + (t ? ' ' + String(e.target.className || e.target.tagName).slice(0, 18) + ' y' + Math.round(t.clientY) + '/' + innerHeight : ' ' + location.pathname.slice(-22) + ' ls' + history.length));
       so = so.slice(-22); o.textContent = so.join('\n'); try { sessionStorage.setItem('hh_do', JSON.stringify(so)); } catch (x) { /* bỏ qua */ }
     };
-    ['touchstart', 'touchend', 'touchcancel', 'click', 'pageshow', 'pagehide', 'popstate', 'hh-lui'].forEach(function (k) { addEventListener(k, ghi, { passive: true, capture: true }); });
+    ['touchstart', 'touchend', 'touchcancel', 'click', 'pageshow', 'pagehide', 'popstate', 'hh-lui', 'hh-dung'].forEach(function (k) { addEventListener(k, ghi, { passive: true, capture: true }); });
   })();
 
   if (tuDT) { var nutDT = document.createElement('button'); nutDT.type = 'button'; nutDT.className = 've-dt'; nutDT.setAttribute('data-ve-dt', ''); nutDT.textContent = '‹ Về trang Đăng tin'; document.body.appendChild(nutDT); }

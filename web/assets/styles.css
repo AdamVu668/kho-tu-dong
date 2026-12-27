@@ -532,7 +532,7 @@ body:has(.ve-dt) .lui-duoi, body:has(.gallery.toan) .lui-duoi { display: none; }
 /* đang tải thẻ của trang vừa bấm (27/12): giữ nguyên căn cũ, chỉ mờ đi khi chờ lâu */
 [data-grid] { transition: opacity .15s; } .cho-the [data-grid] { opacity: .45; transition-delay: .25s; }
 /* iPhone: dải 44px sát đáy màn hình, chạm lần đầu chỉ làm hiện thanh công cụ Safari, nên các nút nổi phải nằm trên dải đó (người dùng báo phải bấm hai lần 27/12) */
-:root { --day: max(14px, env(safe-area-inset-bottom)); } @supports (-webkit-touch-callout: none) { :root { --day: 84px; } }
+:root { --day: max(14px, env(safe-area-inset-bottom)); }
 /* Chạm là thấy ngay (người dùng báo nút chưa mượt 27/12): lún nhẹ, sậm màu tức thì; bỏ khoảng chờ chạm đúp. Dùng scale riêng để không đè transform sẵn có */
 :where(a, button, summary, select, label, input, [role="button"]) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :is(button, summary, .btn, .float-call, .quick a, .o-loai a, .cuoi-nc a, .logo):not(:disabled):active { filter: brightness(.88); scale: .97; transition-duration: 0s; }
@@ -540,7 +540,7 @@ body:has(.ve-dt) .lui-duoi, body:has(.gallery.toan) .lui-duoi { display: none; }
 .lui-duoi.dang-lui { background: var(--xanh); color: #fff; }
 .so-do { position: fixed; top: 0; left: 0; right: 0; z-index: 99; margin: 0; padding: 6px 8px; background: rgba(0,0,0,.82); color: #fff; font: 11px/1.35 monospace; white-space: pre-wrap; pointer-events: none; }
 /* Mép trái điện thoại là chỗ máy chờ vuốt để quay lại: nút nằm đó thì ngón cái trái chạm lần đầu bị máy giữ mất (người dùng tìm ra 28/12) */
-:root { --trai: 14px; } @media (hover: none) { :root { --trai: 52px; } } .lui-duoi::before { content: ""; position: absolute; inset: -10px -12px; border-radius: inherit; }
+:root { --trai: 14px; } .lui-duoi::before { content: ""; position: absolute; inset: -10px -12px; border-radius: inherit; }
 /* ảnh đang tải lại: để nền trơn, không hiện dấu hỏi hay chữ mô tả đè lên */
 img.anh-loi { opacity: 0 !important; }
 /* THANH MỤC, Phương án 1 (người dùng chốt 28/12): nền xanh nhạt, chữ xanh đen, mục đang xem nền xanh; Bán gấp cùng màu các mục khác, có nhãn HOT nhỏ ở góc trên bên phải chữ. Máy hẹp thì vuốt ngang được */
@@ -554,3 +554,8 @@ html[lang] .nav a:not([hidden]):active { transform: scale(.96); } html[lang] .na
 @media (max-width: 960px) { html[lang] .nav { gap: 2px; } html[lang] .nav a:not([hidden]) { flex: 1 0 auto; padding: 0 10px; } }
 @media (max-width: 560px) { html[lang] .nav { gap: 0; } html[lang] .nav a:not([hidden]) { padding: 0 5px; font-size: clamp(.74rem, 3.3vw, .9rem) !important; } html[lang] .nav a.nav-gap::after { margin: 2px -15px 0 -2px; padding: 2px 4px; font-size: 8px; } }
 @media (prefers-reduced-motion: reduce) { html[lang] .nav a:not([hidden]):active { transform: none; } }
+
+/* iPhone: trang còn trôi thì giấu nút Quay lại (xem app.js, dang-troi) */
+.dang-troi .lui-duoi:not(.dang-lui) { visibility: hidden; opacity: 0; transition: none; } .lui-duoi { transition-duration: .1s; }
+/* Nút Zalo nổi: nền trắng, chữ xanh (người dùng chọn 28/12) */
+html[lang] .float-call.noi-zalo { background: #fff; color: #0a6bd1; border: 1.5px solid #cfe0f2; }
