@@ -5,9 +5,10 @@
   var bo = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
   var SITE = window.SITE || {}, M = window.TAO_MAU && window.LOC_TIN ? window.TAO_MAU({ cfg: SITE.cfg, BASE: SITE.base, BO: window.LOC_TIN }) : null;
 
-  /* ---------- xem bài từ trang Đăng tin: có nút quay lại đó (người dùng báo 27/12). Dấu nhớ theo từng thẻ, khách không bao giờ thấy ---------- */
-  var tuDT = /[?&]tu=dang-tin(?:&|$)/.test(location.search) || /\/dang-tin(?:\.html)?(?:[?#]|$)/.test(document.referrer);
-  try { if (tuDT) sessionStorage.setItem('hh_dt', '1'); else tuDT = !!sessionStorage.getItem('hh_dt'); } catch (e) { /* không nhớ được thì chỉ hiện ở trang đầu */ }
+  /* ---------- bấm một căn ở mục Đã đăng: chỉ đúng bài đó có nút quay lại trang Đăng tin. Danh sách, trang chủ, bấm Xem web, sửa xong quay về bài thì KHÔNG có nút: nó che lúc lướt tìm nhà (người dùng báo 27/12) ---------- */
+  var tuDT = !!SITE.ma && [location.search, document.referrer].some(function (u) { return /[?&]tu=dang-tin(?:&|$)/.test(u); });
+  // Sửa bài xong lùi về trang trình duyệt còn giữ sẵn: tải lại để thấy bản mới
+  var moLuc = Date.now(); addEventListener('pageshow', function (e) { try { if (e.persisted && +sessionStorage.getItem('hh_doi') > moLuc) location.reload(); } catch (x) { /* bỏ qua */ } });
   function veDT() {
     var trang = SITE.base + 'dang-tin.html#da-dang', con = false;
     // trang Đăng tin còn mở ở thẻ bên kia: đóng thẻ này là về đúng chỗ, bài đang viết dở còn nguyên. Không đóng được thì mở lại trang
@@ -169,12 +170,15 @@
     d.so.forEach(function (g) { var v = g.join('.'); diem = Math.max(diem, v === k ? 4 : (v + '.').indexOf(k + '.') === 0 ? 3 : q.length > 1 && g.slice().reverse().join('.') === k ? 2 : 0); });
     return diem || (q.every(function (w) { return het.indexOf(w) >= 0; }) ? 1 : 0);
   }
+  /* Mã căn -> mã trên kho, chỉ nhớ ở máy đã đăng nhập để bấm Mở trên kho là đi ngay, khỏi chờ Google vài giây (người dùng báo 27/12). Không cất địa chỉ; hết đăng nhập thì xóa */
+  var soKho = { doc: function () { try { return khoaChu() ? JSON.parse(localStorage.getItem('hh_kho') || '{}') : (localStorage.removeItem('hh_kho'), {}); } catch (e) { return {}; } },
+    ghi: function (ds, het) { try { if (!khoaChu()) return; var o = het ? {} : soKho.doc(); ds.forEach(function (x) { if (x.src === 'kho' && x.id && x.ma) o[String(x.ma).toUpperCase()] = String(x.id); }); if (het) o.luc = Date.now(); localStorage.setItem('hh_kho', JSON.stringify(o)); } catch (e) { /* không nhớ được thì hỏi Google như cũ */ } } };
   var soDC = { hen: null, ds: null, loi: '' };
   function taiDC() {
     var k = khoaChu(); if (!k || !SITE.sheetUrl) return Promise.resolve(); if (soDC.ds && Date.now() - soDC.luc > 18e4) soDC.hen = null;   // quá 3 phút thì hỏi lại, căn mới đăng cũng tìm ra
     if (!soDC.hen) soDC.hen = fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: '', limit: 9999 }, k)) }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) throw new Error(j.hetPhien ? 'Hết phiên đăng nhập, đăng nhập lại ở trang Đăng tin thì mới tìm được theo địa chỉ.' : 'Chưa tra được địa chỉ, thử lại sau.');
-      soDC.loi = ''; soDC.luc = Date.now(); soDC.ds = (j.items || []).map(function (x) { return { ma: String(x.ma || ''), an: !!x.hidden, d: [x.goc, x.diaChi].filter(Boolean).map(function (v) { var d = docDC(v); d.tu = d.tu.concat(bo(x.d).split('-')); return d; }) }; });
+      soDC.loi = ''; soDC.luc = Date.now(); soKho.ghi(j.items || [], true); soDC.ds = (j.items || []).map(function (x) { return { ma: String(x.ma || ''), an: !!x.hidden, d: [x.goc, x.diaChi].filter(Boolean).map(function (v) { var d = docDC(v); d.tu = d.tu.concat(bo(x.d).split('-')); return d; }) }; });
     }).catch(function (e) { soDC.hen = null; soDC.loi = e instanceof TypeError ? 'Mạng đang chậm, chưa tra được địa chỉ.' : e.message; setTimeout(function () { soDC.loi = ''; }, 15000); });
     return soDC.hen;
   }
@@ -636,7 +640,7 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-ve-dt]')) return veDT();
     if (!e.target.closest('[data-lui]')) return; var tu = document.referrer;
-    if (tuDT && /[?&]tu=dang-tin|\/dang-tin(?:\.html)?(?:[?#]|$)/.test(tu)) return veDT();
+    if (tuDT) return veDT(); if (/\/dang-tin(?:\.html)?(?:[?#]|$)/.test(tu)) { location.href = SITE.base; return; }   // vừa sửa xong quay về bài: thoát ra là về web, không rơi lại trang Đăng tin
     if (tu && tu.indexOf(location.origin + SITE.base) === 0 && history.length > 1) history.back(); else location.href = SITE.base;
   });
 
@@ -703,9 +707,10 @@
       if (!san) san = fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: ma }, khoa)) }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.hetPhien) throw new Error('Hết phiên đăng nhập. Anh bấm Sửa trong app để đăng nhập lại.'); if (!j.ok) throw new Error(j.error || 'Chưa mở được, anh thử lại.');
         var g = (j.items || []).filter(function (v) { return v.src === 'kho' && String(v.ma).toUpperCase() === ma.toUpperCase(); })[0]; if (!g || !g.id) throw new Error('Căn này không lấy từ kho nên không có trang trên kho.');
-        return linkKho = 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(g.id);
+        soKho.ghi([g]); return linkKho = duongKho(g.id);
       }).catch(function (e) { san = null; throw e; }); return san;
-    }, linkKho = ''; hoi().catch(function () { /* lúc bấm hỏi lại, báo lỗi ở đó */ });
+    }, duongKho = function (id) { return 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(id); }, coSan = soKho.doc()[ma.toUpperCase()], linkKho = coSan ? duongKho(coSan) : ''; if (!linkKho) hoi().catch(function () { /* lúc bấm hỏi lại, báo lỗi ở đó */ });
+    var noiSan = document.createElement('link'); noiSan.rel = 'preconnect'; noiSan.href = 'https://khonhapho.com'; document.head.appendChild(noiSan);
     addEventListener('pageshow', function (e) { if (e.persisted) noi(''); });   // từ kho lùi về thì bỏ câu "Đang mở kho"
     nut.addEventListener('click', function () {
       if (nut.disabled) return; nut.disabled = true; var cs = cuaSoKho(); noi(cs ? 'Đang tìm trên kho…' : 'Đang mở kho… Xem xong bấm nút ‹ của trình duyệt, hoặc vuốt từ mép trái, là về lại bài này.');
@@ -714,6 +719,8 @@
       }).catch(function (e) { if (cs) cs.dong(); noi(e instanceof TypeError ? 'Mạng đang chậm, anh thử lại.' : e.message); }).then(function () { nut.disabled = false; });
     });
   }
+  // chủ web mở bất kỳ trang nào: lấy sẵn sổ mã kho ở phía sau, nửa ngày một lần
+  if (khoaChu() && Date.now() - (soKho.doc().luc || 0) > 432e5) setTimeout(taiDC, 4000);
   window.CHU_WEB = chuWeb; if (M && SITE.ma) chuWeb(main, SITE.ma);
   /* Mở web từ biểu tượng ngoài màn hình: iPhone coi là một máy riêng, không dùng chung đăng nhập với trình duyệt nên khung 🔒 biến mất (người dùng báo 27/12).
      Chỉ trong kiểu mở đó mới có dòng nhỏ để đăng nhập: trong bài nằm ngay dưới giá, trang khác ở cuối trang; xem bằng trình duyệt thì khách không thấy */

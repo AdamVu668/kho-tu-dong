@@ -15,34 +15,7 @@
   function co(x, ds) { return ds.some(function (f) { return (x.feats || []).indexOf(f) >= 0; }); }
   function hopLoai(x, ds) { var k = loaiCua(x); return ds.indexOf(k) >= 0 || (k === 'dat' && ds.indexOf('nha') >= 0) || (/^Đất/.test(x.phu || '') && ds.indexOf('dat') >= 0); }   // đất, C4 hiện ở cả hai mục (27/12)
   function loaiCua(x) { return x.cat === 'chungcu' ? 'cc' : x.cat === 'tapthe' ? 'tt' : /^Đất/.test(x.type) || co(x, ['Đất', 'Cấp 4']) ? 'dat' : 'nha'; }
-  /* Tổng số phòng ngủ cả nhà; 0 = bài không ghi rõ. Bài ghi theo từng tầng thì cộng lại; viết mập mờ ("tầng 2, 3: 2 phòng ngủ", "các tầng trên…") thì để 0, không đoán */
-  var SO = { 'một': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'năm': 5, 'sáu': 6, 'bảy': 7, 'tám': 8 };
-  function phongNgu(x) {
-    if (x.ngu != null) return x.ngu; var m = /(\d+)\s*(?:N|ngủ|PN|phòng ngủ)/i.exec(x.rooms || ''); if (m) return +m[1]; if (/CCMN|Khách sạn|văn phòng/i.test(x.type || '')) return 0;
-    var bai = String(x.bai || '').normalize('NFC').toLowerCase().replace(/ô tô\s*(?:đỗ\s*|vào\s*)?ngủ/g, '').replace(/(^|[^\p{L}\d])(một|hai|ba|bốn|năm|sáu|bảy|tám)(?=\s+(?:phòng\s+)?ngủ)/gu, function (_, a, b) { return a + SO[b]; }).replace(/(\d)\s*pn(?!\p{L})/gu, '$1 phòng ngủ');
-    if (/căn hộ khép kín|phòng khép kín|mỗi căn/.test(bai)) return 0;
-    m = /tổng(?:\s+cộng|\s+công năng)?(?:\s+(?:có|số))?\s*:?\s*(\d{1,2})\s*(?:phòng\s*)?ngủ/.exec(bai); if (m) return +m[1];
-    var dong = bai.split('\n').filter(function (l) { return /ngủ/.test(l); }), chung = [], tang = 0;
-    dong.forEach(function (l) {
-      var g = l.replace(/\d+\s*tầng/g, '');
-      if (/tầng\s*\d[^:;]*:/.test(g)) { if (!tang) tang = theoTang(g); return; }
-      if (/mỗi|các tầng|tầng\s*(?:\d|một|hai|ba|trên)|thêm|cải tạo/.test(g)) return;
-      var s = g.match(/(?:^|[^\d.,])\d{1,2}\s*(?:phòng\s*)?ngủ/g) || []; if (s.length === 1) chung.push(+/\d+/.exec(s[0])[0]); else if (s.length > 1) chung.push(-1);
-    });
-    if (chung.length > 1 && chung[0] === 1) return 0;   // hai dòng đều ghi 1 phòng: không rõ là một hay hai phòng
-    if (chung.length) return chung.every(function (n) { return n === chung[0]; }) && chung[0] > 0 ? chung[0] : 0;
-    return tang > 0 ? tang : 0;
-  }
-  function theoTang(l) {   // "tầng 1: khách; tầng 2, 3: mỗi tầng 2 phòng ngủ; tầng 4: phòng ngủ + thờ" → 5; không chắc → -1
-    var tong = 0, hong = false;
-    l.replace(/^.*?(?=tầng\s*\d)/, '').replace(/\([^)]*\)/g, '').replace(/có thể[^;,+]*/g, '').split(';').forEach(function (d) {
-      if (!/ngủ/.test(d)) return; var i = d.indexOf(':'), dau = d.slice(0, i), sau = d.slice(i + 1), kh = /(\d+)\s*[–-]\s*(\d+)/.exec(dau), so = dau.match(/\d+/g) || []; if (i < 0) { hong = true; return; }
-      var n = so.length; if (kh && /[–-]/.test(dau)) n = so.length === 2 ? kh[2] - kh[1] + 1 : so.length === 3 && /\d\s*[–-]\s*\d+\s*[–-]\s*\d/.test(dau) ? 3 : 0; if (!(n > 0)) { if (/tum|lửng/.test(dau)) n = 1; else { hong = true; return; } }
-      var p = 0; if (/các phòng ngủ|nhiều phòng ngủ/.test(sau)) hong = true; sau.replace(/(\d{1,2})?\s*(?:phòng\s*)?ngủ/g, function (_, a) { p += a ? +a : 1; return ''; });
-      if (n > 1 && !/mỗi tầng/.test(sau)) hong = true; tong += p * n;
-    });
-    return hong || tong > 20 ? -1 : tong;
-  }
+  function phongNgu(x) { return x.ngu || 0; }   // tổng phòng ngủ cả nhà, đếm lúc soạn tin (phongNgu trong mau.js); 0 = bài không ghi rõ
   // 1 = có, -1 = không, 0 = bài không ghi. Không ghi thì vẫn cho hiện và báo "chưa rõ", không tự đoán
   function y(x, k) {
     if (k === 'thang') return co(x, ['Thang máy']) ? 1 : (+x.floors > 0 && +x.floors <= 3) || x.cat === 'tapthe' ? -1 : 0;

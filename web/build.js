@@ -257,7 +257,7 @@ function trangLienHe() {
 }
 
 // Tìm nhà theo nhu cầu: khách bấm chọn, máy khách tự lọc (assets/nhu-cau.js). nhu-cau.json là các căn lúc dựng web, app.js đọc bảng hàng mới rồi cập nhật
-const nhuCau = require('./assets/nhu-cau.js'), gonNC = x => { const y = { ...x, anh: x.anh.slice(0, 3), ngu: nhuCau.phongNgu(x) }; for (const k of ['bai', 'td', 'dau', 'legal', 'ngay', 'con', 'trung', 'diaChi']) delete y[k]; return y; };   // bỏ các ô trang nhu cầu không dùng (27/12)
+const gonNC = x => { const y = { ...x, anh: x.anh.slice(0, 3) }; for (const k of ['bai', 'td', 'dau', 'legal', 'ngay', 'con', 'trung', 'diaChi']) delete y[k]; return y; };   // bỏ các ô trang nhu cầu không dùng (27/12)
 function trangNhuCau() {
   return trang({ path: NC, nc: 1, jsonld: duongDi(['Tìm nhà theo nhu cầu', NC]), title: `Tìm nhà theo nhu cầu | ${cfg.name}`, desc: 'Chọn mức tài chính, khu vực, loại nhà: xem ngay các căn phù hợp tại Hà Nội. Không cần để lại số điện thoại.',
     body: `<div class="wrap"><div class="nc-dau"><h1>Tìm nhà theo nhu cầu</h1><button type="button" class="nc-dong" data-lui aria-label="Thoát, về chỗ đang xem trước đó">✕</button></div>

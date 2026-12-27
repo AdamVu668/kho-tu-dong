@@ -735,7 +735,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const store = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
 // Biểu tượng ngoài màn hình iPhone có localStorage riêng, chỉ được chép cookie lúc thêm: để thêm phiên trong cookie, chỉ gửi kèm đúng trang này
 const ck = { get:()=>{ const m = /(?:^|; )hh_phien=([^;]*)/.exec(document.cookie); return m ? decodeURIComponent(m[1]) : ""; }, set:v=>{ try{ document.cookie = "hh_phien=" + encodeURIComponent(v) + "; path=" + location.pathname + "; secure; samesite=strict; max-age=" + (v ? 2592000 : 0); }catch(e){} } };
-const nhoPhien = v => { if(v) store.set("hh_phien", v); else store.del("hh_phien"); ck.set(v); };
+const nhoPhien = v => { if(v) store.set("hh_phien", v); else { store.del("hh_phien"); store.del("hh_kho"); } ck.set(v); };
 const F = { cat:"Nhà phố", type:"", mode:"Cho thuê", d:"", legal:"", feats:[], gap:[], tang:"", ht:"" };
 let PIN = "", PHIEN = "", IMGS = [];   // IMGS: [{src:dataURL}]
 
@@ -759,7 +759,7 @@ async function lenWeb(){
 }
 async function api(body){
   const j = await goi({...body, ...(PHIEN ? {phien:PHIEN} : {pin:PIN})});
-  if(j.ok && GHI_WEB.test(body.action)) api.web = lenWeb();
+  if(j.ok && GHI_WEB.test(body.action)){ try{ sessionStorage.setItem("hh_doi", Date.now()); }catch(e){} api.web = lenWeb(); }
   if(j.hetPhien){ PHIEN = ""; nhoPhien(""); $("#appView").hidden = $("#bar").hidden = $("#tkMo").hidden = true; $("#lockView").hidden = false; hienLk("vao"); baoLk(j.error); }
   return j;
 }
@@ -817,7 +817,11 @@ async function unlock(p){
 // nút "‹ Về bài đang xem": chỉ nhận đường dẫn trang bài của chính web này, nhớ theo thẻ để tải lại trang hay đăng nhập xong vẫn còn (27/12)
 function datVe(d){ if(d && !/^\/(?:[\w-]+\/)*tin\/[\w-]+\/?$/.test(d)) return; try{ d ? sessionStorage.setItem("hh_ve", d) : sessionStorage.removeItem("hh_ve"); }catch(e){} hienVe(d); }
 function hienVe(d){ let n = $("#veBai"); if(!d){ if(n) n.remove(); return; } if(!n){ n = document.createElement("a"); n.id = "veBai"; n.textContent = "‹ Về bài đang xem"; document.body.appendChild(n);
-    n.onclick = e => { if(EDIT && !confirm("Bài đang sửa chưa lưu. Vẫn về bài đang xem?")) e.preventDefault(); }; } n.href = d; }
+    n.onclick = e => { if(EDIT && !confirm("Bài đang sửa chưa lưu. Vẫn về bài đang xem?")) return e.preventDefault();
+      // vừa từ chính bài đó sang: lùi một bước, trang Đăng tin không nằm lại trong đường lùi (27/12). Không lùi được thì mở thẳng bài
+      e.preventDefault(); const den = n.href; let di = false; addEventListener("pagehide", ()=>{ di = true; }, {once:true}); if(document.referrer.split(/[?#]/)[0] === den) history.back(); else return location.replace(den); setTimeout(()=>{ if(!di) location.replace(den); }, 900); }; } n.href = d; }
+// Xem web khi vừa từ một bài sang: thay luôn trang này, lùi lại không rơi về Đăng tin
+addEventListener("DOMContentLoaded", ()=>{ $('a.webl[href="./"]').addEventListener("click", e => { if(!$("#veBai") || e.ctrlKey || e.metaKey) return; e.preventDefault(); if(EDIT && !confirm("Bài đang sửa chưa lưu. Vẫn xem web?")) return; datVe(""); location.replace("./"); }); });
 addEventListener("DOMContentLoaded", ()=>{ const v = /[#&]ve=([^&]+)/.exec(location.hash); let d = ""; try{ d = v ? decodeURIComponent(v[1]) : sessionStorage.getItem("hh_ve")||""; }catch(e){} if(d) datVe(d); });
 // mở app bằng link dang-tin.html#ma=CGNP1234 → tự tìm căn đó trong "Đã đăng"
 function moMaTuLink(){
@@ -1584,11 +1588,13 @@ let mineT = null;
 $("#mineQ").addEventListener("input", ()=>{ clearTimeout(mineT); mineT = setTimeout(loadMine, 450); });
 // bấm ảnh, tên bài: mở bài trên web để xem; bài đang ẩn không có trên web nên mở ra ở phần Sửa (người dùng nhắc 23/12)
 const moBai = (x, ruot) => x.ma && !x.hidden ? `<a class="mo" href="${WEB}?tu=dang-tin#can/${encodeURIComponent(x.ma)}" target="_blank" rel="opener">${ruot}</a>` : ruot;
+// nhớ mã trên kho cho nút Mở trên kho trong bài trên web (chỉ máy đã đăng nhập, không cất địa chỉ)
+function nhoKho(ds){ try{ if(!PHIEN) return; const o = JSON.parse(store.get("hh_kho")||"{}"); ds.forEach(x=>{ if(x.src==="kho" && x.id && x.ma) o[String(x.ma).toUpperCase()] = String(x.id); }); store.set("hh_kho", JSON.stringify(o)); }catch(e){} }
 async function loadMine(){
   $("#mineList").innerHTML = `<p class="hint">Đang tải…</p>`;
   try{
     const j = await api({action:"mine", q:$("#mineQ").value.trim()}); if(!j.ok) throw new Error(j.error);
-    $("#mineN").textContent = j.total ? `(${j.total})` : ""; MINE = j.items;
+    $("#mineN").textContent = j.total ? `(${j.total})` : ""; MINE = j.items; nhoKho(j.items);
     $("#mineList").innerHTML = j.items.length ? j.items.map(x=>`<div class="row ${x.hidden?"off":""}" data-src="${x.src}" data-id="${esc(x.id)}">
       ${moBai(x, x.img?`<img src="https://lh3.googleusercontent.com/d/${x.img}=w200" alt="">`:`<img alt="">`)}
       <div class="tx"><div class="ttl"><b>${moBai(x, esc(x.t))}</b>${x.src==="kho"?`<a class="okho" href="https://khonhapho.com/warehouse/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Mở trên kho ↗</a>`:""}</div>${QT[x.ma]?`<span class="qt">👁 ${QT[x.ma].xem} xem · 📞 ${QT[x.ma].goi} gọi · Zalo ${QT[x.ma].zalo} (${STAT_DAYS===1?"hôm nay":STAT_DAYS+" ngày"})</span>`:""}<small>${esc(x.ma)} · ${esc(x.d)} · ${x.price===""?"Thỏa thuận":String(x.price).replace(".",",")}${x.hidden?" · đang ẩn":""}</small>
