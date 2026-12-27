@@ -854,6 +854,7 @@ const chay = async () => {
       lam.slice(soMoi).forEach(x => canCu.add(x));
       console.log(`Đăng lùi: ${lam.length - soMoi} căn cũ chưa có (đang ở trang ${trangLui}${het ? ', đã hết kho' : ''}).`);
     }
+    if (!DRY && !CAN_CU) try { await NB.docDan(sheet, p => trangKho(kho, p), all.concat(capNhat)); } catch (e) { console.log('Đọc dần kho lỗi, lượt sau đọc tiếp:', e.message); }
     kho.close();
     { const bo = lam.filter(x => CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat)); if (bo.length) { lam = lam.filter(x => !bo.includes(x)); console.log(`Bỏ qua ${bo.length} căn giấy viết tay / vi bằng / không sổ: ${bo.map(x => x.t).join('; ')}`); } }   // người dùng chốt 24/12: không đăng, không tốn lượt AI
     console.log(`Căn mới cần đăng: ${lam.length}`);

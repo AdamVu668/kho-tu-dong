@@ -1,8 +1,8 @@
 /* Bản sao bảng "Kho tài nguyên" của khonhapho sang một file Google Trang tính RIÊNG của chủ web (người dùng nhờ 27/12).
    Chỉ lấy đúng những cột đang hiện trên bảng kho. KHÔNG lấy căn cước, email, SĐT chủ nhà, nội dung bài.
    Kho mã này công khai: KHÔNG in địa chỉ, tên, SĐT, link file ra nhật ký, chỉ in số lượng. */
-const DAY_DU = false;          // đọc đủ cả kho mỗi đêm một lần (lần đầu: ngay lượt tới). Chờ chủ web đồng ý mới bật
-const LO = 500, NGHI = 700;
+const MOI_LUOT = 5, NGHI = 1500;      // đọc dần cả kho: mỗi lượt lấy kho đọc thêm 5 trang, nghỉ 1,5 giây giữa 2 trang (chủ web dặn 27/12: giãn ra, lúc nào xong cũng được)
+const LO = 500;
 const ten = v => !v ? '' : typeof v === 'object' ? String(v.name || '').trim() : typeof v === 'string' ? v.trim() : '';
 const so = v => +v > 0 ? +v : 0;
 // 1 căn → các ô y như kho hiện: "60/65 6 7.8" (đất/sử dụng, tầng, mặt tiền), nhà 1 tầng ghi C4, căn hộ ghi T11
@@ -25,19 +25,17 @@ async function theoLuot(sheet, ds) {
   const x = await goi(sheet, { action: 'nbXong' });
   console.log(`Bản sao kho: thêm ${moi}, đổi ${doi}, tổng ${x.dong} căn (chưa có trên web ${x.chua}).`); return x;
 }
-// đọc đủ cả kho, chậm rãi; đứt giữa chừng thì phần đã ghi vẫn còn, lượt sau làm lại
-async function dayDu(sheet, moKho, trang, conGio = () => true) {
-  const kho = await moKho(), ids = new Set(); let lo = [], tong = 0, moi = 0;
-  const day = async () => { if (lo.length) { moi += (await goi(sheet, { action: 'nbGhi', items: lo })).moi; lo = []; } };
-  try {
-    for (let p = 1; p <= 2000; p++) {
-      if (!conGio()) { await day(); console.log(`Bản sao kho: hết giờ ở ${ids.size}/${tong} căn, lượt sau đọc lại.`); return null; }
-      const r = await trang(kho, p); if (r.tong) tong = r.tong; if (!r.list.length) break;
-      for (const d of r.list) if (d && d._id && !ids.has(d._id)) { ids.add(d._id); lo.push(dongKho(d)); }
-      if (lo.length >= LO) await day(); await new Promise(k => setTimeout(k, NGHI));
-    }
-  } finally { kho.close(); }
-  await day(); const x = await goi(sheet, { action: 'nbXong', ids: [...ids].map(String), tong });
-  console.log(`Bản sao kho: đọc đủ ${ids.size}/${tong} căn, thêm ${moi}, gỡ ${x.go}, tổng ${x.dong} (chưa có trên web ${x.chua}).`); return x;
+// đọc dần cả kho: tiếp từ trang lần trước (lùi 1 trang phòng kho vừa thêm bớt căn), hết kho thì quay lại từ đầu. daCo: các căn lượt này đã đọc ở phần căn mới
+async function docDan(sheet, trang, daCo = []) {
+  const mo = await goi(sheet, { action: 'nbMo' }), tu = Math.max(1, (mo.trang || 1) - 1), den = (mo.trang || 1) + MOI_LUOT - 1, ds = []; let tong = 0, het = false, toi = mo.trang || 1;
+  for (let p = tu; p <= den; p++) {
+    const r = await trang(p); if (r.tong) tong = r.tong;
+    if (!r.list.length) { het = tong > 0 && p > 1; break; }      // trang trống mà kho không báo tổng số thì coi như kho lỗi, lượt sau đọc lại
+    ds.push(...r.list); toi = p + 1; await new Promise(k => setTimeout(k, module.exports.nghi));
+  }
+  const co = new Set(), items = ds.filter(d => d && d._id && !co.has(d._id) && co.add(d._id)).map(dongKho); let moi = 0;
+  if (items.length) moi = (await goi(sheet, { action: 'nbGhi', items })).moi;
+  const x = await goi(sheet, { action: 'nbDoc', ids: items.map(i => i.id).concat(daCo.filter(d => d && d._id).map(d => String(d._id))), trang: Math.max(toi, mo.trang || 1), het, tong });
+  console.log(`Đọc dần kho: ${x.daDoc}/${tong || '?'} căn, thêm ${moi}${x.het ? ', ĐỦ MỘT VÒNG, gỡ ' + x.go : ''}.`); return x;
 }
-module.exports = { DAY_DU, dongKho, theoLuot, dayDu };
+module.exports = { dongKho, theoLuot, docDan, nghi: NGHI };
