@@ -682,7 +682,7 @@
   // Chạm rồi thì báo "Đang quay lại…" và khóa tới lúc trang về: mạng chậm mà bấm tiếp là lùi quá hai trang (đã thử lõi Safari và Chrome)
   var luiLuc = 0, chamLui = null;
   var baoLui = function (dang) { $$('.lui-duoi').forEach(function (n) { n.classList.toggle('dang-lui', dang); n.lastChild.textContent = dang ? ' Đang quay lại…' : ' Quay lại'; }); };
-  function bamLui() { if (Date.now() - luiLuc < 5000) return; luiLuc = Date.now(); baoLui(true); luiVe(); setTimeout(function () { baoLui(false); }, 5000); }
+  function bamLui() { if (Date.now() - luiLuc < 5000) return; luiLuc = Date.now(); baoLui(true); document.dispatchEvent(new Event('hh-lui')); luiVe(); setTimeout(function () { baoLui(false); }, 5000); }
   addEventListener('pageshow', function () { luiLuc = 0; baoLui(false); });
   document.addEventListener('touchstart', function (e) { var t = e.touches[0]; chamLui = e.touches.length === 1 && e.target.closest && e.target.closest('[data-lui]') ? { x: t.clientX, y: t.clientY, luc: Date.now(), cuon: window.scrollY } : null; }, { passive: true });   // ngón cái đặt nghiêng hay lăn 20–35px: vẫn là bấm, miễn trang không cuộn theo
   document.addEventListener('touchmove', function (e) { var c = chamLui, t = e.touches[0]; if (c && Math.hypot(t.clientX - c.x, t.clientY - c.y) > 40) chamLui = null; }, { passive: true });
@@ -708,11 +708,12 @@
     var so; try { so = JSON.parse(sessionStorage.getItem('hh_do')); } catch (e) { return; } if (!so) return;
     var o = document.createElement('pre'); o.className = 'so-do'; document.body.appendChild(o);
     var ghi = function (e) {
+      if (e.type === 'pageshow' && e.persisted) try { so = JSON.parse(sessionStorage.getItem('hh_do')) || so; } catch (x) { /* bỏ qua */ }   // trang giữ sẵn còn sổ cũ: lấy sổ mới, không đè mất phần ghi trong bài (28/12)
       var t = (e.changedTouches || [])[0], d = new Date();
       so.push(d.getSeconds() + '.' + String(d.getMilliseconds()).padStart(3, '0') + ' ' + e.type + (e.persisted ? ' giữ' : '') + (t ? ' ' + String(e.target.className || e.target.tagName).slice(0, 18) + ' y' + Math.round(t.clientY) + '/' + innerHeight : ' ' + location.pathname.slice(-22) + ' ls' + history.length));
-      so = so.slice(-14); o.textContent = so.join('\n'); try { sessionStorage.setItem('hh_do', JSON.stringify(so)); } catch (x) { /* bỏ qua */ }
+      so = so.slice(-22); o.textContent = so.join('\n'); try { sessionStorage.setItem('hh_do', JSON.stringify(so)); } catch (x) { /* bỏ qua */ }
     };
-    ['touchstart', 'touchend', 'touchcancel', 'click', 'pageshow', 'pagehide', 'popstate'].forEach(function (k) { addEventListener(k, ghi, { passive: true, capture: true }); });
+    ['touchstart', 'touchend', 'touchcancel', 'click', 'pageshow', 'pagehide', 'popstate', 'hh-lui'].forEach(function (k) { addEventListener(k, ghi, { passive: true, capture: true }); });
   })();
 
   if (tuDT) { var nutDT = document.createElement('button'); nutDT.type = 'button'; nutDT.className = 've-dt'; nutDT.setAttribute('data-ve-dt', ''); nutDT.textContent = '‹ Về trang Đăng tin'; document.body.appendChild(nutDT); }
