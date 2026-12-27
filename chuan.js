@@ -514,7 +514,7 @@ const window = {}, module = undefined;
   }
   const nhan = (type, phu, r) => hien(type === D && phu ? phu + ' · ' + D : [type, phu].filter(Boolean).join(' · '), r);
   function xep(x) {
-    if (x && x.cat === 'nhapho' && x.type === D && DAT_MP.test(String(x.t || '').normalize('NFC'))) return { ...x, type: M };
+    if (x && x.cat === 'nhapho' && x.type === D && (DAT_MP.test(String(x.t || '').normalize('NFC')) || /^(?:bán\s+)?(?:nhà\s+)?mặt (?:phố|đường)(?!\p{L})/iu.test(String(x.t || '').normalize('NFC')))) return { ...x, type: M };
     const k = x && x.cat === 'nhapho' && BANG[String(x.ma).toUpperCase()]; if (!k || x.type !== k[0]) return x;
     const dau = k[2] || DAU[k[1]], y = { ...x, type: k[1], t: dau + ' ' + String(x.t || '').normalize('NFC').replace(BO, '') }, L = String(x.bai || '').normalize('NFC').split('\n');
     if (/^bán\s/iu.test(L[0])) L[0] = 'Bán ' + thuong(dau) + ' ' + L[0].replace(/^bán\s+/iu, '').replace(BO, '');
@@ -632,7 +632,7 @@ const window = {}, module = undefined;
     DDCC1477: '|ROX Center, 90 Đường Láng', DDCC1988: '|ROX Center, 90 Đường Láng', DDCC1742: '|Meco Complex, 102 Trường Chinh', DDCC8700: '|Meco Complex, 102 Trường Chinh', DDCC3467: 'Tòa N01|84 Chùa Láng',
     DDCC5952: '|Vườn Xuân, 71 Nguyễn Chí Thanh', DDCC4300: '|The Gloria, 8 Nguyên Hồng', DDCC4943: '|187 Tây Sơn', DDCC7544: 'Tòa CT2A|34 Hoàng Cầu', DDCC5867: 'Tòa M3-M4|91 Nguyễn Chí Thanh',
     DDCC9760: 'Tòa B|Hà Thành Plaza, Thái Thịnh', DDCC3443: 'Tòa A|M3, 91 Nguyễn Chí Thanh', DDCC9644: '|GP Building, 170 Đê La Thành',
-    HMCC3808: 'Tòa CT12B|KĐT Kim Văn Kim Lũ', THCC5288: 'Tòa A|Võ Chí Công', LBCC2475: '|ngõ 67 Đức Giang', BTLCC3862: 'Tòa CT1B|KĐT Thành phố Giao Lưu, Phạm Văn Đồng', CGCC9177: '|KĐT Dịch Vọng, ngõ 12 Trần Quý Kiên',
+    HMCC3808: 'Tòa CT12B|KĐT Kim Văn Kim Lũ', THCC5288: 'Tòa A|Võ Chí Công', LBCC2475: '|ngõ 67 Đức Giang', BTLCC3862: 'Tòa CT1B|KĐT Thành phố Giao Lưu, Phạm Văn Đồng', CGCC9177: 'Tòa N07|KĐT Dịch Vọng, Trần Đăng Ninh',
   };
   const PHO = { DDTT4722: 'Lương Định Của' };
   const DUOI = /\s+\d+(?:[.,]\d+)?(?:\/\d+(?:[.,]\d+)?)?\s+(?:T\d+|C4)\s+(?:\d+(?:[.,]\d+)?\s+)?\d+(?:[.,]\d+)?\s*(?:tỷ|tỉ).*$/iu, KHOI = /^(?:CT|OCT|NO|N|S|R|V|B|T|G|H|HH|NH|M|K|A|C|D|E|U|P|L|I)\d{0,2}[A-Z]?\d{0,2}$/;
@@ -644,9 +644,14 @@ const window = {}, module = undefined;
   }
   function toaTrongBai(bai) {
     const s = String(bai || '').normalize('NFC'), co = new Set();
+    const gan = (i) => /(?:gần|cạnh|sát|đối diện|view|nhìn|cách|khu vực)[^,.;\n]{0,20}$/iu.test(s.slice(Math.max(0, i - 40), i).split('\n').pop());
     for (const m of s.matchAll(/(?<!\p{L})(tòa|toà|tháp|block)\s+(?:nhà\s+)?((?:CT|OCT|NO|HH|NH|VP|[A-Z])\d{0,2}[A-Z]?\d{0,2}(?:-[A-Z]?\d{1,2})?)(?![\p{L}\d²])/giu)) {
-      if (!/^[A-Z\d-]+$/.test(m[2]) || /(?:gần|cạnh|sát|đối diện|view|nhìn|cách|khu vực)[^,.;\n]{0,20}$/iu.test(s.slice(Math.max(0, m.index - 40), m.index).split('\n').pop())) continue;
+      if (!/^[A-Z\d-]+$/.test(m[2]) || gan(m.index)) continue;
       co.add((/^tháp$/iu.test(m[1]) ? 'Tháp ' : 'Tòa ') + m[2]);
+    }
+    if (!co.size) for (const m of s.matchAll(/(?<![\p{L}\d.\/-])((?:[Cc]hung cư|CHUNG CƯ|[Cc][Cc]|[Cc]ụm|[Kk]hối)\s+)?((?:CT|OCT|NO|HH|NH|N)\d{1,2}[A-Z]?\d{0,2}(?:-[A-Z]?\d{1,2})?)(?![\p{L}\d²])(?:\s*[-–,]?\s*(?:đường|phố)?\s*((?:\p{Lu}\p{L}*)(?:\s+\p{Lu}\p{L}*){1,3}))?/gu)) {
+      if (gan(m.index)) continue; const w = (m[3] || '').split(/\s+/), pho = [4, 3, 2].some(n => w.length >= n && PHOS().co(w.slice(0, n).join(' ')));
+      if (m[1] || pho) co.add('Tòa ' + m[2]);
     }
     return co.size === 1 ? [...co][0] : '';
   }

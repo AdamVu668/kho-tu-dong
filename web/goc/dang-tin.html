@@ -213,6 +213,8 @@ dialog.dl textarea,dialog.dl input[type=password],dialog.dl input[type=text],dia
 .mseg{margin:10px 0 0}
 .row .ttl{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .row .ttl b{flex:1;min-width:0}
+#veBai{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;min-height:48px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--blue);font-weight:700;text-decoration:none;box-shadow:0 6px 20px rgba(20,36,51,.22)}
+body:has(#veBai){padding-bottom:84px}
 .row .okho{flex:none;color:var(--blue);font-weight:800;font-size:13.5px;text-decoration:none;padding:2px 0 6px 10px;white-space:nowrap}
 .row .acts2 .lk{color:var(--blue)}
 #mineList .row{cursor:pointer}
@@ -734,8 +736,27 @@ const nhoPhien = v => { if(v) store.set("hh_phien", v); else store.del("hh_phien
 const F = { cat:"Nhà phố", type:"", mode:"Cho thuê", d:"", legal:"", feats:[], gap:[], tang:"", ht:"" };
 let PIN = "", PHIEN = "", IMGS = [];   // IMGS: [{src:dataURL}]
 
+/* ⚡ lưu xong là web có ngay (người dùng báo chậm 27/12): tự lấy bảng hàng mới từ Google, cất sẵn cho web cùng trình duyệt và báo các thẻ đang mở. Máy khác mở web thì web tự hỏi Google */
+const GHI_WEB = /^(?:edit|post|hide|del|khoApprove|khoApplyUpdate)$/;
+let lanWeb = 0;
+async function lenWeb(){
+  const lan = ++lanWeb;
+  await new Promise(r => setTimeout(r, 400)); if(lan !== lanWeb) return null;   // duyệt nhanh nhiều căn thì chỉ lấy một lần cuối
+  for(let i = 0; i < 4; i++){
+    try{
+      const luc = Date.now(), t = await (await fetch(SHEET_URL + "?action=list")).text(); if(lan !== lanWeb) return null;
+      if(/"ok"\s*:\s*true/.test(t) && /"items"\s*:\s*\[\s*\{/.test(t)){
+        try{ const c = await caches.open("bang-hang"); await c.put(new URL("bang-hang-nho", location.href).pathname, new Response('{"luc":' + Math.max(luc, Date.now()) + ',"goc":' + t + '}')); new BroadcastChannel("bang-hang").postMessage(1); }catch(e){}
+        return true;
+      }
+    }catch(e){}
+    await new Promise(r => setTimeout(r, 1500*(i+1))); if(lan !== lanWeb) return null;
+  }
+  return false;
+}
 async function api(body){
   const j = await goi({...body, ...(PHIEN ? {phien:PHIEN} : {pin:PIN})});
+  if(j.ok && GHI_WEB.test(body.action)) api.web = lenWeb();
   if(j.hetPhien){ PHIEN = ""; nhoPhien(""); $("#appView").hidden = $("#bar").hidden = $("#tkMo").hidden = true; $("#lockView").hidden = false; hienLk("vao"); baoLk(j.error); }
   return j;
 }
@@ -790,8 +811,15 @@ async function unlock(p){
     goi({action:"tkCo"}).then(t=>{ if(t.ok && !PHIEN){ $("#tkMo").hidden = false; if(!t.co) moTk(); } }).catch(()=>{});   // Google đã có mã mới mà chưa tạo tài khoản: mời tạo
   }catch(e){ PIN=""; baoLk(loiMang(e)); }
 }
+// nút "‹ Về bài đang xem": chỉ nhận đường dẫn trang bài của chính web này, nhớ theo thẻ để tải lại trang hay đăng nhập xong vẫn còn (27/12)
+function datVe(d){ if(d && !/^\/(?:[\w-]+\/)*tin\/[\w-]+\/?$/.test(d)) return; try{ d ? sessionStorage.setItem("hh_ve", d) : sessionStorage.removeItem("hh_ve"); }catch(e){} hienVe(d); }
+function hienVe(d){ let n = $("#veBai"); if(!d){ if(n) n.remove(); return; } if(!n){ n = document.createElement("a"); n.id = "veBai"; n.textContent = "‹ Về bài đang xem"; document.body.appendChild(n);
+    n.onclick = e => { if(EDIT && !confirm("Bài đang sửa chưa lưu. Vẫn về bài đang xem?")) e.preventDefault(); }; } n.href = d; }
+addEventListener("DOMContentLoaded", ()=>{ const v = /[#&]ve=([^&]+)/.exec(location.hash); let d = ""; try{ d = v ? decodeURIComponent(v[1]) : sessionStorage.getItem("hh_ve")||""; }catch(e){} if(d) datVe(d); });
 // mở app bằng link dang-tin.html#ma=CGNP1234 → tự tìm căn đó trong "Đã đăng"
 function moMaTuLink(){
+  const v = /[#&]ve=([^&]+)/.exec(location.hash); if(v) datVe(decodeURIComponent(v[1]));   // mở từ nút "Sửa trong app" của một bài
+  if(location.hash==="#da-dang"){ datVe(""); showView("mine"); moMuc("bai"); loadMine(); loadStats(); return history.replaceState(null, "", location.pathname); }   // bấm "Về trang Đăng tin" ở bài đang xem
   const m = /[#&]ma=([A-Za-z0-9]+)/.exec(location.hash); if(!m) return;
   showView("mine"); moMuc("bai"); $("#mineQ").value = m[1].toUpperCase(); loadMine(); loadStats();
   history.replaceState(null, "", location.pathname);
@@ -1055,8 +1083,9 @@ $("#send").onclick = async () => {
       : await api({action:"post", data, images:IMGS.map(i=>i.src)});
     if(!j.ok) throw new Error(j.error||"Đăng chưa được.");
     $("#prog i").style.width = "100%";
-    msg(EDIT ? "Đã lưu thay đổi. Khoảng 2 phút nữa web cập nhật." : `Đã đăng (${j.images} ảnh)${j.ma?` · Mã căn ${j.ma}`:""}. Khoảng 2 phút nữa bài hiện trên website.` + baoApp(j.ma), "ok");
-    resetForm();
+    const daGhi = EDIT ? "Đã lưu thay đổi." : `Đã đăng (${j.images} ảnh)${j.ma?` · Mã căn ${j.ma}`:""}.` + baoApp(j.ma), cho = daGhi + " Đang đưa lên web, vài giây…";
+    msg(cho, "ok"); resetForm();
+    api.web.then(k => { if(k !== null && $("#msg").textContent === cho) msg(daGhi + (k ? " Web đã có bản mới ✓" : " Mạng đang chậm, mở web là thấy bản mới."), "ok"); });
   }catch(e){ msg(e.message==="Failed to fetch" ? "Mất kết nối, bấm Đăng lại." : e.message, "err"); }
   finally{ clearInterval(tick); $("#send").disabled = false; setTimeout(()=>{ $("#prog").hidden = true; $("#prog i").style.width = "0"; }, 1500); }
 };
@@ -1547,7 +1576,7 @@ $$(".tabs button").forEach(b=>b.onclick = () => {
 let mineT = null;
 $("#mineQ").addEventListener("input", ()=>{ clearTimeout(mineT); mineT = setTimeout(loadMine, 450); });
 // bấm ảnh, tên bài: mở bài trên web để xem; bài đang ẩn không có trên web nên mở ra ở phần Sửa (người dùng nhắc 23/12)
-const moBai = (x, ruot) => x.ma && !x.hidden ? `<a class="mo" href="${WEB}#can/${encodeURIComponent(x.ma)}" target="_blank" rel="noopener">${ruot}</a>` : ruot;
+const moBai = (x, ruot) => x.ma && !x.hidden ? `<a class="mo" href="${WEB}?tu=dang-tin#can/${encodeURIComponent(x.ma)}" target="_blank" rel="opener">${ruot}</a>` : ruot;
 async function loadMine(){
   $("#mineList").innerHTML = `<p class="hint">Đang tải…</p>`;
   try{

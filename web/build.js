@@ -293,7 +293,7 @@ async function main() {
   }
   for (const x of ds) { ngay[urls.length] = /^\d{4}-\d\d-\d\d$/.test(x.ngay || '') ? x.ngay : ''; ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
-  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const so = {}; ds.forEach(x => { so[x.id] = gonAnh(x); }); ghi('anh-the.json', JSON.stringify(so)); }   // ảnh của từng căn, để vuốt ngay trên thẻ
+  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const so = {}; ds.forEach(x => { so[x.id] = gonAnh(x); }); ghi('anh-the.json', JSON.stringify(so)); const chu = {}; ds.forEach(x => { chu[x.id] = '-' + slug([x.t, x.d, x.diaChi, x.pho, x.legal, ...(x.feats || []), x.bai].join(' ')) + '-'; }); ghi('tim.json', JSON.stringify(chu)); }   // ảnh của từng căn, để vuốt ngay trên thẻ
   ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
   ghi('404.html', trang({ path: '404.html', an: 1, title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
     body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('')}">Xem các căn đang bán →</a></p></section>

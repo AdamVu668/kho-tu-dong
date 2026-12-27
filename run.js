@@ -927,6 +927,7 @@ const chay = async () => {
       const { anh: _, anhTat: _t, sold, ttGoc, sync, pho: _ph, ...item } = x;
       if (DRY) { fs.writeFileSync(path.join('thu-nghiem', `${x.id}.json`), JSON.stringify(item, null, 1)); kq.added++; console.log(`  [thử] ${x.t} – ${x.price} tỷ – ${anh.length} ảnh`); continue; }
       const r = await sheet({ action: 'khoAdd', item, images: anh });
+      if (r.trung) { console.log(`  = nhà đã có trên web (${r.trung}), không đăng thêm${r.haGia ? ', bài cũ theo giá mới' : ''}`); loiCan = 0; continue; }   // người dùng dặn 27/12
       if (r.ok && nhanh) nhanhMoi.push(x0);
       else if (r.ok) { x.vuaLam = !!nhan && !chuaDon && !nhan.some(k => k.chuaKy); x.choDem = chuaDon; }
       if (r.ok && !r.dup) { kq.added++; console.log(`  + ${x.t} – ${x.price} tỷ – ${r.images} ảnh – ${r.status}`); }
