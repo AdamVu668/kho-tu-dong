@@ -31,16 +31,16 @@ const MAU = {
 // [quận, [tệp, mã căn chụp ảnh đó]…]. Ảnh thật trong kho mình, ở web/anh-tuyen-pho; thêm ảnh: cong-cu/web-hoang-hiep/anh-tuyen-pho/xuat.js
 const PHO = { 'Tôn Thất Thiệp': ['Hoàn Kiếm', ['ton-that-thiep-1', 'HKNP9734']], 'Đội Cấn': ['Ba Đình', ['doi-can-1', 'BDNP5441']], 'An Dương Vương': ['Tây Hồ', ['an-duong-vuong-1', 'THNP3348']], 'Mai Anh Tuấn': ['Đống Đa', ['mai-anh-tuan-1', 'DDNP4195'], ['mai-anh-tuan-2', 'DDNP4195']], 'Bùi Xương Trạch': ['Thanh Xuân', ['bui-xuong-trach-1', 'TXNP6064']], 'Đặng Tiến Đông': ['Đống Đa', ['dang-tien-dong-1', 'DDNP5990']], 'Nguyễn Văn Huyên': ['Cầu Giấy', ['nguyen-van-huyen-1', 'CGNP1157']], 'Nguyễn Phúc Lai': ['Đống Đa', ['nguyen-phuc-lai-1', 'DDNP3036'], ['nguyen-phuc-lai-2', 'DDNP2704']], 'Nguyễn Lương Bằng': ['Đống Đa', ['nguyen-luong-bang-1', 'DDNP2064']], 'Chợ Khâm Thiên': ['Đống Đa', ['cho-kham-thien-1', 'DDNP4176']], 'Trường Chinh': ['Đống Đa', ['truong-chinh-1', 'DDNP2697']], 'Thịnh Quang': ['Đống Đa', ['thinh-quang-1', 'DDNP9010']], 'Khương Thượng': ['Đống Đa', ['khuong-thuong-1', 'DDNP4829'], ['khuong-thuong-2', 'DDNP4829']], 'Hồ Văn Chương': ['Đống Đa', ['ho-van-chuong-1', 'DDNP9155']], 'Ô Chợ Dừa': ['Đống Đa', ['o-cho-dua-1', 'DDNP7803']], 'Trung Phụng': ['Đống Đa', ['trung-phung-1', 'DDNP4613']], 'Linh Quang': ['Đống Đa', ['linh-quang-1', 'DDNP4908']], 'Ô Đồng Lầm': ['Đống Đa', ['o-dong-lam-1', 'DDNP9263']], 'Nguyễn Chí Thanh': ['Đống Đa', ['nguyen-chi-thanh-1', 'DDNP8957']] };
 function anhPho(x) {
-  const p = Object.keys(PHO).find(k => String(x.t || '').normalize('NFC').endsWith(' ' + k)); if (!p || (x.d && PHO[p][0] !== x.d)) return [];
+  const p = Object.keys(PHO).find(k => String(x.tc || x.t || '').normalize('NFC').endsWith(' ' + k)); if (!p || (x.d && PHO[p][0] !== x.d)) return [];
   const L = PHO[p].slice(1).filter(([, id]) => id !== x.id && !(x.trung || []).includes(id)); return L.length ? [url('anh-tuyen-pho/' + L[String(x.id).charCodeAt(String(x.id).length - 1) % L.length][0] + '.jpg')] : [];
 }
-const coPho = x => !!phoML(x) || Object.keys(PHO).some(k => PHO[k][0] === x.d && String(x.t || '').normalize('NFC').endsWith('mặt phố ' + k));   // phố đã có ảnh thật: ve-pho.js không vẽ
+const coPho = x => !!phoML(x) || Object.keys(PHO).some(k => PHO[k][0] === x.d && String(x.tc || x.t || '').normalize('NFC').endsWith('mặt phố ' + k));   // phố đã có ảnh thật: ve-pho.js không vẽ
 // 🏬 ẢNH MẶT PHỐ dựng theo bản đồ (người dùng duyệt 23/12): CHỈ nhà mặt phố, mỗi phố 1 ảnh dùng chung, xếp sau ảnh thật, nhãn "Ảnh minh họa". Nhà trong ngõ không dùng.
 // Phố nào ảnh thật của tin đã chụp rõ (PHO) thì không cần. Thêm phố: cong-cu/web-hoang-hiep/anh-tuyen-pho/ban-do (dung-anh.js, xem ảnh, rồi xuat-ai.js)
 const MAT_PHO = { 'Chùa Láng|Đống Đa': 'mp-chua-lang-3', 'Hào Nam|Đống Đa': 'mp-hao-nam-3', 'Xã Đàn|Đống Đa': 'mp-xa-dan', 'Sơn Tây|Ba Đình': 'mp-son-tay', ...((cfg && cfg.matPho) || {}) };   // cfg.matPho: ảnh máy tự vẽ (ve-pho.js), web/build.js đọc từ nhánh anh-pho
 function anhMatPho(x) {
   if (x.type !== 'Mặt phố') return [];
-  const k = Object.keys(MAT_PHO).find(k => { const [p, q] = k.split('|'); return q === x.d && new RegExp('mặt phố ' + p + '$', 'iu').test(String(x.t || '').normalize('NFC')); });
+  const k = Object.keys(MAT_PHO).find(k => { const [p, q] = k.split('|'); return q === x.d && new RegExp('mặt phố ' + p + '$', 'iu').test(String(x.tc || x.t || '').normalize('NFC')); });
   return k ? [url('anh-tuyen-pho/' + MAT_PHO[k] + '.jpg')] : [];
 }
 // 🛣 ẢNH TUYẾN PHỐ KIỂU 2 (người dùng duyệt 25/12): ảnh Mapillary thật chụp dọc phố, chỉ chỉnh nắng, trời xanh, biển hiệu trơn bằng AI miễn phí (đổi 26/12, xem lenh.txt; trước đó: người dùng chốt đêm 25/12). Dùng cho MỌI nhà phố, tập thể cùng phố, cùng quận: mỗi căn 1 tấm, xếp SAU ảnh thật, căn 0 ảnh thì đứng đầu.
@@ -104,7 +104,7 @@ const ML = {
   'Kim Ngưu|Hai Bà Trưng': 'ml-kim-nguu-hai-ba-trung theonenetwork 2025 1360627362381843',
   'Hồ Tùng Mậu|Cầu Giấy': 'ml-ho-tung-mau-cau-giay bemaps2_hn 2023 1226241212112144' };
 // ML-CUOI
-const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
+const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.tc || x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
 // mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
 const khoML = (k) => { const L = ML[k].split('; ').map(v => v.split(' ')[0]); return ['', '-b', '-c'].flatMap(d => L.map(t => t + d)); };
 // 1 ảnh phố làm bìa, thiếu thì minhHoa bù ảnh cùng loại nhà (người dùng chốt 26/12); nhà mặt phố đủ 3 ảnh thật: 3 ảnh phố (chốt 25/12)
@@ -121,9 +121,9 @@ const TAM = s => new Set(s.split(' ')), CO_THANG_MAY = TAM('nha-10 nha-34 nha-40
 const chuTin = x => (String(x.t || '') + '\n' + String(x.bai || '')).normalize('NFC').toLowerCase();
 const coThangMay = x => /thang máy/.test(chuTin(x).replace(/(?:không|chưa|chờ|sẵn chờ|có thể|dễ|tiện|đủ chỗ|để|thêm|lắp|làm|hố|ô)\s+(?:có\s+|lắp\s+|làm\s+|đặt\s+|chờ\s+|thêm\s+)*thang máy/g, ''));
 const nhaCu = x => /nhà (?:đã |hơi |quá )?(?:cũ|nát)(?!\p{L})|(?:tặng|cho) (?:luôn )?nhà|bán đất (?:tặng|có nhà)|(?:tiện|phá đi|đập đi|mua về|về) xây (?:mới|lại)|xác định (?:bán|mua) đất|(?:cần|phải) (?:xây|sửa) lại/u.test(chuTin(x));
-const laDat = x => { const t = String(x.t || '').normalize('NFC'); return x.type === 'Mặt phố' ? /^đất(?!\p{L})/iu.test(t) : /^đất/i.test(x.type || '') && /^(đất|nhà (?:lô góc )?cấp 4)(?!\p{L})/iu.test(t); };
+const laDat = x => { const t = String(x.tc || x.t || '').normalize('NFC'); return x.type === 'Mặt phố' ? /^đất(?!\p{L})/iu.test(t) : /^đất/i.test(x.type || '') && /^(đất|nhà (?:lô góc )?cấp 4)(?!\p{L})/iu.test(t); };
 function hopAnh(x, a) {
-  if (/^dat-/.test(a)) return !/mặt phố/i.test(String(x.t || '').normalize('NFC')) && !(x.area > 150);   // kho chỉ có ảnh lô nhỏ trong ngõ
+  if (/^dat-/.test(a)) return !/mặt phố/i.test(String(x.tc || x.t || '').normalize('NFC')) && !(x.area > 150);   // kho chỉ có ảnh lô nhỏ trong ngõ
   if (nhaCu(x)) return false;   // nhà cũ, bán đất tặng nhà: không gắn nội thất mới
   if (CO_THANG_MAY.has(a)) return +x.floors !== 1 && coThangMay(x);
   return !(+x.floors === 1 && CO_LAU.has(a));
@@ -186,6 +186,20 @@ const GAP = ['Hàng kín/F0', 'Bán gấp'];
 const NB = /^Nổi bật:\s*/, nbCua = g => ((g.feats || []).find(f => NB.test(f)) || '').replace(NB, '').trim().slice(0, 80), coGap = g => !!(g.f0 || (g.feats || []).some(f => GAP.includes(f) || NB.test(f)));
 // nhãn nền đỏ, mỗi căn một nhãn. Dạng bảng: cạnh tên quận; dạng thẻ: góc phải ảnh (người dùng duyệt 25/12)
 const nhanGap = (x, c = '') => { const v = (x.nb || (!(x.gap || []).length ? '' : x.gap.includes('Bán gấp') ? 'Bán gấp' : x.gap[0])).replace(/(?<![\p{L}\d])F0(?!\d)/gu, 'F⁰'); return v ? `<span class="gap${c}${(x.gap || []).includes('Bán gấp') ? ' gap-ban' : ''}">${esc(v)}</span>` : ''; };
+// 🏷 tên tóm tắt trên web (người dùng dạy 27/12): loại nhà + tên phố TRƯỚC, đặc điểm SAU: "Mặt phố Quán Thánh, Lô góc", "Nhà riêng Yên Lạc, Lô góc, Ngõ ô tô", "Tòa CHDV Kim Mã, Lô góc"
+// đặc điểm: Lô góc, Thang máy, Gara, Ngõ ô tô, Kinh doanh (người dùng chốt thứ tự 27/12), tối đa 3, chỉ lấy điều bài đã ghi; không có ý nào thì lấy 1 ý khác
+const KD = /(?<!\p{L})kinh doanh(?!\p{L}|\s+(?:online|căn hộ|homestay|sầm uất|sâm uất|tấp nập|nhộn nhịp|bất động sản))/giu;
+const coKD = x => { const s = String(x.bai || '').normalize('NFC').split('\n').slice(1).join('\n'); for (const m of s.matchAll(KD)) if (!/(?:không|khó|chưa|(?<!mở )ra|gần|cách|cạnh|khu vực|khu|trục|trung tâm|hoạt động|mật độ|nhu cầu|tuyến|quanh)(?!\p{L})[^.;\n+]{0,18}$/iu.test(s.slice(Math.max(0, m.index - 40), m.index))) return true; return x.type === 'Mặt phố' && x.feats.includes('Kinh doanh'); };
+const tenGon = x => {
+  const y = (x.td && x.td.y) || {}, co = {}; let s = String(x.t).normalize('NFC');
+  s = s.replace(/(?<!\p{L})lô góc,?\s+(?=\S)|,?\s+lô góc$/iu, () => { co.goc = 1; return ''; }).replace(/(?<!\p{L})(ngõ ô tô|ngõ (?:xe )?(?:3|ba) gác|mặt ngõ)\s+(?=[\p{Lu}\d])/u, (m, a) => { co.oto = a === 'ngõ ô tô'; return ''; });
+  const mp = /mặt phố /iu.test(s), dat = /^đất/iu.test(s), c4 = /cấp 4/iu.test(s);
+  if (mp) s = s.replace(/^.*?mặt phố\s+/iu, (dat ? 'Đất ' : '') + 'Mặt phố '); else s = s.replace(/^[Nn]hà (?=[\p{Lu}\d])/u, 'Nhà riêng ').replace(/^To[àa] văn phòng /iu, 'Tòa Văn phòng ');
+  const duoi = [(co.goc || y.goc) && 'Lô góc', !dat && y.thang && 'Thang máy', !dat && (y.gara || /ô tô vào nhà/.test(y.oto || '')) && 'Gara', !mp && (co.oto || /ngõ ô tô|đỗ cửa/.test(y.oto || '')) && 'Ngõ ô tô', coKD(x) && 'Kinh doanh'].filter(Boolean);
+  if (!duoi.length) { const k = [[y.tien, 'Dòng tiền'], [y.thue, 'Đang cho thuê'], [y.san, 'Sân vườn'], [mp && y.viahe, 'Vỉa hè rộng'], [y.mat2, '2 mặt tiền'], [y.mat, y.mat], [y.hau, 'Nở hậu']].find(v => v[0]); if (k) duoi.push(k[1][0].toUpperCase() + k[1].slice(1)); }
+  return [s.trim(), ...(mp && c4 ? ['Nhà cấp 4'] : []), ...duoi.slice(0, 3)].join(', ');
+};
+const datDau = x => { const c = x.td && BO.tieuDe.cau(x.price ? { ...x.td, gia: BO.tieuDe.giaChu(x.price) } : x.td); if (c && x.cat !== 'chothue') x.bai = /^\P{L}*bán\s/iu.test(x.bai) ? x.bai.replace(/^[^\n]*/, () => c) : c + '\n\n' + x.bai; };
 function tuBang(ds) {
   return chiaPho(ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
@@ -207,6 +221,9 @@ function tuBang(ds) {
     x.slug = slug(x.t + ' ' + x.d) + '-' + x.id.toLowerCase();   // mã ở cuối: đổi tên tin thì link cũ vẫn tìm ra căn
     x.t = BO.kieuNha.hien(x.t, x.ro); { const L = BO.kieuNha.than(x.bai, x.ro).split('\n'); L[0] = BO.kieuNha.hien(L[0], x.ro); x.bai = L.join('\n'); }   // ghi rõ "Tòa CCMN" hay "Tòa CHDV" (người dùng chốt 24/12), link giữ như cũ
     x.phu = x.cat === 'nhapho' ? BO.kieuNha.mucPhu(x.type, x.t, x.bai) : '';   // đất, C4 hiện ở hai mục (người dùng chốt 27/12)
+    // 🏷 dòng đầu bài = câu "Bán …" theo từng loại nhà, app đăng Facebook dùng đúng câu này (người dùng giao 27/12, app\mo-dun\tieu-de-loai.js). Tên ngắn x.t vẫn giữ, chỉ viết hoa "Mặt phố"
+    const td = BO.tieuDe.tuTin(x.nguon); if (td) { x.td = td; x.dau = BO.tieuDe.dauQuan(td); datDau(x); }
+    x.tc = x.t; if (x.cat === 'nhapho') x.t = tenGon(x);   // tc: tên kiểu cũ, chỉ để dò ảnh phố, ảnh minh họa
     x.con = nhomCon(x, x.nguon); x.pho = tenTim(x); delete x.nguon;
     return x;
   }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []));
@@ -228,7 +245,7 @@ function gopTrung(ra, x) {
   const y = ra[i], so2 = maNha(x.id) === maNha(y.id), chinh = z => +(maNha(z.id) === z.id);   // có trong sổ: giữ bài cũ (mã chính), chỉ đổi theo giá rẻ hơn (người dùng chốt đêm 25/12)
   const hon = so2 ? chinh(x) - chinh(y) : (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
   ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: [...GAP, 'Nổi bật'].filter(v => giu.gap.includes(v) || bo.gap.includes(v)), nb: giu.nb || bo.nb, trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] };
-  if (so2 && bo.price > 0 && bo.price < (giu.price || 1e9)) { ra[i].price = bo.price; ra[i].bai = giaMoi(giu.bai, bo); ra[i].h = giu.h + '-' + bo.price; }   // đổi dấu để web đang mở cũng thay giá
+  if (so2 && bo.price > 0 && bo.price < (giu.price || 1e9)) { ra[i].price = bo.price; ra[i].bai = giaMoi(giu.bai, bo); ra[i].h = giu.h + '-' + bo.price; datDau(ra[i]); }   // đổi dấu để web đang mở cũng thay giá
   return ra;
 }
 // ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
@@ -321,8 +338,8 @@ function thanTin(x, ds) {
 </section>`;
 }
 // tiêu đề trên Google: "Bán nhà riêng Xuân Thủy, Cầu Giấy 36m² – 13,6 tỷ"
-const banGi = x => (x.cat === 'chothue' ? 'Cho thuê ' : 'Bán ') + (/^.[A-ZĐ]/.test(x.t) ? x.t : x.t[0].toLowerCase() + x.t.slice(1)) + (x.d && !x.t.includes(x.d) ? ', ' + x.d : '');
-const tieuDe = x => { const a = banGi(x), dt = x.area ? ' ' + so(x.area) + 'm²' : '', g = ' – ' + giaTxt(x), t = a + dt + g; return t.length <= 65 - cfg.name.length - 3 ? t + ' | ' + cfg.name : t.length <= 70 ? t : a + g; };
+const banGi = x => x.dau ? x.dau : (x.cat === 'chothue' ? 'Cho thuê ' : 'Bán ') + (/^.[A-ZĐ]/.test(x.t) ? x.t : x.t[0].toLowerCase() + x.t.slice(1)) + (x.d && !x.t.includes(x.d) ? ', ' + x.d : '');
+const tieuDe = x => { const a = banGi(x), dt = (x.td && x.td.dt) || x.area ? ' ' + so((x.td && x.td.dt) || x.area) + 'm²' : '', g = ' – ' + giaTxt(x), t = a + dt + g; return t.length <= 65 - cfg.name.length - 3 ? t + ' | ' + cfg.name : t.length <= 70 ? t : a + g; };
 const moTaTin = x => { const ts = [x.area && 'diện tích ' + so(x.area) + 'm²', x.floors && x.floors + ' tầng', x.front && 'mặt tiền ' + so(x.front) + 'm', x.rooms].filter(Boolean).join(', '), s = [banGi(x) + ', Hà Nội' + (ts ? ': ' + ts : ''), 'Giá ' + giaTxt(x) + (giaM2(x) ? ' (' + giaM2(x) + ')' : ''), x.legal].filter(Boolean).join('. ') + '.', d = ' Xem ảnh, vị trí và hẹn xem nhà.'; return s.length + d.length <= 160 ? s + d : s; };
 // ⭐ Bảng hàng mới từ Google (người dùng nhờ làm mượt 26/12): so với các căn đang có, chỉ soạn căn khác dấu. Chạy trong nen.js (luồng ngầm) để màn hình không đứng lúc khách đang vuốt.
 // tin này + tin có thể là cùng một nhà (kho có 2 mã): soạn chung để vẫn gộp đúng
