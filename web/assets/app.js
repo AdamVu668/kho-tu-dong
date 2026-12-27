@@ -760,9 +760,19 @@
     if (!window.caches) return Promise.resolve(null);
     return caches.open('bang-hang').then(function (c) { return c.match(NHO); }).then(function (r) { return r && r.text(); }).then(function (t) { var luc = +(/^\{"luc":(\d+),/.exec(t || '') || [])[1]; var g = laDoi(t); return luc > gocLuc && Date.now() - luc < 864e5 && (!g || (g === gocLuc && !canDu)) ? { luc: luc, chu: t } : null; }).catch(function () { return null; });
   }
+  // ⚡ khách hỏi bản chép ở Cloudflare trước (dưới 1 giây); quá 2,5 giây, lỗi, hoặc bên đó không chắc đủ thì hỏi Google như cũ. Chủ web luôn hỏi Google để thấy ngay bài vừa sửa
+  var nhanhHong = false;
+  function hoiDoi() {
+    var google = function () { return fetch(SITE.sheetUrl + '?action=doi&luc=' + gocLuc).then(function (r) { return r.text(); }); };
+    if (!SITE.nhanh || nhanhHong || laChu) return google();
+    return new Promise(function (ok, no) {
+      setTimeout(function () { no(new Error('chậm')); }, 2500);
+      fetch(SITE.nhanh + '?luc=' + gocLuc).then(function (r) { return r.text(); }).then(function (t) { if (laDoi(t) !== gocLuc) throw new Error('không đủ'); JSON.parse(t); ok(t); }).catch(no);
+    }).catch(function () { nhanhHong = true; return google(); });
+  }
   function docTin(lan) {
     var du = canDu || !gocLuc;
-    return fetch(SITE.sheetUrl + (du ? '?action=list' : '?action=doi&luc=' + gocLuc)).then(function (r) { return r.text(); })
+    return (du ? fetch(SITE.sheetUrl + '?action=list').then(function (r) { return r.text(); }) : hoiDoi())
       .then(function (t) {
         if (!du && laDoi(t) !== gocLuc) { if (/^\s*</.test(t)) throw new Error('Google bận'); canDu = true; return docTin(lan); }
         if (du && (!/"ok"\s*:\s*true/.test(t) || !/"items"\s*:\s*\[\s*\{/.test(t))) throw new Error('rỗng');

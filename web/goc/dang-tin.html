@@ -750,6 +750,7 @@ async function lenWeb(){
       const luc = Date.now(), t = await (await fetch(SHEET_URL + "?action=list")).text(); if(lan !== lanWeb) return null;
       if(/"ok"\s*:\s*true/.test(t) && /"items"\s*:\s*\[\s*\{/.test(t)){
         try{ const c = await caches.open("bang-hang"); await c.put(new URL("bang-hang-nho", location.href).pathname, new Response('{"luc":' + Math.max(luc, Date.now()) + ',"goc":' + t + '}')); new BroadcastChannel("bang-hang").postMessage(1); }catch(e){}
+        fetch(SHEET_URL + "?action=day", {mode:"no-cors"}).catch(() => {});   // nhờ Google chép căn vừa đổi sang Cloudflare cho khách
         return true;
       }
     }catch(e){}
