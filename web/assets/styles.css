@@ -278,7 +278,6 @@ a, button, select, input { touch-action: manipulation; } .khung button { touch-a
 .gap { display: inline-block; background: var(--do-nen, #d0021b); color: #fff; font-size: .72rem; font-weight: 700; line-height: 1; padding: 4px 7px; border-radius: 6px; white-space: nowrap; margin-left: 8px; vertical-align: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .detail .gap { margin-left: 0; font-size: .86rem; line-height: 1.35; padding: 6px 11px; white-space: normal; }
 .gap-anh { position: absolute; top: 10px; right: 10px; margin: 0; padding: 7px 11px; font-size: .8rem; border-radius: 999px; max-width: calc(100% - 130px); line-height: 1.2; } .xem-bang .gap-anh, .card .loc .gap { display: none; }
 .xem-bang .card .loc { display: flex; align-items: center; } .xem-bang .loc .gap { display: inline-block; flex: 0 1 auto; min-width: 64px; line-height: 1.2; } .loc .dc { overflow: hidden; text-overflow: ellipsis; } .xem-bang .loc .dc { flex: 0 0 auto; max-width: 70%; }
-.nav a.nav-gap { color: var(--do, #d0021b); font-weight: 700; }
 /* hàng nút lọc theo tab Nhà phố, Chung cư, Tập thể (người dùng chốt 25/12) */
 .loc-con { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .loc-con[hidden] { display: none; }
 .loc-con button { min-height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: .93rem; font-weight: 600; cursor: pointer; white-space: nowrap; } .loc-con i { font-style: normal; font-weight: 400; color: var(--muted); margin-left: 2px; }
@@ -481,9 +480,7 @@ html[data-nen=toi] .chu-web { background: #2b2718; border-color: #6d5a26; }
 /* ===== hàng mục đầu trang: MỘT thanh nền nhạt, chỉ mục đang xem nền xanh chữ trắng; Bán gấp chữ đỏ trên nền nhạt, đang xem thì nền đỏ chữ trắng (người dùng đổi tối 26/12, bỏ kiểu từng khối xanh và chữ đỏ nền xanh) ===== */
 html[lang] .nav { gap: 2px; padding: 3px; border-radius: 13px; background: var(--accent-soft); }
 html[lang] .nav a:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 13px; border-radius: 10px; background: none; color: var(--ink); font-weight: 600; box-shadow: none; text-decoration: none; white-space: nowrap; transition: background .15s; }
-html[lang] .nav a.nav-gap:not([hidden]) { color: var(--do, #d0021b); font-weight: 700; }
 html[lang] .nav a[aria-current]:not([hidden]) { background: var(--xanh); color: #fff; }
-html[lang] .nav a.nav-gap[aria-current]:not([hidden]) { background: #d0021b; color: #fff; }
 @media (hover: hover) { html[lang] .nav a:not([aria-current]):not([hidden]):hover { background: var(--card); } }
 @media (min-width: 961px) { html[lang] .top-in .logo { line-height: 1.2; } }
 @media (max-width: 1320px) and (min-width: 961px) { html[lang] .nav { margin-left: 4px; } html[lang] .nav a:not([hidden]) { padding: 0 9px; font-size: .9rem; } html[lang] .top-in .logo { font-size: 1rem; } html[lang] .top-in .logo span { width: 6em; white-space: normal; } }
@@ -523,9 +520,9 @@ html[lang] .card .gap::after { content: ""; position: absolute; z-index: -1; ins
 
 /* nút về trang Đăng tin, chỉ hiện khi mở bài từ trang đó */
 /* ‹ Quay lại: nổi ở góc trái dưới mọi bài, khỏi kéo lên tìm dấu ✕ (người dùng nhờ 27/12). Vào từ trang Đăng tin thì nút Về trang Đăng tin thay chỗ */
-.lui-duoi { position: fixed; left: 14px; bottom: var(--day); z-index: 29; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(20,36,51,.22); cursor: pointer; visibility: hidden; opacity: 0; transition: opacity .2s; } .lui-duoi.hien { visibility: visible; opacity: 1; } .lui-duoi span { font-size: 1.5rem; line-height: 1; margin-top: -3px; } .lui-duoi:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } @media (hover: hover) { .lui-duoi:hover { background: var(--brand-nen); color: #fff; } }
+.lui-duoi { position: fixed; left: var(--trai); bottom: var(--day); z-index: 29; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(20,36,51,.22); cursor: pointer; visibility: hidden; opacity: 0; transition: opacity .2s; } .lui-duoi.hien { visibility: visible; opacity: 1; } .lui-duoi span { font-size: 1.5rem; line-height: 1; margin-top: -3px; } .lui-duoi:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } @media (hover: hover) { .lui-duoi:hover { background: var(--brand-nen); color: #fff; } }
 body:has(.ve-dt) .lui-duoi, body:has(.gallery.toan) .lui-duoi { display: none; } @media print { .lui-duoi { display: none; } }
-.ve-dt { position: fixed; left: 14px; bottom: var(--day); z-index: 30; min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(20,36,51,.22); cursor: pointer; }
+.ve-dt { position: fixed; left: var(--trai); bottom: var(--day); z-index: 30; min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(20,36,51,.22); cursor: pointer; }
 
 /* ô tìm: mục đang mở chưa có thì báo và bày căn ở mục khác (27/12) */
 .tim-bao { margin: 0 0 14px; padding: 12px 14px; border-left: 4px solid var(--brand); border-radius: 8px; background: var(--card); color: var(--ink); line-height: 1.5; }
@@ -535,8 +532,25 @@ body:has(.ve-dt) .lui-duoi, body:has(.gallery.toan) .lui-duoi { display: none; }
 /* đang tải thẻ của trang vừa bấm (27/12): giữ nguyên căn cũ, chỉ mờ đi khi chờ lâu */
 [data-grid] { transition: opacity .15s; } .cho-the [data-grid] { opacity: .45; transition-delay: .25s; }
 /* iPhone: dải 44px sát đáy màn hình, chạm lần đầu chỉ làm hiện thanh công cụ Safari, nên các nút nổi phải nằm trên dải đó (người dùng báo phải bấm hai lần 27/12) */
-:root { --day: max(14px, env(safe-area-inset-bottom)); } @supports (-webkit-touch-callout: none) { :root { --day: 58px; } }
+:root { --day: max(14px, env(safe-area-inset-bottom)); } @supports (-webkit-touch-callout: none) { :root { --day: 84px; } }
 /* Chạm là thấy ngay (người dùng báo nút chưa mượt 27/12): lún nhẹ, sậm màu tức thì; bỏ khoảng chờ chạm đúp. Dùng scale riêng để không đè transform sẵn có */
 :where(a, button, summary, select, label, input, [role="button"]) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :is(button, summary, .btn, .float-call, .quick a, .o-loai a, .cuoi-nc a, .logo):not(:disabled):active { filter: brightness(.88); scale: .97; transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) { :is(button, summary, .btn, .float-call, .quick a, .o-loai a, .cuoi-nc a, .logo):active { scale: none; } }
+.lui-duoi.dang-lui { background: var(--xanh); color: #fff; }
+.so-do { position: fixed; top: 0; left: 0; right: 0; z-index: 99; margin: 0; padding: 6px 8px; background: rgba(0,0,0,.82); color: #fff; font: 11px/1.35 monospace; white-space: pre-wrap; pointer-events: none; }
+/* Mép trái điện thoại là chỗ máy chờ vuốt để quay lại: nút nằm đó thì ngón cái trái chạm lần đầu bị máy giữ mất (người dùng tìm ra 28/12) */
+:root { --trai: 14px; } @media (hover: none) { :root { --trai: 52px; } } .lui-duoi::before { content: ""; position: absolute; inset: -10px -12px; border-radius: inherit; }
+/* ảnh đang tải lại: để nền trơn, không hiện dấu hỏi hay chữ mô tả đè lên */
+img.anh-loi { opacity: 0 !important; }
+/* THANH MỤC, Phương án 1 (người dùng chốt 28/12): nền xanh nhạt, chữ xanh đen, mục đang xem nền xanh; Bán gấp cùng màu các mục khác, có nhãn HOT nhỏ ở góc trên bên phải chữ. Máy hẹp thì vuốt ngang được */
+:root { --nen-muc: #eaf2fc; --chu-muc: #0f172a; --hot: #d93a3f; } html[data-nen=toi] { --nen-muc: var(--accent-soft); --chu-muc: var(--ink); }
+html[lang] .nav { gap: 4px; padding: 4px; border: 0; border-radius: 14px; background: var(--nen-muc); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; } html[lang] .nav::-webkit-scrollbar { display: none; }
+html[lang] .nav a:not([hidden]) { flex-shrink: 0; min-height: 42px; border-radius: 11px; color: var(--chu-muc); font-weight: 600; -webkit-tap-highlight-color: transparent; transition: background .15s, transform .1s; }
+html[lang] .nav a[aria-current]:not([hidden]) { background: var(--xanh); color: #fff; font-weight: 700; }
+html[lang] .nav a.nav-gap { position: relative; z-index: 1; } html[lang] .nav a.nav-gap::after { content: "HOT"; align-self: flex-start; margin: 3px -4px 0 1px; padding: 2px 5px; border-radius: 99px; background: var(--hot); color: #fff; font-size: 9px; font-weight: 700; line-height: 1.1; letter-spacing: .02em; }
+@media (hover: hover) { html[lang] .nav a:not([aria-current]):not([hidden]):hover { background: color-mix(in srgb, var(--xanh) 12%, var(--nen-muc)); } }
+html[lang] .nav a:not([hidden]):active { transform: scale(.96); } html[lang] .nav a:not([aria-current]):not([hidden]):active { background: color-mix(in srgb, var(--xanh) 20%, var(--nen-muc)); }
+@media (max-width: 960px) { html[lang] .nav { gap: 2px; } html[lang] .nav a:not([hidden]) { flex: 1 0 auto; padding: 0 10px; } }
+@media (max-width: 560px) { html[lang] .nav { gap: 0; } html[lang] .nav a:not([hidden]) { padding: 0 5px; font-size: clamp(.74rem, 3.3vw, .9rem) !important; } html[lang] .nav a.nav-gap::after { margin: 2px -15px 0 -2px; padding: 2px 4px; font-size: 8px; } }
+@media (prefers-reduced-motion: reduce) { html[lang] .nav a:not([hidden]):active { transform: none; } }

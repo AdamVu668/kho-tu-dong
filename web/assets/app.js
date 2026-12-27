@@ -9,6 +9,7 @@
   var tuDT = !!SITE.ma && [location.search, document.referrer].some(function (u) { return /[?&]tu=dang-tin(?:&|$)/.test(u); });
   // Sửa bài xong lùi về trang trình duyệt còn giữ sẵn: tải lại để thấy bản mới
   var moLuc = Date.now(); addEventListener('pageshow', function (e) { try { if (e.persisted && +sessionStorage.getItem('hh_doi') > moLuc) location.reload(); } catch (x) { /* bỏ qua */ } });
+  try { if (/[?&]do=1/.test(location.search)) sessionStorage.setItem('hh_do', '[]'); } catch (e) { /* bỏ qua */ }   // ghi trước khi trang chủ dọn link
   function veDT() {
     var trang = SITE.base + 'dang-tin.html#da-dang', con = false;
     // trang Đăng tin còn mở ở thẻ bên kia: đóng thẻ này là về đúng chỗ, bài đang viết dở còn nguyên. Không đóng được thì mở lại trang
@@ -89,6 +90,26 @@
     if (k !== 'the') return; taiSoAnh();
     $$('[data-list]').forEach(netAnh);
   }
+  // máy hẹp, thanh mục phải vuốt ngang: đưa mục đang xem vào giữa, tính lại khi phông chữ đã nạp xong
+  function giuaMuc() { var th = $('.nav'), m = th && $('[aria-current]', th); if (m && th.scrollWidth > th.clientWidth) th.scrollLeft = m.offsetLeft - th.offsetLeft - (th.clientWidth - m.offsetWidth) / 2; }
+  giuaMuc(); if (document.fonts && document.fonts.ready) { document.fonts.ready.then(giuaMuc); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', giuaMuc); }
+  // Ảnh tải hỏng (mạng chập chờn, Google tạm từ chối): tự tải lại 3 lần, đổi đường dự phòng, không để dấu hỏi (người dùng báo 28/12)
+  function duongAnh(goc, lan) {
+    var g = /^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]+)(?:=w(\d+))?/.exec(goc), w = g && +(g[2] || 900);
+    if (!g) return /^(data|blob):/.test(goc) ? goc : goc.split('?')[0] + '?lai=' + lan;
+    return lan === 1 ? 'https://lh3.googleusercontent.com/d/' + g[1] + '=w' + (w + 1) : lan === 2 ? 'https://drive.google.com/thumbnail?id=' + g[1] + '&sz=w' + w : goc;
+  }
+  function taiLai(m) {
+    var s = m.getAttribute('src'); if (!s || m.hhHen) return;
+    if (!m.hhGoc || s !== m.hhDang) { m.hhGoc = s; m.hhLan = 0; }
+    m.classList.add('anh-loi'); if (m.hhLan >= 3) return; m.hhLan++;
+    m.hhHen = setTimeout(function () { m.hhHen = 0; if (m.getAttribute('src') !== s) return; m.hhDang = duongAnh(m.hhGoc, m.hhLan); m.src = m.hhDang; }, [600, 2500, 8000][m.hhLan - 1] * (0.8 + Math.random() * 0.5));
+  }
+  document.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'IMG') taiLai(e.target); }, true);
+  document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IMG') e.target.classList.remove('anh-loi'); }, true);
+  $$('img').forEach(function (m) { if (m.complete && !m.naturalWidth) taiLai(m); });   // hỏng trước khi mã này chạy
+  function thuLaiHet() { if (!document.hidden) $$('img.anh-loi').forEach(function (m) { if (!m.hhHen && m.hhLan >= 3) { m.src = m.hhDang = m.hhGoc; m.hhLan = 0; } }); }
+  window.addEventListener('online', thuLaiHet); document.addEventListener('visibilitychange', thuLaiHet); window.addEventListener('pageshow', thuLaiHet);
   function netAnh(o) { $$('img.ro', o).forEach(function (m) { var s = m.getAttribute('src'), t = s.replace(/(anh-tuyen-pho|anh-minh-hoa)\/nho\//, '$1/').replace(/=w200$/, '=w900'); if (t !== s) m.src = t; }); }
   // ảnh của từng căn để vuốt ngay trên thẻ: thẻ tải theo ngăn thì có sẵn (soAnh.moi); thẻ nằm sẵn trong trang, căn gợi ý thì hỏi ngăn anh/<2 số cuối của mã>.json (27/12)
   function taiSoAnh(ds) {
@@ -467,7 +488,7 @@
       $$('[data-xep]', list).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.xep === s)); });
       $$('.o-xep', list).forEach(function (o) { var c = s !== 'moi' && $('[data-xep="' + s + '"]', o); o.dataset.chieu = !c ? '' : /giam$/.test(s) ? 'giam' : 'tang'; });
       $('[data-empty]', list).hidden = n > 0 || doiChu; if (!n && fixedQuan && goChu) { var oRong = $('[data-empty]', list), aHN = $('.ca-hn', oRong); if (!aHN) { aHN = document.createElement('a'); aHN.className = 'ca-hn'; oRong.appendChild(document.createTextNode(' ')); oRong.appendChild(aHN); } aHN.href = SITE.base + 'nha-dat/?q=' + encodeURIComponent(goChu); aHN.textContent = 'Tìm “' + goChu + '” trên cả Hà Nội'; }
-      $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? (muc || L.loai) === m.dataset.muc : !L.loai); if (dung) m.setAttribute('aria-current', 'page'); else m.removeAttribute('aria-current'); });   // mục đang xem
+      $$('.nav [data-muc]').forEach(function (m) { var dung = !fixedQuan && (m.dataset.muc ? (muc || L.loai) === m.dataset.muc : !L.loai); if (dung) { m.setAttribute('aria-current', 'page'); giuaMuc(); } else m.removeAttribute('aria-current'); });   // mục đang xem
       if (h1 && !fixedQuan) { var ten = H1[L.loai] || (muc === 'nhapho' ? (KIEU.filter(function (k) { return k[0] === L.loai; })[0] || ['', 'Nhà phố'])[1] + ' Hà Nội' : quan ? 'Nhà đất Hà Nội' : h1Goc); if (quan) { var tq = form.elements.quan.selectedOptions[0].text; ten = / Hà Nội$/.test(ten) ? ten.replace(/Hà Nội$/, tq) : ten + ' ' + tq; } if (h1.textContent !== ten) h1.textContent = ten; if (chung) document.title = (chu ? SITE.cfg.name + ' – Mua bán nhà đất Hà Nội' : ten + ' | ' + SITE.cfg.name); }
       if (chung) { main.classList.toggle('o-chu', chu); main.classList.toggle('o-ds', !chu); $('.nav').classList.toggle('nav-chu', chu); if (chu) list.setAttribute('data-trang-chu', ''); else list.removeAttribute('data-trang-chu'); }
       // Trang chủ mà đang lọc thì link là trang danh sách: tải lại, gửi link đi vẫn ra đúng kết quả
@@ -655,16 +676,19 @@
   document.addEventListener('pointerdown', taiTruoc, { passive: true }); document.addEventListener('pointerover', function (e) { if (e.pointerType === 'mouse') taiTruoc(e); }, { passive: true });
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-ve-dt]')) return veDT();
-    if (e.target.closest('[data-lui]') && Date.now() - luiLuc > 700) luiVe();
+    if (e.target.closest('[data-lui]')) bamLui();
   });
-  // Quay lại: nhận ngay lúc nhấc ngón tay. iPhone đang trôi trang thì lần chạm đầu chỉ để dừng trang, không thành cú bấm (người dùng báo 27/12)
+  // Quay lại (iPhone phải bấm hai lần, người dùng báo 27 và 28/12): nhận ngay lúc nhấc ngón tay, cả khi iPhone tự hủy cú chạm (đang trôi trang, đang hiện thanh công cụ) mà ngón tay không hề kéo đi.
+  // Chạm rồi thì báo "Đang quay lại…" và khóa tới lúc trang về: mạng chậm mà bấm tiếp là lùi quá hai trang (đã thử lõi Safari và Chrome)
   var luiLuc = 0, chamLui = null;
-  addEventListener('pageshow', function () { luiLuc = 0; });
-  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; chamLui = e.touches.length === 1 && e.target.closest && e.target.closest('[data-lui]') ? { x: t.clientX, y: t.clientY, luc: Date.now() } : null; }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    var c = chamLui, t = e.changedTouches[0]; chamLui = null; if (!c || Math.abs(t.clientX - c.x) > 12 || Math.abs(t.clientY - c.y) > 12 || Date.now() - c.luc > 900) return;
-    if (e.cancelable) e.preventDefault(); luiLuc = Date.now(); luiVe();
-  }, { passive: false });
+  var baoLui = function (dang) { $$('.lui-duoi').forEach(function (n) { n.classList.toggle('dang-lui', dang); n.lastChild.textContent = dang ? ' Đang quay lại…' : ' Quay lại'; }); };
+  function bamLui() { if (Date.now() - luiLuc < 5000) return; luiLuc = Date.now(); baoLui(true); luiVe(); setTimeout(function () { baoLui(false); }, 5000); }
+  addEventListener('pageshow', function () { luiLuc = 0; baoLui(false); });
+  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; chamLui = e.touches.length === 1 && e.target.closest && e.target.closest('[data-lui]') ? { x: t.clientX, y: t.clientY, luc: Date.now(), cuon: window.scrollY } : null; }, { passive: true });   // ngón cái đặt nghiêng hay lăn 20–35px: vẫn là bấm, miễn trang không cuộn theo
+  document.addEventListener('touchmove', function (e) { var c = chamLui, t = e.touches[0]; if (c && Math.hypot(t.clientX - c.x, t.clientY - c.y) > 40) chamLui = null; }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(function (k) {
+    document.addEventListener(k, function (e) { var c = chamLui, t = e.changedTouches[0]; chamLui = null; if (!c || Date.now() - c.luc > 1500 || Math.abs(window.scrollY - c.cuon) > 12 || t && Math.hypot(t.clientX - c.x, t.clientY - c.y) > 40) return; if (e.cancelable) e.preventDefault(); bamLui(); }, { passive: false });
+  });
   function luiVe() {
     var tu = document.referrer;
     if (tuDT) return veDT(); if (/\/dang-tin(?:\.html)?(?:[?#]|$)/.test(tu)) { location.href = SITE.base; return; }   // vừa sửa xong quay về bài: thoát ra là về web, không rơi lại trang Đăng tin
@@ -672,7 +696,24 @@
   }
 
   // nút ‹ Quay lại phía dưới: chỉ hiện khi dấu ✕ trên ảnh đã khuất, khỏi che giá ở đầu bài
-  (function () { var n = $('.lui-duoi'), x = $('.g-lui'); if (!n || !x) return; if (!window.IntersectionObserver) return n.classList.add('hien'); new IntersectionObserver(function (v) { n.classList.toggle('hien', !v[v.length - 1].isIntersecting); }, { rootMargin: '-60px 0px 0px' }).observe(x); })();
+  // Bài đổi giá, đổi ảnh thì máy vẽ lại cả bài, nút cũng là nút mới: phải canh lại, không thì nút biến mất (28/12)
+  var canhLui = null;
+  function hienLui() {
+    if (canhLui) canhLui.disconnect(); var n = $('.lui-duoi'), x = $('.g-lui'); if (!n || !x) return; if (!window.IntersectionObserver) return n.classList.add('hien');
+    canhLui = new IntersectionObserver(function (v) { n.classList.toggle('hien', !v[v.length - 1].isIntersecting); }, { rootMargin: '-60px 0px 0px' }); canhLui.observe(x);
+  }
+  hienLui();
+  // Sổ đo cú chạm: chỉ hiện khi tự mở web với ?do=1 ở cuối link, để biết iPhone thật báo gì (28/12). Đóng thẻ là tắt
+  (function () {
+    var so; try { so = JSON.parse(sessionStorage.getItem('hh_do')); } catch (e) { return; } if (!so) return;
+    var o = document.createElement('pre'); o.className = 'so-do'; document.body.appendChild(o);
+    var ghi = function (e) {
+      var t = (e.changedTouches || [])[0], d = new Date();
+      so.push(d.getSeconds() + '.' + String(d.getMilliseconds()).padStart(3, '0') + ' ' + e.type + (e.persisted ? ' giữ' : '') + (t ? ' ' + String(e.target.className || e.target.tagName).slice(0, 18) + ' y' + Math.round(t.clientY) + '/' + innerHeight : ' ' + location.pathname.slice(-22) + ' ls' + history.length));
+      so = so.slice(-14); o.textContent = so.join('\n'); try { sessionStorage.setItem('hh_do', JSON.stringify(so)); } catch (x) { /* bỏ qua */ }
+    };
+    ['touchstart', 'touchend', 'touchcancel', 'click', 'pageshow', 'pagehide', 'popstate'].forEach(function (k) { addEventListener(k, ghi, { passive: true, capture: true }); });
+  })();
 
   if (tuDT) { var nutDT = document.createElement('button'); nutDT.type = 'button'; nutDT.className = 've-dt'; nutDT.setAttribute('data-ve-dt', ''); nutDT.textContent = '‹ Về trang Đăng tin'; document.body.appendChild(nutDT); }
 
@@ -924,7 +965,7 @@
     }
     if ($('.gallery.toan')) return true;   // khách đang phóng to ảnh thì để yên
     var y = window.scrollY, lq = !o404 && $$('.sec', main).pop(); main.innerHTML = M.thanTin(x, ds); if (lq) { var l2 = $$('.sec', main).pop(); if (l2) l2.replaceWith(lq); else $('.detail', main).appendChild(lq); }
-    boAnh($('[data-gallery]', main)); vuotAnhThe($('.detail > .sec .grid', main)); banDo(main); if (window.CHU_WEB) window.CHU_WEB(main, x.id); document.title = M.tieuDe(x); SITE.h = x.h; window.scrollTo(0, y);
+    boAnh($('[data-gallery]', main)); vuotAnhThe($('.detail > .sec .grid', main)); banDo(main); hienLui(); if (window.CHU_WEB) window.CHU_WEB(main, x.id); document.title = M.tieuDe(x); SITE.h = x.h; window.scrollTo(0, y);
     if (o404) { history.replaceState(null, '', M.url('tin/' + x.slug + '/')); SITE.ma = x.id; o404 = null; }
     return true;
   }

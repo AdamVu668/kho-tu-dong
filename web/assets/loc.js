@@ -271,7 +271,35 @@
       if (can) n = n.replace(new RegExp(D + '([1-9])\\s?P?N\\s*[-,+/&]?\\s*([1-9])\\s?(?:WC|VS|W|NVS)(?![\\p{L}\\d])', 'giu'), '$1 phòng ngủ, $2 vệ sinh').replace(new RegExp(D + '([1-9])\\s?N(?=\\s*(?:$|[,.;:+)/&]|\\s(?:và|\\d)))', 'giu'), '$1 phòng ngủ');
       return n.replace(/(?<![\p{L}\d.,/-])([1-9])\s?PN(?![\p{L}\d])/giu, '$1 phòng ngủ').replace(/(?<![\p{L}\d.,/-])([1-9])\s?(?:VS|WC)(?![\p{L}\d])/giu, '$1 vệ sinh'); }).join('\n');
   }
-  function boYLap(bai) { bai = bai == null ? bai : moKyHieu(bai);
+  const KHAC_TANG = /hầm|(?<!\p{L})tum(?!\p{L})|lửng|tầng nổi|(?<!\p{L})khối(?!\p{L})|bên cạnh|hàng xóm|\d\s*m?[²2]?\s*x\s*\d/iu, KHAC_TRUOC = /(?:móng|phép|quy hoạch|đập|có thể|(?<!\p{L})lên|nhu cầu|được xây|xây được|hợp xây|để xây|về xây|xây lại)(?!\p{L})[^.;]{0,30}$/iu;
+  const TIEN_T = /(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?)\s*(?:tr|triệu)(?: đồng)?\s*\/?\s*(?:1 |một |mỗi )?tháng/iu, tienSo = (s) => s.replace(/\s/g, '').replace('–', '-');
+  const DEM_T = /^(?:hiện tại|hiện|nhà|chủ|đang|được|cho|thuê|có|sẵn|dòng tiền|doanh thu|thu nhập|ổn định|đều|khoảng|gần|đạt|là|với|giá|vận hành|nhẹ nhàng|khai thác|đơn vị|theo thông tin cung cấp|[\s:,])+$/iu;
+  const Y_CHUNG = [
+    [/^(?:nhà |có |nhà có |có sẵn )?gara(?: ô tô)?$/iu, /(?<!\p{L})gara(?!\p{L})/iu],
+    [/^(?:nhà |có |nhà có |có sẵn )?thang máy$/iu, /(?<!(?:chờ|lắp|đặt|thêm|làm|chưa có|không có|không)\s)thang máy/iu],
+    [/^(?:nhà |có |để lại |tặng )?(?:đủ|full|đầy đủ) nội thất$|^nội thất (?:đầy đủ|đủ|full)$/iu, /(?:toàn bộ|tặng|để lại|đủ|full)[^,.;]{0,14} nội thất|nội thất[^,.;]{0,12} (?:đủ|full|để lại|làm từ)/iu],
+    ...[['2', 'hai'], ['3', 'ba'], ['4', 'bốn']].map(([s, c]) => [new RegExp('^(?:nhà |có |nhà có )?(?:' + s + '|' + c + ') (?:mặt )?thoáng$', 'iu'), new RegExp('(?<![\\d\\p{L}])(?:' + s + '|' + c + ') (?:mặt )?thoáng' + (s === '2' ? '|thoáng (?:cả )?trước (?:và )?sau|trước (?:và )?sau (?:đều )?thoáng' : ''), 'iu')])];
+  function boTangThoang(L) {
+    L = L.map((l) => l.normalize('NFC')); const canHo = /^\P{L}*bán (?:căn hộ(?! dịch vụ)|tập thể|chung cư(?! mini))/iu.test(L[0]);
+    const DTD = (l, i) => i && /^[-+]\s*diện tích[^:]*\d/iu.test(l), laDT = (l, i) => DTD(l, i) && /(?<![\d–-])\d+\s*tầng/iu.test(l), dt = L.findIndex(laDT), tg = dt > 0 && !canHo ? /(?<![\d–-])(\d+)\s*tầng/iu.exec(L[dt])[1] : '';
+    const hoa = (s) => s[0].toUpperCase() + s.slice(1), T = tg && new RegExp('(?<![\\d–.,/-])(?<!\\d\\s?[x–-]\\s?)' + tg + '\\s*tầng(?!\\p{L}|\\s*(?:đều|mỗi|nào|đầu|trên|dưới|x(?!\\p{L})))', 'iu');
+    if (tg) L = L.map((l, i) => { if (!i || i === dt || !/^\+/.test(l) || SDT.test(l) || !T.test(l)) return l;
+      if (new RegExp('^\\+\\s*(?:thiết kế|số tầng|quy mô|kết cấu|nhà(?: xây)?)?:?\\s*' + tg + '\\s*tầng[.:\\s]*$', 'iu').test(l)) return null;
+      if (/^\+\s*(?:đất|dt|nhà)?\s*\d+(?:[.,]\d+)?\s*m[²2][,\s]*(?:mt|mặt tiền)\s*\d+(?:[.,]\d+)?\s*m[,\s]*\d+\s*tầng[.\s]*$/iu.test(l)) return null;
+      if (KHAC_TANG.test(l) || KHAC_TRUOC.test(l.slice(0, T.exec(l).index)) || /^\+\s*(?:giá|pháp lý|diện tích)/iu.test(l)) return l;
+      const n = l.replace(/^\+\s*/, ''), m = T.exec(n), dau = n.slice(0, m.index), sau = n.slice(m.index + m[0].length);
+      let s = /^\s*thang máy/iu.test(sau) && dau.trim() && !/(?:thiết kế|có|và|,)\s*$/iu.test(dau) ? dau.trim() + ', ' + sau.trim() : (dau.trim() ? dau : /^\s*(?:mới|chắc|kiên|đẹp|cũ|hiện đại|thoáng)/iu.test(sau) ? 'Nhà ' : '') + '\u0001' + sau.replace(/^\s*(?:gồm có|gồm)(?=\s)/iu, dau.trim() ? '$&' : '');
+      s = s.replace(/:\s*\u0001(?=\s*(?:đầy đủ|đủ)(?!\p{L}))/iu, ' ').replace(/gồm\s*\u0001(?=\s*(?:đầy đủ|đủ)(?!\p{L}))/iu, '').replace(/^nhà\s*\u0001\s*với(?=\s)/iu, 'Nhà có').replace(/(?:(?:với|có|,)\s+)?(?:thiết kế|quy mô|gồm|cao)\s*\u0001\s*(?=[,.;]|$)/iu, '').replace(/\u0001/g, '').replace(/\s+([,.:;])/g, '$1').replace(/^[\s,.:;]+/, '').replace(/,\s*,/g, ',').replace(/\s{2,}/g, ' ').trim();
+      return !s || DEM_Y.test(s + ' ') ? null : '+ ' + hoa(s); }).filter((l) => l !== null);
+    const gt = new Set(); L = L.map((l, i) => { if (!i || !/^\+/.test(l) || SDT.test(l) || /^\+\s*(?:giá|pháp lý|diện tích)/iu.test(l)) return l; const cham = /\.\s*$/.test(l), v = l.replace(/^\+\s*/, '').replace(/[.\s]+$/, '').split(/,\s+/), moi = [];
+      const g = v.map((x) => { const m = TIEN_T.exec(x); if (!m) return x; const k = tienSo(m[1]); if (!gt.has(k)) { moi.push(k); return x; } const r = x.replace(TIEN_T, ''); if (DEM_T.test(r + ' ')) return ''; const h = /^(tự vận hành[^:,]*):/iu.exec(x); return h && DEM_T.test(r.slice(h[0].length) + ' ') ? h[1] : x; }).filter(Boolean); moi.forEach((k) => gt.add(k));
+      return g.join() === v.join() ? l : g.length ? '+ ' + hoa(g.join(', ')) + (cham ? '.' : '') : null; }).filter((l) => l !== null);
+    for (const [RIENG, CO] of Y_CHUNG) { const M = L.map((l, i) => !i || SDT.test(l) || !/^[-+]/.test(l) ? [] : l.replace(/^[-+]\s*/, '').replace(/[.\s]+$/, '').split(/,\s+/)); let ro = M.some((v, i) => v.some((x) => CO.test(x) && !(/^\+/.test(L[i]) && RIENG.test(x.trim()))));
+      L = L.map((l, i) => { if (!i || !/^\+/.test(l) || !M[i].some((x) => RIENG.test(x.trim()))) return l; const g = M[i].filter((x) => { if (!RIENG.test(x.trim())) return true; if (ro) return false; ro = true; return true; });
+        return g.length === M[i].length ? l : g.length ? '+ ' + hoa(g.join(', ')) + (/\.\s*$/.test(l) ? '.' : '') : null; }).filter((l) => l !== null); }
+    return L;
+  }
+  function boYLap(bai) { bai = bai == null ? bai : moKyHieu(bai); if (bai != null) { const g = String(bai).split('\n'), m = boTangThoang(g); if (m.join('\n') !== g.join('\n')) bai = m.join('\n'); }
     const L = String(bai == null ? '' : bai).split('\n'), dt = L.findIndex((l, i) => i && /^[-+]\s*diện tích[^:]*\d/iu.test(l)); if (L.length < 4) return bai;
     const D = dt > 0 ? L[dt].normalize('NFC') : '', so = (re) => (re.exec(D) || [])[1], tg = so(/(?<![\d–-])(\d+)\s*tầng/iu), ng = so(/(\d+)\s*phòng ngủ/iu), vs = so(/(\d+)\s*(?:phòng )?(?:vệ sinh|wc)/iu);
     const CHAN = '(?<!(?:thành|thêm|lên|được|mỗi|trên|dưới|từ|đến|tới|cải tạo|sửa|chia|còn|phép|móng|xây tiếp|cả|đủ|[\\d–,-])\\s*)(?<![\\p{L}\\d])', KHUNG = '(?=\\s*(?:$|[,.;+]|và(?!\\p{L})))';
@@ -361,7 +389,7 @@
     for (let i = 1; i < ra.length; i++) if (/^-\s*tầng\s*\d+\s*[–‑-]\s*\d+\s*:\s*$/iu.test(ra[i])) { const k = ra.findIndex((l, q) => q && /^\+\s*mỗi tầng\s+\d/iu.test(l)); if (k > 0) { ra[i] = ra[i].trim() + ' ' + ra[k].replace(/^\+\s*M/u, 'm').replace(/\.\s*$/, ''); ra.splice(k, 1); if (k < i) i--; } else ra.splice(i--, 1); }
     ra = ra.map((l, i) => l.replace(/^(-\s*tầng\s*)(\d+)\s*,\s*(\d+)(?=\s*:\s*mỗi tầng)/iu, (m, a, p, q) => q - p > 1 && !ra.some((y, k) => k !== i && /^[-+]\s*tầng/iu.test(y) && LIEN(+p + 1, +q - 1).some((n) => new RegExp('tầng[^:]*(?<!\\d)' + n + '(?!\\d)', 'iu').test(y))) ? a + p + '–' + q : m));
     const soT = (l) => +(/^-\s*tầng\s*(\d+)/iu.exec(l) || [])[1] || 0; for (let i = 1; i < ra.length; i++) for (let k = i; k > 1 && soT(ra[k]) && soT(ra[k - 1]) > soT(ra[k]); k--) [ra[k - 1], ra[k]] = [ra[k], ra[k - 1]];
-    return ra.join('\n');
+    return boTangThoang(ra).join('\n');
   }
   function nghiSai(bai, x) {
     const L = String(bai || '').split('\n'), cao = caoNha(L, x), ra = [], than = L.slice(1).filter((l) => !SDT.test(l)), so = (s) => +String(s).replace(',', '.');
