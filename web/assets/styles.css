@@ -527,3 +527,4 @@ html[lang] .card .gap::after { content: ""; position: absolute; z-index: -1; ins
 /* ô tìm: mục đang mở chưa có thì báo và bày căn ở mục khác (27/12) */
 .tim-bao { margin: 0 0 14px; padding: 12px 14px; border-left: 4px solid var(--brand); border-radius: 8px; background: var(--card); color: var(--ink); line-height: 1.5; }
 .ca-hn { font-weight: 700; white-space: normal; }
+.ve-kho { position: fixed; left: 14px; top: 50%; z-index: 60; width: 222px; min-height: 56px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: inherit; font-size: 1.05rem; font-weight: 700; box-shadow: 0 6px 24px rgba(20,36,51,.35); cursor: pointer; }

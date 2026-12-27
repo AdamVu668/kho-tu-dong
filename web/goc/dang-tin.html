@@ -1605,6 +1605,33 @@ $("#mineList").onclick = async e => {
   }catch(err){ b.disabled = false; b.textContent = "Lỗi"; }
 };
 </script>
+<script>
+  /* 🔒 Khoá dọc CẢ MÀN HÌNH khi vuốt chéo (người dùng dặn 27/12): tay lệch khỏi ngang tới khoảng 63 độ thì trang đứng yên, chỉ vuốt gần thẳng đứng mới cuộn.
+     iPhone chốt cuộn hay không ngay ở nhịp chạm đầu, nên nhịp đầu dù mới nhích 1–2 điểm cũng phải quyết. Lỡ giữ nhầm một cú cuộn dọc thì tự cuộn thay, không để trang chết cứng */
+  function huongTay(dx, dy, som) { dx = Math.abs(dx); dy = Math.abs(dy); return !som && Math.max(dx, dy) < 5 ? '' : dx > dy * .5 ? 'x' : 'y'; }
+  (function () {
+    var a = null, hg = '', giu = false, o = null, yCu = 0, tCu = 0, toc = 0, troi = 0;
+    var cuonDuoc = function (n, ngang) { for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentNode) { var c = ngang ? n.scrollWidth > n.clientWidth + 1 : n.scrollHeight > n.clientHeight + 1; if (c && /auto|scroll/.test(getComputedStyle(n)[ngang ? 'overflowX' : 'overflowY'])) return n; } return null; };
+    var cuon = function (d) { if (o) o.scrollTop += d; else window.scrollBy(0, d); };
+    document.addEventListener('touchstart', function (e) {
+      cancelAnimationFrame(troi); var t = e.touches[0], n = e.target; hg = ''; giu = false; a = null; if (e.touches.length !== 1 || !n.closest || n.closest('input, textarea, select, iframe, [contenteditable]')) return;
+      if ((t.clientX < 24 || t.clientX > innerWidth - 24) && !n.closest('.khung, .thumbs')) return;   // mép màn hình: để máy vuốt quay lại trang
+      if (cuonDuoc(n, true)) return;   // dãy số trang tự trượt ngang, đã khoá dọc riêng
+      a = { x: t.clientX, y: t.clientY }; o = cuonDuoc(n, false);
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!a) return; if (e.touches.length > 1) { a = null; return; } var t = e.touches[0], dx = t.clientX - a.x, dy = t.clientY - a.y; if (!dx && !dy) return;
+      if (!hg) hg = huongTay(dx, dy);
+      if (hg === 'y') { if (!giu || !e.cancelable) { a = null; return; } e.preventDefault(); cuon(yCu - t.clientY); toc = (yCu - t.clientY) / Math.max(1, e.timeStamp - tCu); yCu = t.clientY; tCu = e.timeStamp; return; }
+      if ((hg || huongTay(dx, dy, true)) === 'x') { if (e.cancelable) { e.preventDefault(); giu = true; yCu = t.clientY; tCu = e.timeStamp; } } else if (!giu) a = null; else if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchend', function () {
+      if (a && hg === 'y' && giu && Math.abs(toc) > .1) { var v = toc, luc = performance.now(), chay = function (n) { var ms = Math.min(40, Math.max(0, n - luc)); luc = n; cuon(v * ms); v *= Math.pow(.997, ms); if (Math.abs(v) > .03) troi = requestAnimationFrame(chay); }; troi = requestAnimationFrame(chay); }
+      a = null; toc = 0;
+    }, { passive: true });
+    document.addEventListener('touchcancel', function () { a = null; toc = 0; }, { passive: true });
+  })();
+</script>
 </body>
 </html>
 

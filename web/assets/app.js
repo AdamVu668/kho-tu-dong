@@ -56,7 +56,27 @@
     var toi = ++luotVe, ve = function () { if (toi === luotVe && window.scrollY > 0) window.scrollTo(0, 0); };
     window.scrollTo(0, 0); requestAnimationFrame(ve); [50, 120, 250, 450, 700].forEach(function (t) { setTimeout(ve, t); });
   }
-  if (((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type === 'navigate' && !location.hash) veDau();
+  var kieuMo = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type;
+  if (kieuMo === 'navigate' && !location.hash) veDau();
+  /* ‹ Vuốt lùi, bấm quay lại: về ĐÚNG căn vừa bấm (người dùng báo 27/12: iPhone nhảy xuống cuối trang). iPhone có thể mang chỗ cuộn của bài vừa đọc sang danh sách ngắn hơn, nên kẹt ở đáy.
+     Nhớ căn vừa bấm và khoảng cách tới mép trên, trang hiện lại thì giữ căn đó đúng chỗ hơn một giây; khách chạm hay cuộn thì thôi ngay. Dùng cho mọi trang */
+  var choCu = null, lucBam = 0;
+  function giuCho(c) {
+    if (!c) return; var toi = ++luotVe, ve = function () {
+      if (toi !== luotVe) return; var y = c.y, n = c.ma && $$('[data-ma="' + c.ma + '"]').filter(function (x) { return x.getClientRects().length; })[c.k || 0];
+      if (n) y = window.scrollY + n.getBoundingClientRect().top - c.tren; if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, Math.max(0, y));
+    };
+    addEventListener('scroll', ve, { passive: true });
+    ve(); requestAnimationFrame(ve); [50, 120, 250, 450, 700, 1000, 1400].forEach(function (g) { setTimeout(ve, g); }); setTimeout(function () { removeEventListener('scroll', ve); }, 1450);
+  }
+  function nhoCho(the) {
+    var c = { y: Math.round(window.scrollY) }, ma = the && the.getAttribute('data-ma');
+    if (ma && /^[\w-]+$/.test(ma)) { c.ma = ma; c.tren = the.getBoundingClientRect().top; c.k = Math.max(0, $$('[data-ma="' + ma + '"]').filter(function (x) { return x.getClientRects().length; }).indexOf(the)); }
+    choCu = c; try { history.replaceState(Object.assign({}, history.state, { y: c.y, cho: c }), ''); } catch (e) { /* còn choCu */ }
+  }
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return; lucBam = Date.now(); nhoCho(a.closest('[data-ma]')); });
+  addEventListener('pagehide', function () { if (Date.now() - lucBam > 1e4) nhoCho(null); });
+  addEventListener('pageshow', function (e) { if (e.persisted) { lucBam = 0; giuCho(choCu); } });
 
   /* ---------- kiểu xem: bảng (mặc định) hay thẻ, nhớ lựa chọn trên máy khách ---------- */
   var soAnh = { ds: null, hen: null, moi: {} };
@@ -165,17 +185,31 @@
   // 🔒 vuốt ngang KHÔNG sang trang nữa (người dùng dặn 26/12): chuyển trang bằng dãy số trượt, ‹ ›
 
   /* ---------- Dạng thẻ: vuốt ảnh từng căn ngay trên thẻ, không cần mở bài (người dùng dặn 26/12). Chỉ vuốt trên ảnh, vuốt chỗ khác không có gì xảy ra ---------- */
-  /* Lướt ảnh thì trang phải ĐỨNG YÊN (người dùng gửi video 26/12: tay hơi chéo là trang trôi lên xuống, thanh địa chỉ thò thụt, khung rung).
-     Tay chéo tới gần 60 độ vẫn tính là lướt ngang. iPhone chỉ cho chặn cuộn ngay từ nhịp chạm đầu tiên, nên phải quyết từ nhịp đầu, đừng đợi */
-  function huongTay(dx, dy) { dx = Math.abs(dx); dy = Math.abs(dy); return Math.max(dx, dy) < 5 ? '' : dx > dy * .6 ? 'x' : 'y'; }
-  function khoaTrang(o, nhan) {
-    var a = null, hg = '';
-    o.addEventListener('touchstart', function (e) { var t = e.touches[0]; hg = ''; a = e.touches.length === 1 && nhan(t) ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
-    o.addEventListener('touchmove', function (e) {
-      if (!a || e.touches.length > 1) { a = null; return; } var dx = e.touches[0].clientX - a.x, dy = e.touches[0].clientY - a.y; if (!hg) hg = huongTay(dx, dy);
-      if (hg === 'y') { a = null; return; } if ((hg === 'x' || Math.abs(dx) > Math.abs(dy)) && e.cancelable) e.preventDefault();
+  /* 🔒 Khoá dọc CẢ MÀN HÌNH khi vuốt chéo (người dùng dặn 27/12): tay lệch khỏi ngang tới khoảng 63 độ thì trang đứng yên, chỉ vuốt gần thẳng đứng mới cuộn.
+     iPhone chốt cuộn hay không ngay ở nhịp chạm đầu, nên nhịp đầu dù mới nhích 1–2 điểm cũng phải quyết. Lỡ giữ nhầm một cú cuộn dọc thì tự cuộn thay, không để trang chết cứng */
+  function huongTay(dx, dy, som) { dx = Math.abs(dx); dy = Math.abs(dy); return !som && Math.max(dx, dy) < 5 ? '' : dx > dy * .5 ? 'x' : 'y'; }
+  (function () {
+    var a = null, hg = '', giu = false, o = null, yCu = 0, tCu = 0, toc = 0, troi = 0;
+    var cuonDuoc = function (n, ngang) { for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentNode) { var c = ngang ? n.scrollWidth > n.clientWidth + 1 : n.scrollHeight > n.clientHeight + 1; if (c && /auto|scroll/.test(getComputedStyle(n)[ngang ? 'overflowX' : 'overflowY'])) return n; } return null; };
+    var cuon = function (d) { if (o) o.scrollTop += d; else window.scrollBy(0, d); };
+    document.addEventListener('touchstart', function (e) {
+      cancelAnimationFrame(troi); var t = e.touches[0], n = e.target; hg = ''; giu = false; a = null; if (e.touches.length !== 1 || !n.closest || n.closest('input, textarea, select, iframe, [contenteditable]')) return;
+      if ((t.clientX < 24 || t.clientX > innerWidth - 24) && !n.closest('.khung, .thumbs')) return;   // mép màn hình: để máy vuốt quay lại trang
+      if (cuonDuoc(n, true)) return;   // dãy số trang tự trượt ngang, đã khoá dọc riêng
+      a = { x: t.clientX, y: t.clientY }; o = cuonDuoc(n, false);
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!a) return; if (e.touches.length > 1) { a = null; return; } var t = e.touches[0], dx = t.clientX - a.x, dy = t.clientY - a.y; if (!dx && !dy) return;
+      if (!hg) hg = huongTay(dx, dy);
+      if (hg === 'y') { if (!giu || !e.cancelable) { a = null; return; } e.preventDefault(); cuon(yCu - t.clientY); toc = (yCu - t.clientY) / Math.max(1, e.timeStamp - tCu); yCu = t.clientY; tCu = e.timeStamp; return; }
+      if ((hg || huongTay(dx, dy, true)) === 'x') { if (e.cancelable) { e.preventDefault(); giu = true; yCu = t.clientY; tCu = e.timeStamp; } } else if (!giu) a = null; else if (e.cancelable) e.preventDefault();
     }, { passive: false });
-  }
+    document.addEventListener('touchend', function () {
+      if (a && hg === 'y' && giu && Math.abs(toc) > .1) { var v = toc, luc = performance.now(), chay = function (n) { var ms = Math.min(40, Math.max(0, n - luc)); luc = n; cuon(v * ms); v *= Math.pow(.997, ms); if (Math.abs(v) > .03) troi = requestAnimationFrame(chay); }; troi = requestAnimationFrame(chay); }
+      a = null; toc = 0;
+    }, { passive: true });
+    document.addEventListener('touchcancel', function () { a = null; toc = 0; }, { passive: true });
+  })();
   // Mượt (người dùng dặn 26/12): ảnh kế nằm sẵn hai bên từ trước khi chạm; chạm giữa lúc đang trượt thì ảnh dừng ngay dưới tay, không nhảy cóc.
   // Máy tắt hiệu ứng (Windows, iPhone "Giảm chuyển động") VẪN phải trượt nốt theo tay: bỏ đoạn này thì ảnh nhảy cái rụp
   function vuotAnhThe(grid) {
@@ -226,10 +260,9 @@
       var d = e.target.closest('[data-di-the]'); if (d) { e.preventDefault(); e.stopPropagation(); return chuyen(d.closest('.card-img'), +d.dataset.diThe); }
       if (daKeo) { daKeo = false; e.preventDefault(); e.stopPropagation(); }
     }, true);
-    var khoaCa = function () { $$('.card-img', grid).forEach(function (h) { if (h._khoa) return; h._khoa = true; khoaTrang(h, function (t) { return !h.closest('.xem-bang') && t.clientX >= 24 && t.clientX <= innerWidth - 24; }); }); };
     // chỉ làm lại khi có thẻ mới; ảnh kế vừa dựng thêm thì bỏ qua
     var theoThe = function (viec) { if (window.MutationObserver) new MutationObserver(function (ds3) { if (ds3.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.classList.contains('card-img') || n.querySelector('.card-img')); }); })) viec(); }).observe(grid, { childList: true, subtree: true }); viec(); };
-    theoThe(khoaCa); if (!(navigator.connection || {}).saveData && !grid.closest('[data-list]')) setTimeout(taiSoAnh, 1200);   // trang bài, trang nhu cầu: tải sẵn sổ ảnh
+    if (!(navigator.connection || {}).saveData && !grid.closest('[data-list]')) setTimeout(taiSoAnh, 1200);   // trang bài, trang nhu cầu: tải sẵn sổ ảnh
     // thẻ hiện ra màn hình thì để sẵn ảnh kế; ra khỏi màn hình thì gỡ hai bên cho nhẹ máy
     if (window.IntersectionObserver) {
       var tietKiem = (navigator.connection || {}).saveData, sanSang = function (h) { clearTimeout(h._cho); h._cho = setTimeout(function () { if (h._thay && !h.closest('.xem-bang') && ds(h)) them(h, 1); }, 80); };
@@ -398,7 +431,7 @@
       var a = chung && e.target.closest('a[href]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.hash) return;
       if (a.pathname !== SITE.base + 'nha-dat/' && !(a.pathname === SITE.base && !a.search)) return; e.preventDefault(); di(a.pathname + a.search);
     });
-    addEventListener('popstate', function () { if (!chung) return; var y = (history.state || {}).y || 0; docLink(); apply(); window.scrollTo(0, y); requestAnimationFrame(function () { window.scrollTo(0, y); }); });
+    addEventListener('popstate', function () { if (!chung) return; var y = (history.state || {}).y || 0; docLink(); apply(); giuCho({ y: y }); });
     var timChu = $('.tim-gon'); if (timChu) timChu.addEventListener('submit', function (e) { e.preventDefault(); var i = $('input', timChu), v = i.value.trim(); dongTim(); if (!v) return; i.value = ''; nutXoa($('[data-o-tim]', timChu)); di(SITE.base + 'nha-dat/?q=' + encodeURIComponent(v)); });
 
     // điện thoại: bộ lọc gập lại để khách thấy nhà ngay, bấm nút mới mở
@@ -460,15 +493,12 @@
     });
     sortSel.addEventListener('change', locMoi);
     docLink(); apply();
-    // bấm vào một căn thì nhớ chỗ đang xem; quay lại thì tự về đúng chỗ, vì trình duyệt lúc nhớ lúc quên (25/12)
-    document.addEventListener('click', function (e) { if (!e.defaultPrevented && e.target.closest('a[href]')) try { history.replaceState(Object.assign({}, history.state, { y: window.scrollY }), ''); } catch (x) { /* bỏ qua */ } });
-    var cach = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}, yCu = (history.state || {}).y;
-    if (cach.type === 'back_forward' && yCu) {
-      var thoi = false, ve = function () { if (!thoi && Math.abs(window.scrollY - yCu) > 2) window.scrollTo(0, yCu); };
-      ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach(function (k) { addEventListener(k, function () { thoi = true; }, { passive: true, once: true }); });
-      ve(); requestAnimationFrame(ve); addEventListener('load', function () { ve(); thoi = true; });
-    }
   }
+  // trang phải tải lại khi lùi (máy đã bỏ trang cũ): dựng xong danh sách rồi mới về chỗ
+  if (kieuMo === 'back_forward') (function () {
+    var st = history.state || {}; if (st.y == null) return; choCu = st.cho && st.cho.y === st.y ? st.cho : { y: st.y }; giuCho(choCu);
+    var luot = luotVe; addEventListener('load', function () { if (luot === luotVe) giuCho(choCu); });
+  })();
 
   /* ---------- ảnh chi tiết: vuốt từng ảnh, hết thì quay lại ảnh đầu; vuốt dải ảnh nhỏ cũng đi từng ảnh; chạm ảnh to để xem cả màn hình (người dùng chốt 25/12) ---------- */
   function boAnh(kh) {
@@ -514,7 +544,7 @@
         if (!nhoTo) mo();
       });
     };
-    keo(khung, false); if (dai) keo(dai, true); if (n > 1) [khung, dai].forEach(function (v) { if (v) khoaTrang(v, function () { return true; }); });
+    keo(khung, false); if (dai) keo(dai, true);
     khung.addEventListener('keydown', function (e) { if (e.target !== khung) return; if (e.key === 'ArrowRight') chuyen(1); else if (e.key === 'ArrowLeft') chuyen(-1); else if (e.key === 'Enter') mo(); });
     addEventListener('resize', function () { if (kh.isConnected) dat(0, 0); });
     dat(0, 0); var truoc = function () { tai(1); tai(-1); }; if (n > 1) { if (document.readyState === 'complete') truoc(); else addEventListener('load', truoc); }
@@ -581,6 +611,14 @@
 
   /* ---------- 🔒 khung riêng của chủ web: mã căn, mở trên kho, sửa trong app (người dùng nhờ đêm 25/12) ---------- */
   // Chỉ hiện trên máy đã đăng nhập trang Đăng tin (dấu đăng nhập nằm trong trình duyệt đó). Địa chỉ kho không có trong web: phải hỏi Google, Google chỉ trả khi đăng nhập còn đúng, nên khách có tự bày ra khung này cũng không xem được gì.
+  // Kho là web người khác, không gắn nút vào được, cũng không lồng vào khung được (kho không nhận đăng nhập trong khung).
+  // Máy tính: kho mở ở cửa sổ riêng nằm bên phải, chừa dải trái có nút "‹ Về bài đang xem", bấm là đóng kho. Điện thoại không có cửa sổ con: mở cùng thẻ, nhắc cách quay lại (người dùng báo 27/12)
+  function cuaSoKho() {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches || innerWidth < 900) return null;
+    var dai = 250, w = null; try { w = window.open('', 'kho_hh', 'popup=yes,left=' + (screenX + dai) + ',top=' + (screenY + 70) + ',width=' + Math.max(640, outerWidth - dai - 10) + ',height=' + Math.max(480, outerHeight - 90)); } catch (e) { /* bị chặn thì mở cùng thẻ */ }
+    if (!w) return null; var n = $('.ve-kho') || document.createElement('button'); n.type = 'button'; n.className = 've-kho'; n.textContent = '‹ Về bài đang xem'; document.body.appendChild(n);
+    var het = function () { clearInterval(hen); n.remove(); }, hen = setInterval(function () { if (w.closed) het(); }, 500); n.onclick = function () { w.close(); het(); window.focus(); }; return { di: function (l) { w.location.href = l; w.focus(); }, dong: function () { w.close(); het(); } };
+  }
   function chuWeb(o, ma) {
     var lay = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, khoa = lay('hh_phien') ? { phien: lay('hh_phien') } : lay('hh_pin') ? { pin: lay('hh_pin') } : null, cho = $('.price-row', o);
     if (!ma || !cho || !SITE.sheetUrl || $('.chu-web', o) || !khoa && !lay('hh_tk')) return;
@@ -590,12 +628,12 @@
     if (!khoa) { $('button', h).remove(); $('a', h).textContent = 'Đăng nhập lại'; var het = $('.chu-bao', h); het.textContent = 'Máy này đã hết hạn đăng nhập.'; het.hidden = false; return; }   // từng đăng nhập mà hết hạn: nhắc, đừng biến mất
     var bao = $('.chu-bao', h), nut = $('button', h), noi = function (t) { bao.textContent = t; bao.hidden = !t; };
     nut.addEventListener('click', function () {
-      if (nut.disabled) return; nut.disabled = true; noi('Đang tìm trên kho…');
+      if (nut.disabled) return; nut.disabled = true; var cs = cuaSoKho(); noi(cs ? 'Đang tìm trên kho…' : 'Đang mở kho… Xem xong bấm nút ‹ của trình duyệt, hoặc vuốt từ mép trái, là về lại bài này.');
       fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: ma }, khoa)) }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.hetPhien) throw new Error('Hết phiên đăng nhập. Anh bấm Sửa trong app để đăng nhập lại.'); if (!j.ok) throw new Error(j.error || 'Chưa mở được, anh thử lại.');
         var g = (j.items || []).filter(function (v) { return v.src === 'kho' && String(v.ma).toUpperCase() === ma.toUpperCase(); })[0]; if (!g || !g.id) throw new Error('Căn này không lấy từ kho nên không có trang trên kho.');
-        var link = 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(g.id); noi(''); location.href = link;   // mở ngay ở thẻ này: bấm nút Quay lại của trình duyệt là về đúng bài đang xem (thẻ mới thì không có đường về, người dùng báo 27/12)
-      }).catch(function (e) { noi(e instanceof TypeError ? 'Mạng đang chậm, anh thử lại.' : e.message); }).then(function () { nut.disabled = false; });
+        var link = 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(g.id); if (cs) { noi(''); cs.di(link); } else location.href = link;
+      }).catch(function (e) { if (cs) cs.dong(); noi(e instanceof TypeError ? 'Mạng đang chậm, anh thử lại.' : e.message); }).then(function () { nut.disabled = false; });
     });
   }
   window.CHU_WEB = chuWeb; if (M && SITE.ma) chuWeb(main, SITE.ma);

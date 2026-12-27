@@ -52,7 +52,7 @@ async function docTin() {
 
 /* ---------- khung trang ---------- */
 // mở một căn thì LUÔN ở đầu trang: điện thoại hay giữ vị trí cuộn của trang trước, hoặc bản đồ cuối trang giành tiêu điểm rồi kéo xuống (người dùng báo 25/12)
-const DAU_TRANG = `<script>(function(){var cham=0,ve=function(){if(!cham&&(window.scrollY||window.pageYOffset)>0)scrollTo(0,0)},thoi=function(){cham=1};try{history.scrollRestoration='manual'}catch(e){}['touchstart','pointerdown','wheel','keydown'].forEach(function(n){addEventListener(n,thoi,{passive:true,capture:true})});['scroll','DOMContentLoaded','load','pageshow'].forEach(function(n){addEventListener(n,ve,{passive:true})});ve()})();</script>`;
+const DAU_TRANG = `<script>(function(){try{if(performance.getEntriesByType('navigation')[0].type==='back_forward')return}catch(e){}var cham=0,ve=function(){if(!cham&&(window.scrollY||window.pageYOffset)>0)scrollTo(0,0)},thoi=function(){cham=1};try{history.scrollRestoration='manual'}catch(e){}['touchstart','pointerdown','wheel','keydown'].forEach(function(n){addEventListener(n,thoi,{passive:true,capture:true})});['scroll','DOMContentLoaded','load','pageshow'].forEach(function(n){addEventListener(n,ve,{passive:true})});ve()})();</script>`;
 function trang({ title, desc, path: p, body, jsonld, anh, ma, h, lop = '', nc, goc = p, an }) {
   const canon = an ? '' : daydu(url(goc));
   const lienHe = [cfg.hotline && `<a class="btn btn-call" href="${telHref(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i>${esc(cfg.hotline)}</a>`,
@@ -72,7 +72,7 @@ ${canon ? `<link rel="canonical" href="${esc(canon)}"><meta property="og:url" co
 <meta name="theme-color" content="#ffffff">
 <script>try{if(localStorage.getItem('cheDo')==='toi'){document.documentElement.setAttribute('data-nen','toi');document.querySelector('meta[name=theme-color]').content='#142130'}}catch(e){}</script>
 ${anh ? `<meta property="og:image" content="${esc(anh)}">` : daydu(url('')) ? `<meta property="og:image" content="${esc(daydu(url('anh-bia.jpg')))}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ''}
-<link rel="icon" href="${url('app-icon-192.png')}"><link rel="apple-touch-icon" href="${url('app-icon-180.png')}">
+<link rel="manifest" href="${url('manifest.json')}"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Hoàng Hiệp"><link rel="icon" href="${url('app-icon-192.png')}"><link rel="apple-touch-icon" href="${url('app-icon-180.png')}">
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -293,6 +293,8 @@ async function main() {
   }
   for (const x of ds) { ngay[urls.length] = /^\d{4}-\d\d-\d\d$/.test(x.ngay || '') ? x.ngay : ''; ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
+  // biểu tượng ngoài màn hình điện thoại: mở như app riêng, bấm bao nhiêu lần cũng chỉ một cửa sổ (người dùng nhờ 27/12)
+  ghi('manifest.json', JSON.stringify({ id: './', name: 'Hoàng Hiệp Realty', short_name: 'Hoàng Hiệp', start_url: './', scope: './', display: 'standalone', launch_handler: { client_mode: 'focus-existing' }, background_color: '#ffffff', theme_color: '#ffffff', lang: 'vi', icons: [192, 512].map(n => ({ src: 'app-icon-' + n + '.png', sizes: n + 'x' + n, type: 'image/png' })) }));
   ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const so = {}; ds.forEach(x => { so[x.id] = gonAnh(x); }); ghi('anh-the.json', JSON.stringify(so)); const chu = {}; ds.forEach(x => { chu[x.id] = '-' + slug([x.t, x.d, x.diaChi, x.pho, x.legal, ...(x.feats || []), x.bai].join(' ')) + '-'; }); ghi('tim.json', JSON.stringify(chu)); }   // ảnh của từng căn, để vuốt ngay trên thẻ
   ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
   ghi('404.html', trang({ path: '404.html', an: 1, title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
