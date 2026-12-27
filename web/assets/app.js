@@ -141,6 +141,45 @@
   // nội dung các bài (tim.json) chỉ tải khi khách chạm vào ô tìm, hoặc mở link có từ khóa
   function taiChu() { if (!taiChu.hen) taiChu.hen = fetch(SITE.base + 'tim.json?v=' + (SITE.luc || 0)).then(function (r) { return r.json(); }).then(function (d) { chuBai = d; }).catch(function () { chuBai = chuBai || {}; }); return taiChu.hen; }
 
+  /* ---------- 🔒 chủ web gõ ĐỊA CHỈ THẬT như trên khonhapho thì ra đúng bài của nhà đó (người dùng nhờ 27/12) ----------
+     Địa chỉ có số nhà nên KHÔNG BAO GIỜ nằm trong web, trong link, hay cất trên máy: chỉ máy đã đăng nhập mới hỏi được Google, giữ trong bộ nhớ của trang đang mở. Khách gõ số nhà thì như trước */
+  function khoaChu() { var lay = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }; return lay('hh_phien') ? { phien: lay('hh_phien') } : lay('hh_pin') ? { pin: lay('hh_pin') } : null; }
+  var BO_DC = /^(?:so|ngo|ngach|hem|pho|duong|nha|can|ho|phong|p|toa|quan|ha|noi)$/;
+  // "192.1 Thái Thịnh 64/80 9 4.2 42 tỷ Đống Đa": lấy phần trước diện tích. so: từng cụm số nhà; tu: chữ tên phố, tòa
+  function docDC(v) {
+    var d = { so: [], tu: [] }, o = String(v || '').split('\n')[0].replace(/([.,/-])\s+(?=\d)/g, '$1').split(/\s+/).filter(Boolean), co = false;
+    for (var i = 0; i < o.length; i++) {
+      if (co && /^\d+(?:[.,]\d+)?(?:\/\d.*)?$/.test(o[i]) && (/^(?:\d|[a-z]\d)/i.test(o[i + 1] || '') || /^[^\d\s]+ \d\S* \d\S* t[ỷyỉi]/i.test(o.slice(i + 1, i + 5).join(' ')))) { d.cat = o.slice(i + 1).filter(function (w) { return /\d/.test(w); }).length > 1; break; }   // d.cat: dán cả dòng tiêu đề của kho
+      var g = []; bo(o[i]).split('-').forEach(function (w) { if (!w) return; w = w.replace(/^p(?=\d)/, ''); if (/\d/.test(w)) g.push(w); else { co = true; if (!BO_DC.test(w)) d.tu.push(w); } }); if (g.length) d.so.push(g);
+    }
+    return d;
+  }
+  // 4 đúng y số nhà; 3 cùng ngõ, gõ thiếu phần sau; 2 đúng số nhưng gõ ngược ("số 1 ngõ 192"); 1 đủ các số; 0 không phải
+  function diemDC(d, h) {
+    var q = [].concat.apply([], h.so); if (!q.length && !h.tu.length) return 0;
+    if (!h.tu.every(function (w, i) { return d.tu.some(function (x) { return x === w || (i === h.tu.length - 1 && w.length > 1 && x.indexOf(w) === 0); }); })) return 0; if (!q.length) return 1;
+    var k = q.join('.'), diem = 0, het = [].concat.apply([], d.so);
+    d.so.forEach(function (g) { var v = g.join('.'); diem = Math.max(diem, v === k ? 4 : (v + '.').indexOf(k + '.') === 0 ? 3 : q.length > 1 && g.slice().reverse().join('.') === k ? 2 : 0); });
+    return diem || (q.every(function (w) { return het.indexOf(w) >= 0; }) ? 1 : 0);
+  }
+  var soDC = { hen: null, ds: null, loi: '' };
+  function taiDC() {
+    var k = khoaChu(); if (!k || !SITE.sheetUrl) return Promise.resolve(); if (soDC.ds && Date.now() - soDC.luc > 18e4) soDC.hen = null;   // quá 3 phút thì hỏi lại, căn mới đăng cũng tìm ra
+    if (!soDC.hen) soDC.hen = fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: '', limit: 9999 }, k)) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) throw new Error(j.hetPhien ? 'Hết phiên đăng nhập, đăng nhập lại ở trang Đăng tin thì mới tìm được theo địa chỉ.' : 'Chưa tra được địa chỉ, thử lại sau.');
+      soDC.loi = ''; soDC.luc = Date.now(); soDC.ds = (j.items || []).map(function (x) { return { ma: String(x.ma || ''), an: !!x.hidden, d: [x.goc, x.diaChi].filter(Boolean).map(function (v) { var d = docDC(v); d.tu = d.tu.concat(bo(x.d).split('-')); return d; }) }; });
+    }).catch(function (e) { soDC.hen = null; soDC.loi = e instanceof TypeError ? 'Mạng đang chậm, chưa tra được địa chỉ.' : e.message; setTimeout(function () { soDC.loi = ''; }, 15000); });
+    return soDC.hen;
+  }
+  // null: không phải tìm địa chỉ. cho: đang hỏi Google. diem: mã trên web -> điểm. an: căn đang ẩn trên web
+  function timDC(q, tin) {
+    if (!q || !/\d/.test(q) || !SITE.sheetUrl || !khoaChu() || /^\s*[a-z]{2,6}\d{4}\s*$/i.test(q)) return null; var h = docDC(q); if (!h.so.length || (!h.tu.length && !/\d\s*[./]\s*\d/.test(q) && !/^\s*(?:số|so|ngõ|ngo|p)\b/i.test(q))) return null;
+    if (!h.cat && /\d\s*(?:tỷ|ty|tỉ|m2|m²|pn|ngủ|ngu|phòng|phong|tầng|tang)(?![\p{L}\d])|(?:tầng|tang)\s*\d/iu.test(q) && !/\d\s*[./]\s*\d+\S*\s+\p{L}/u.test(q)) return null;
+    if (!soDC.ds) return { cho: !soDC.loi, loi: soDC.loi, diem: {}, so: 0, an: [] }; var r = { diem: {}, so: 0, an: [] }, cao = 0;
+    var ra = soDC.ds.map(function (x) { var v = Math.max.apply(null, x.d.map(function (d) { return diemDC(d, h); }).concat(0)); cao = Math.max(cao, v); return [x, v]; }).filter(function (x) { return x[1]; }).filter(function (x) { return x[1] > 1 || cao <= 1; });
+    ra.forEach(function (x) { var m = '-' + x[0].ma.toLowerCase() + '-', c = x[0].ma && tin.filter(function (y) { return y.ma === x[0].ma || y.text.indexOf(m) >= 0; })[0]; if (!c) return x[0].an ? r.an.push(x[0].ma) : 0; if (!r.diem[c.ma]) r.so++; r.diem[c.ma] = Math.max(r.diem[c.ma] || 0, x[1]); }); return r;
+  }
+
   /* ---------- số trang: bảng hàng và trang Tìm nhà theo nhu cầu dùng chung ---------- */
   // Dãy số trượt (người dùng dặn 26/12): vuốt trái phải trên dãy số, số nào dừng ở giữa là sang trang đó, không phải bấm. Bấm số vẫn được; bấm giữ ‹ › thì số tự lăn, thả ra là sang trang.
   //   doi(k): đổi sang trang k. Trả về hàm ve(trang, soTr) để vẽ lại. Trượt thì dãy số đứng yên một chỗ trên màn hình để trượt tiếp được
@@ -342,14 +381,18 @@
       if (doiChu) taiChu().then(locMoi);
       // mục đang mở chưa có mà mục khác có: bày luôn các căn đó, nói rõ, đừng để trống (27/12)
       var goChu = !L.pho && oQ.value.trim(), khacMuc = false; if (!ra.length && !doiChu && goChu && L.loai) { ra = tin.filter(function (x) { return khopKhoa(x, khoa) && (!quan || x.quan === quan); }); khacMuc = ra.length > 0; }
+      // 🔒 địa chỉ thật: đúng nhà nào ra nhà đó, ở mục nào cũng ra
+      var dc = L.pho ? null : timDC(oQ.value, tin); if (dc && dc.cho) taiDC().then(function () { if (timDC(oQ.value, tin)) apply(); });
+      if (dc && dc.so) { ra = tin.filter(function (x) { return dc.diem[x.ma]; }); khacMuc = false; } if (dc && dc.cho && !ra.length) doiChu = true;
       if (!oBao) { oBao = document.createElement('p'); oBao.className = 'tim-bao'; oBao.setAttribute('role', 'status'); grid.parentNode.insertBefore(oBao, grid); }
       oBao.hidden = !khacMuc; oBao.textContent = khacMuc ? 'Mục này chưa có căn hợp với “' + goChu + '”. Đây là ' + ra.length + ' căn ở mục khác.' : '';
+      if (dc) { oBao.hidden = false; oBao.textContent = dc.cho ? '🔒 Đang tra địa chỉ trên kho…' : dc.loi ? '🔒 ' + dc.loi : dc.so ? '🔒 Đúng địa chỉ: ' + dc.so + ' căn đang có trên web.' : dc.an.length ? '🔒 Nhà này đã đăng nhưng đang ẩn: ' + dc.an.join(', ') + '.' : '🔒 Chưa có bài nào của địa chỉ này trên web.' + (ra.length ? ' Dưới đây là căn có chữ gần giống.' : ''); }
       var p = new URLSearchParams(), dat = function (k, v) { if (v) p.set(k, v); };
-      if (!L.pho) dat('q', oQ.value); if (!fixedQuan) dat('quan', quan); dat('loai', L.loai); dat('pho', L.pho); dat('gia', L.gia); dat('tu', form.elements.tu.value.trim()); dat('den', form.elements.den.value.trim()); dat('con', L.con); dat('ht', L.ht); if (sortSel.value !== 'moi') p.set('sort', sortSel.value);
+      if (!L.pho) dat('q', dc ? Object.keys(dc.diem)[0] || '' : oQ.value); if (!fixedQuan) dat('quan', quan); dat('loai', L.loai); dat('pho', L.pho); dat('gia', L.gia); dat('tu', form.elements.tu.value.trim()); dat('den', form.elements.den.value.trim()); dat('con', L.con); dat('ht', L.ht); if (sortSel.value !== 'moi') p.set('sort', sortSel.value);
       var ghim = !chu || p.toString(), s = sortSel.value, n = ra.length;   // tin nổi bật lên đầu mỗi tab, không hết hạn
       // Trang chủ (người dùng chốt 26/12): tin nổi bật đứng đầu 3 ngày kể từ lúc đăng, tối đa 3 căn, rồi về xếp theo ngày. build.js (ghimChu) xếp y như vậy
       var dau3 = ghim ? [] : ra.filter(function (x) { return x.gap && Date.now() - x.ts < 3 * 864e5; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3), cho = function (x) { var i = dau3.indexOf(x); return i < 0 ? 3 : i; };
-      ra.sort(function (a, b) {
+      ra.sort(function (a, b) { if (dc && dc.so) { var hon = dc.diem[b.ma] - dc.diem[a.ma]; if (hon) return hon; }
         if (s === 'gia-tang') return (a.gia == null ? 1e9 : a.gia) - (b.gia == null ? 1e9 : b.gia);
         if (s === 'gia-giam') return (b.gia == null ? -1 : b.gia) - (a.gia == null ? -1 : a.gia);
         if (s === 'dt-giam') return b.dt - a.dt;
@@ -404,7 +447,7 @@
         dongTim(); if (!trong) { i.value = ''; nutXoa(o); return di(SITE.base + 'nha-dat/?pho=' + b.dataset.pho); }
         L.pho = b.dataset.pho; i.value = tenPho(L.pho); locMoi();
       });
-      i.addEventListener('focus', taiChu); i.addEventListener('input', function () { nutXoa(o); moTim(o, true); if (trong) { L.pho = ''; locMoi(); } });
+      i.addEventListener('focus', function () { taiChu(); taiDC(); }); i.addEventListener('input', function () { nutXoa(o); moTim(o, true); if (trong) { L.pho = ''; locMoi(); } });
       o.addEventListener('keydown', function (e) {
         var d = $('[data-tim-ds]', o), ds = $$('button', d), k = ds.indexOf(document.activeElement);
         if (e.key === 'Escape' && !d.hidden) { e.stopPropagation(); dongTim(); i.focus(); }
@@ -620,22 +663,29 @@
     $('b', h).textContent = ma; $('a', h).href = sua; cho.insertAdjacentElement('afterend', h);
     if (!khoa) { $('button', h).remove(); $('a', h).textContent = 'Đăng nhập lại'; var het = $('.chu-bao', h); het.textContent = 'Máy này đã hết hạn đăng nhập.'; het.hidden = false; return; }   // từng đăng nhập mà hết hạn: nhắc, đừng biến mất
     var bao = $('.chu-bao', h), nut = $('button', h), noi = function (t) { bao.textContent = t; bao.hidden = !t; };
-    nut.addEventListener('click', function () {
-      if (nut.disabled) return; nut.disabled = true; var cs = cuaSoKho(); noi(cs ? 'Đang tìm trên kho…' : 'Đang mở kho… Xem xong bấm nút ‹ của trình duyệt, hoặc vuốt từ mép trái, là về lại bài này.');
-      fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: ma }, khoa)) }).then(function (r) { return r.json(); }).then(function (j) {
+    // Google trả lời mất vài giây nên hỏi sẵn ngay khi mở bài; bấm là đi thẳng sang kho (người dùng báo chậm 27/12). Chỉ nhớ trong trang đang mở
+    var san = null, hoi = function () {
+      if (!san) san = fetch(SITE.sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'mine', q: ma }, khoa)) }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.hetPhien) throw new Error('Hết phiên đăng nhập. Anh bấm Sửa trong app để đăng nhập lại.'); if (!j.ok) throw new Error(j.error || 'Chưa mở được, anh thử lại.');
         var g = (j.items || []).filter(function (v) { return v.src === 'kho' && String(v.ma).toUpperCase() === ma.toUpperCase(); })[0]; if (!g || !g.id) throw new Error('Căn này không lấy từ kho nên không có trang trên kho.');
-        var link = 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(g.id); if (cs) { noi(''); cs.di(link); } else location.href = link;
+        return linkKho = 'https://khonhapho.com/warehouse/detail/' + encodeURIComponent(g.id);
+      }).catch(function (e) { san = null; throw e; }); return san;
+    }, linkKho = ''; hoi().catch(function () { /* lúc bấm hỏi lại, báo lỗi ở đó */ });
+    addEventListener('pageshow', function (e) { if (e.persisted) noi(''); });   // từ kho lùi về thì bỏ câu "Đang mở kho"
+    nut.addEventListener('click', function () {
+      if (nut.disabled) return; nut.disabled = true; var cs = cuaSoKho(); noi(cs ? 'Đang tìm trên kho…' : 'Đang mở kho… Xem xong bấm nút ‹ của trình duyệt, hoặc vuốt từ mép trái, là về lại bài này.');
+      var di = function (link) { if (cs) { noi(''); cs.di(link); } else location.href = link; }; if (linkKho) { di(linkKho); nut.disabled = false; return; }
+      hoi().then(function (link) { di(link);
       }).catch(function (e) { if (cs) cs.dong(); noi(e instanceof TypeError ? 'Mạng đang chậm, anh thử lại.' : e.message); }).then(function () { nut.disabled = false; });
     });
   }
   window.CHU_WEB = chuWeb; if (M && SITE.ma) chuWeb(main, SITE.ma);
   /* Mở web từ biểu tượng ngoài màn hình: iPhone coi là một máy riêng, không dùng chung đăng nhập với trình duyệt nên khung 🔒 biến mất (người dùng báo 27/12).
-     Chỉ trong kiểu mở đó mới có dòng nhỏ cuối trang để đăng nhập; xem bằng trình duyệt thì khách không thấy */
+     Chỉ trong kiểu mở đó mới có dòng nhỏ để đăng nhập: trong bài nằm ngay dưới giá, trang khác ở cuối trang; xem bằng trình duyệt thì khách không thấy */
   (function () {
     var rieng = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, c = $('footer.foot'), co = false; if (!rieng || !c) return;
     try { co = !!(localStorage.getItem('hh_phien') || localStorage.getItem('hh_pin') || localStorage.getItem('hh_tk')); } catch (e) { /* coi như chưa */ } if (co) return;
-    var a = document.createElement('a'); a.className = 'chu-dn'; a.textContent = '🔒 Chủ web đăng nhập'; a.href = SITE.base + 'dang-tin.html' + (SITE.ma ? '#ma=' + encodeURIComponent(SITE.ma) + '&ve=' + encodeURIComponent(location.pathname) : ''); c.appendChild(a);
+    var a = document.createElement('a'); a.className = 'chu-dn'; a.textContent = '🔒 Chủ web đăng nhập'; a.href = SITE.base + 'dang-tin.html' + (SITE.ma ? '#ma=' + encodeURIComponent(SITE.ma) + '&ve=' + encodeURIComponent(location.pathname) : ''); var gia = SITE.ma && $('main .price-row'); if (gia) gia.insertAdjacentElement('afterend', a); else c.appendChild(a);
   })();
 
   /* ---------- đọc tin mới nhất: căn vừa duyệt hiện ngay, căn đã gỡ thì bỏ, đổi giá thì đổi theo ---------- */

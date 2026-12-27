@@ -304,6 +304,9 @@ body:has(#lockView:not([hidden])) header{display:none}
   </header>
 
   <!-- KHOÁ PIN -->
+  <div class="card" id="diaChiMoi" hidden style="margin-bottom:12px"><b>Đây là địa chỉ cũ.</b> Đăng nhập ở đây thì web bdshn.pages.dev không biết, nên trong bài không hiện nút Mở trên kho, Sửa trong app. Sang địa chỉ mới, đăng nhập một lần là hiện.
+    <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="https://bdshn.pages.dev/dang-tin.html">Sang trang Đăng tin mới</a></div>
+  <script>if(/\.github\.io$/.test(location.hostname) && !window.opener && location.hash!=="#tu-app") document.getElementById("diaChiMoi").hidden = false;</script>
   <div class="lock" id="lockView">
     <div class="lkdau"><img src="logo-hh.png" width="88" height="88" alt=""><b>Trang Đăng tin</b><span>Dành riêng cho Hoàng Hiệp Realty</span></div>
     <div class="lkphai"><div class="lkthe">
@@ -1172,7 +1175,7 @@ function drawKhoSettings(s){
   $("#khoDist").innerHTML = DISTS.map(d=>`<button type="button" data-kd="${d}" class="${KS.districts.includes(d)?"on":""}">${d}</button>`).join("");
   if(s){
     const L = s.last;
-    $("#lastRun").textContent = s.runNow ? "Đã hẹn chạy ngay, trong khoảng 30 phút." :
+    $("#lastRun").textContent = s.runNow ? "Đã hẹn chạy ngay, trong khoảng 10 phút." :
       L ? `Lần chạy gần nhất${L.kind==="lui"?" (đăng lùi bài cũ)":""}: ${new Date(L.time).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})} · thêm ${L.added}, đổi giá ${L.updated}, gỡ ${L.removed}${L.error?" · lỗi: "+L.error:""}` : "Chưa chạy lần nào."
     if(s.clean) $("#lastRun").textContent += ` · Dọn ảnh đêm qua: ${s.clean.anh} ảnh`;
     const U = s.lui, hom = new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"});
@@ -1200,7 +1203,7 @@ $("#saveKho").onclick = async ()=>{
 };
 $("#runNow").onclick = async ()=>{
   $("#runNow").disabled = true;
-  try{ const j = await api({action:"khoRunNow"}); if(!j.ok) throw new Error(j.error); $("#lastRun").textContent = "Đã hẹn chạy ngay, trong khoảng 30 phút. Có hàng mới em sẽ báo qua mail."; }
+  try{ const j = await api({action:"khoRunNow"}); if(!j.ok) throw new Error(j.error); $("#lastRun").textContent = "Đã hẹn chạy ngay, trong khoảng 10 phút. Có hàng mới em sẽ báo qua mail."; }
   catch(e){ $("#lastRun").textContent = "Lỗi: " + e.message; }
   $("#runNow").disabled = false;
 };
@@ -1459,7 +1462,7 @@ $("#cnMode").onclick = async e => {
   if(!j || !j.ok) $("#cnModeHint").textContent = "Chưa lưu được: " + canCapNhat(j);
   else if(j.settings && j.settings.cnAuto === undefined) $("#cnModeHint").textContent += " (Cần cập nhật Apps Script để máy làm theo chế độ này.)";
 };
-$("#cnRun").onclick = async () => { $("#cnRun").disabled = true; try{ const j = await api({action:"khoRunNow"}); $("#cnRun").textContent = j.ok ? "Đã hẹn kiểm tra, khoảng 30 phút" : "Lỗi: " + j.error; }catch(e){ $("#cnRun").textContent = "Lỗi mạng"; } setTimeout(()=>{ $("#cnRun").disabled = false; $("#cnRun").textContent = "⟳ Kiểm tra kho ngay"; }, 4000); };
+$("#cnRun").onclick = async () => { $("#cnRun").disabled = true; try{ const j = await api({action:"khoRunNow"}); $("#cnRun").textContent = j.ok ? "Đã hẹn kiểm tra, khoảng 10 phút" : "Lỗi: " + j.error; }catch(e){ $("#cnRun").textContent = "Lỗi mạng"; } setTimeout(()=>{ $("#cnRun").disabled = false; $("#cnRun").textContent = "⟳ Kiểm tra kho ngay"; }, 4000); };
 async function xoaCN(rows){
   if(!rows.length) return;
   if(!await hoi("Xoá " + rows.length + " dòng cập nhật?", "Chỉ xoá dòng thông báo trong mục này, không xoá bài trên web.")) return;
