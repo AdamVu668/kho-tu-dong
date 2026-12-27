@@ -79,7 +79,7 @@ ${anh ? `<meta property="og:image" content="${esc(anh)}">` : daydu(url('')) ? `<
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=optional" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="${url('assets/styles.css')}?v=${PB}">${nc ? `<link rel="stylesheet" href="${url('assets/nhu-cau.css')}?v=${PB}">` : ''}
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 </head>

@@ -484,10 +484,11 @@
     /* ô tìm: danh sách tên phố, tên tòa xếp theo chữ cái; chọn là ra đúng phố, tòa đó; ✕ xoá nhanh */
     var nutXoa = function (o) { $('[data-tim-xoa]', o).hidden = !$('input', o).value; };
     var dongTim = function () { $$('[data-tim-ds]').forEach(function (d) { d.hidden = true; }); $$('[data-o-tim] input').forEach(function (i) { i.setAttribute('aria-expanded', 'false'); }); };
+    var soVi = new Intl.Collator('vi', { numeric: true });   // tạo một lần: gọi localeCompare từng cặp làm điện thoại khựng khi mở danh sách phố
     var moTim = function (o, loc) {
       var d = $('[data-tim-ds]', o), i = $('input', o), muc = form.contains(o) ? mucCua(L.loai) : '', gap = form.contains(o) && L.loai === 'hang-gap', dem = {}, ten = {}, go = loc ? bo(i.value).split('-').filter(Boolean) : [];
       tin.forEach(function (x) { if (x.pho && (!muc || x.cat === muc) && (!gap || x.gap)) { dem[x.pho] = (dem[x.pho] || 0) + 1; ten[x.pho] = x.ten; } });
-      var ks = Object.keys(ten).filter(function (k) { return go.every(function (w) { return ('-' + k).indexOf('-' + w) >= 0; }); }).sort(function (a, b) { return ten[a].localeCompare(ten[b], 'vi', { numeric: true }); });
+      var ks = Object.keys(ten).filter(function (k) { return go.every(function (w) { return ('-' + k).indexOf('-' + w) >= 0; }); }).sort(function (a, b) { return soVi.compare(ten[a], ten[b]); });
       if (loc && (!go.length || !ks.length)) return dongTim();
       dongTim(); d.textContent = ''; ks.forEach(function (k) { var b = document.createElement('button'), n = document.createElement('i'); b.type = 'button'; b.dataset.pho = k; b.textContent = ten[k]; n.textContent = dem[k] + ' căn'; b.appendChild(n); d.appendChild(b); });
       if (!ks.length) d.innerHTML = '<p>Chưa có căn nào.</p>'; d.scrollTop = 0; d.hidden = false; i.setAttribute('aria-expanded', 'true'); if (!loc) datBang(i, d);
@@ -654,10 +655,21 @@
   document.addEventListener('pointerdown', taiTruoc, { passive: true }); document.addEventListener('pointerover', function (e) { if (e.pointerType === 'mouse') taiTruoc(e); }, { passive: true });
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-ve-dt]')) return veDT();
-    if (!e.target.closest('[data-lui]')) return; var tu = document.referrer;
+    if (e.target.closest('[data-lui]') && Date.now() - luiLuc > 700) luiVe();
+  });
+  // Quay lại: nhận ngay lúc nhấc ngón tay. iPhone đang trôi trang thì lần chạm đầu chỉ để dừng trang, không thành cú bấm (người dùng báo 27/12)
+  var luiLuc = 0, chamLui = null;
+  addEventListener('pageshow', function () { luiLuc = 0; });
+  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; chamLui = e.touches.length === 1 && e.target.closest && e.target.closest('[data-lui]') ? { x: t.clientX, y: t.clientY, luc: Date.now() } : null; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var c = chamLui, t = e.changedTouches[0]; chamLui = null; if (!c || Math.abs(t.clientX - c.x) > 12 || Math.abs(t.clientY - c.y) > 12 || Date.now() - c.luc > 900) return;
+    if (e.cancelable) e.preventDefault(); luiLuc = Date.now(); luiVe();
+  }, { passive: false });
+  function luiVe() {
+    var tu = document.referrer;
     if (tuDT) return veDT(); if (/\/dang-tin(?:\.html)?(?:[?#]|$)/.test(tu)) { location.href = SITE.base; return; }   // vừa sửa xong quay về bài: thoát ra là về web, không rơi lại trang Đăng tin
     if (tu && tu.indexOf(location.origin + SITE.base) === 0 && history.length > 1) history.back(); else location.href = SITE.base;
-  });
+  }
 
   // nút ‹ Quay lại phía dưới: chỉ hiện khi dấu ✕ trên ảnh đã khuất, khỏi che giá ở đầu bài
   (function () { var n = $('.lui-duoi'), x = $('.g-lui'); if (!n || !x) return; if (!window.IntersectionObserver) return n.classList.add('hien'); new IntersectionObserver(function (v) { n.classList.toggle('hien', !v[v.length - 1].isIntersecting); }, { rootMargin: '-60px 0px 0px' }).observe(x); })();
@@ -697,7 +709,7 @@
 
   /* ---------- bản đồ: khách kéo gần tới mới tải, mở căn nhanh hơn và bản đồ không kéo trang xuống cuối ---------- */
   function banDo(g) {
-    var f = $('iframe[data-src]', g); if (!f) return; var mo = function () { if (f.dataset.src) { f.src = f.dataset.src; f.removeAttribute('data-src'); } };
+    var f = $('iframe[data-src]', g); if (!f) return; var mo = function () { if (!f.dataset.src) return; var m = f.cloneNode(false); m.src = f.dataset.src; m.removeAttribute('data-src'); f.replaceWith(m); f = m; };   // thay khung mới có sẵn địa chỉ: đổi src khung cũ thì iPhone thêm một nấc lịch sử, Quay lại phải bấm hai lần
     if (!window.IntersectionObserver) return mo(); var o = new IntersectionObserver(function (e) { if (e.some(function (x) { return x.isIntersecting; })) { o.disconnect(); mo(); } }, { rootMargin: '250px' }); o.observe(f);
   }
   banDo(document);
