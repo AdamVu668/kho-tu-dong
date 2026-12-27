@@ -522,6 +522,9 @@ html[lang] .card .gap::after { content: ""; position: absolute; z-index: -1; ins
 .dang-mo{opacity:.72;transition:opacity .12s .12s}
 
 /* nút về trang Đăng tin, chỉ hiện khi mở bài từ trang đó */
+/* ‹ Quay lại: nổi ở góc trái dưới mọi bài, khỏi kéo lên tìm dấu ✕ (người dùng nhờ 27/12). Vào từ trang Đăng tin thì nút Về trang Đăng tin thay chỗ */
+.lui-duoi { position: fixed; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 29; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(20,36,51,.22); cursor: pointer; visibility: hidden; opacity: 0; transition: opacity .2s; } .lui-duoi.hien { visibility: visible; opacity: 1; } .lui-duoi span { font-size: 1.5rem; line-height: 1; margin-top: -3px; } .lui-duoi:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } @media (hover: hover) { .lui-duoi:hover { background: var(--brand-nen); color: #fff; } }
+body:has(.ve-dt) .lui-duoi, body:has(.gallery.toan) .lui-duoi { display: none; } @media print { .lui-duoi { display: none; } }
 .ve-dt { position: fixed; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 30; min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(20,36,51,.22); cursor: pointer; }
 
 /* ô tìm: mục đang mở chưa có thì báo và bày căn ở mục khác (27/12) */

@@ -40,7 +40,7 @@
       if (!(x.price > 0)) return; var trongQuan = !q.length || q.indexOf(x.d) >= 0, trongTien = x.price >= lo && x.price <= hi, nhinh = x.price > hi && x.price <= hi * 1.1 + 1e-9;
       if (!trongTien && !nhinh) return;
       var loaiOk = !(nc.loai || []).length || hopLoai(x, nc.loai), k = them.map(function (t) { var v = y(x, t); return [t, v, v > 0 ? TEN[t] : (v ? 'Không có: ' : 'Chưa rõ: ') + thuong(TEN[t])]; }), pn = phongNgu(x), v;
-      if (ngu.length) { v = yNgu(x, ngu); k.push(['ngu', v, v > 0 ? pn + ' phòng ngủ' : v ? (pn ? pn + ' phòng ngủ' : 'Không có phòng ngủ') : 'Chưa rõ số phòng ngủ']); } if (dt.length) { v = yDt(x, dt); k.push(['dt', v, v ? 'Rộng ' + chu(x.area) + ' m²' : 'Chưa rõ diện tích']); }
+      if (ngu.length) { v = yNgu(x, ngu); k.push(['ngu', v, v > 0 ? pn + ' phòng ngủ' : v ? (pn ? pn + ' phòng ngủ' : 'Không có phòng ngủ') : x.taP || 'Chưa rõ số phòng ngủ']); } if (dt.length) { v = yDt(x, dt); k.push(['dt', v, v ? 'Rộng ' + chu(x.area) + ' m²' : 'Chưa rõ diện tích']); }
       var thieu = k.filter(function (t) { return t[1] < 0; }), m = hopMuc(x, nc.muc);
       var o = { x: x, diem: 0, co: k.filter(function (t) { return t[1] > 0; }).map(function (t) { return t[2]; }), chua: k.filter(function (t) { return !t[1]; }).map(function (t) { return t[2]; }), thieu: thieu.map(function (t) { return t[2]; }), hon: nhinh ? x.price - hi : 0,
         giap: q.filter(function (v) { return (GIAP[v] || '').split(',').indexOf(x.d) >= 0; }) };
