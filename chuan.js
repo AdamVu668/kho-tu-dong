@@ -323,7 +323,29 @@ const window = {}, module = undefined;
     if (coKet && L.length > 5) { const g = L.filter((l, i) => !i || !MOI_XEM.test(l.normalize('NFC'))); if (g.length >= 4) t = g.join('\n'); }
     return t;
   }
-  const chotBai = (bai, x) => { bai = boSoCan(suaChinhTa(bai)); let t = chotMot(boViTri(boNghe(bai, x), x), x); for (let i = 0; i < 4; i++) { const n = chotMot(t, x); if (n === t) break; t = n; } return boYLap(t); };
+  const TT_DT = '(?:(?:tổng\\s+)?(?:diện tích|dt)|(?:trên|theo|trong)\\s+(?:sổ|giấy)|sổ(?=\\s*(?:đỏ|hồng)?\\s*(?:ghi|là|:)?\\s*\\d)|sử dụng|thực tế|dtsd|cơi nới)', TT_NOI = '(?:sổ(?: đỏ| hồng)?|giấy(?: tờ)?|đỏ|hồng|trên|theo|diện tích|dt|dtsd|sử dụng|thực tế|căn hộ|của|đất|khoảng|gần|hơn|là|ghi|rộng|được|lên|tới|đến|thành|thêm|tầm|cơi nới|:|\\()', TT_SO = '(\\d+(?:[.,]\\d+)?)\\s*m(?:²|2)?(?![\\p{L}\\d²])';
+  const TT_CUM = new RegExp('(?<!\\p{L})' + TT_DT + '(?:\\s*' + TT_NOI + ')*\\s*' + TT_SO + '(?:\\s*(?:sử dụng|thực tế)(?!\\p{L})(?![^\\n,.;]{0,24}\\d))?\\)?', 'giu');
+  const cumDT = (l) => [...String(l).matchAll(TT_CUM)].map((m) => ({ chu: m[0], so: +m[1].replace(',', '.'), dung: /sử dụng|thực tế|dtsd|cơi nới (?:lên|tới|đến|thành|được|rộng|khoảng|\d)/iu.test(m[0]) && !/thêm/iu.test(m[0]) }));
+  const dtDung = (bai, so) => { const d = String(bai || '').normalize('NFC').split('\n').flatMap(cumDT).find((c) => c.dung); return d && d.so >= 8 && !(+so && (d.so > +so * 5 || d.so < +so * .7)) ? d.so : 0; };
+  const TT_TANG = /(?:\s*[,–-])?\s*(?:(?:nằm|ở|tại|trên|thuộc)\s+){0,2}(?<![\p{L}\d])(?<!(?:mỗi|các|\d|hai|ba)\s)(?:(?:tầng|lầu)\s*(?:số\s*)?(?:\d{1,2}(?:\s*(?:[,&\/–-]|và)\s*(?:tầng\s*)?\d{1,2}(?!\s*(?:\p{L}|m²)))*|một|hai|ba|bốn|tư|năm|trệt|thấp|trung|cao|đẹp)|T[1-9])(?![\p{L}\d²])(?!\s*(?:phòng|pn|wc|vs|vệ sinh|ngủ|khách|bếp|m²|m2|tầng)(?!\p{L}))/giu;
+  function boTangTT(l) {
+    if (/tầng (?:mái|áp mái|trên cùng|thượng)(?!\p{L})|(?<!\p{L})áp mái/iu.test(l)) return null;
+    return l.replace(/((?:\d|hai|ba)\s+tầng)\s*\d{1,2}(?:\s*(?:,|&|và|–|-)\s*\d{1,2})+/giu, '$1').replace(/[ ,]*(?:do |vì |nhờ )?(?:dùng|sử dụng|có) (?:thêm |cả )*tầng trên/giu, '').replace(TT_TANG, '');
+  }
+  const donTT = (l) => { const d = /^\s*[-+]\s*/.exec(l), v = (d ? l.slice(d[0].length) : l).replace(/\s{2,}/g, ' ').replace(/\s+([,.;])/g, '$1').replace(/([,;:])(?:\s*[,;:.])+/g, (m) => /\.$/.test(m) ? '.' : ',').replace(/^[\s,.;:–-]+/, '').replace(/[\s,;:–-]+$/, '').trim(); return !/\p{L}/u.test(v) || /^(?:căn hộ|căn|nhà|vị trí|nằm|ở|với|và)[\s.:]*$/iu.test(v) ? null : (d ? d[0].trim() + ' ' : '') + v[0].toUpperCase() + v.slice(1); };
+  const DT_KIEU = [[/(\d+(?:[.,]\d+)?)\s*m(?:²|2)\s*(?:(?:diện tích )?(?:thực tế|sử dụng)\s*)?\((?:diện tích )?(?:trên |theo )?sổ[^\d)\n]{0,12}\d+(?:[.,]\d+)?\s*m(?:²|2)?\)/giu, 'diện tích sử dụng $1m²'], [/\d+(?:[.,]\d+)?\s*m(?:²|2)\s*(?:trên sổ\s*)?\((?:diện tích )?(?:thực tế|sử dụng)[^\d)\n]{0,16}(\d+(?:[.,]\d+)?)\s*m(?:²|2)?\)/giu, 'diện tích sử dụng $1m²'],
+    [/(\d+(?:[.,]\d+)?)\s*m(?:²|2)\s+diện tích (?:trên |theo )?sổ(?: đỏ| hồng)?/giu, 'diện tích $1m²'], [/^(\s*[-+]\s*)(\d+(?:[.,]\d+)?\s*m(?:²|2))(?=\s*(?:[.,]|$))/iu, '$1Diện tích $2'], [/(sổ (?:đỏ|hồng) chính chủ)\s*\d+(?:[.,]\d+)?\s*m(?:²|2)/giu, '$1'], [/(\d+(?:[.,]\d+)?)\s*m(?:²|2)\s*(?:\(sổ(?: đỏ| hồng)?\)|trên sổ(?: đỏ| hồng)?)(?:\s*nhưng)?/giu, 'diện tích $1m²'], [/(?:không gian )?(?<!\p{L})(?:diện tích|dt)(?: nhà)?\s*(?:là|:)?\s*(?=diện tích)/giu, '']];
+  function baiTapThe(bai, dt) {
+    const L = String(bai == null ? '' : bai).normalize('NFC').split('\n'), dau = L.findIndex((l) => l.trim()); if (dau < 0) return bai;
+    const than = L.slice(dau + 1).map((l) => SDT.test(l) ? l : DT_KIEU.reduce((s, [a, b]) => s.replace(a, b), l)), cum = than.flatMap((l) => SDT.test(l) ? [] : cumDT(l)), td = cumDT(L[dau]), so = +dt || (td.find((c) => !c.dung) || cum.find((c) => !c.dung) || {}).so || 0, dung = td.length && !+dt ? (td.find((c) => c.dung) || {}).so || 0 : dtDung(than.join('\n'), so), giu = dung || so, vn = String(Math.round(giu * 100) / 100).replace('.', ','); let co = false;
+    const ra = than.map((l0) => { if (!l0.trim() || SDT.test(l0)) return l0; let l = boTangTT(l0); if (l === null) return null; if (!cumDT(l).length) return l === l0 ? l0 : donTT(l);
+      if (!co && /\p{L}/u.test(l.slice(0, l.search(TT_CUM)))) { co = true; let k = 0; return donTT(l.replace(TT_CUM, (m) => k++ ? ' ' : 'diện tích ' + (dung ? 'sử dụng ' : '') + vn + 'm²')); }
+      l = l.replace(TT_CUM, ' ').replace(/^(\s*[-+]\s*)(?:[\s,;:.]*(?:với|và|có(?= \d))\s+)/iu, '$1'); const con = donTT(l); if (co) return con; co = true;
+      const d = (/^\s*[-+]\s*/.exec(l0) || ['+ '])[0], phong = con && /^\s*[-+]?\s*\d+ (?:phòng ngủ|ngủ|pn|vệ sinh)/iu.test(con); return [d + 'Diện tích ' + (dung ? 'sử dụng ' : '') + vn + 'm²' + (phong ? ', ' + con.replace(/^\s*[-+]?\s*/, '') : '.'), ...(con && !phong ? [con] : [])]; }).flat().filter((l) => l !== null);
+    const chinh = ra.find((l) => /^\s*[-+]?\s*Diện tích (?:sử dụng )?\d/u.test(l)) || '';
+    const L1 = donTT(L[dau].replace(TT_TANG, '')) || L[dau]; return [...L.slice(0, dau), L1, ...ra.filter((l) => l === chinh || !/^\s*[-+]\s*\d+ (?:phòng ngủ|vệ sinh)\.?\s*$/iu.test(l) || !chinh.includes(l.replace(/^\s*[-+]\s*|\.\s*$/g, '')))].join('\n');
+  }
+  const chotBai = (bai, x) => { bai = boSoCan(suaChinhTa(bai)); let t = chotMot(boViTri(boNghe(bai, x), x), x); for (let i = 0; i < 4; i++) { const n = chotMot(t, x); if (n === t) break; t = n; } t = boYLap(t); return laTapThe(t) ? baiTapThe(t) : t; };
   function chotMot(bai, x) {
     const goc = String(bai == null ? '' : bai); if (!goc.trim()) return goc; x = x || {};
     let L = PHOS().sua(goc.replace(/tỽ/g, 'tỷ').replace(/diện tích trên sổ (\d+(?:[.,]\d+)?)\s*(m²|m2) thực tế \(trên sổ (\d+(?:[.,]\d+)?)\s*(?:m²|m2)\)/giu, (m, a, d, b) => (m[0] === 'D' ? 'Diện' : 'diện') + ' tích trên sổ ' + b + d + ', sử dụng thực tế ' + a + d)
@@ -477,7 +499,7 @@ const window = {}, module = undefined;
     return bo ? ra.replace(/\n{3,}/g, '\n\n').trim() : ra;
   }
   const laNoiBo = (dong) => sachDong(String(dong || '').normalize('NFC'), false) === null;
-  const api = { sach, boNghe, conNghe, boViTri, conViTri, laMatPho, nghiemTuc, haiDT, docSoTT, boIcon, dauCong, chuanChu, boSoChu, chotBai, locCuoi, boNhanKieu, loGocTen, khuon, diemManh, yManh, theoNgo, laBaGac, quyUoc, laNoiBo, laTapThe, boTenKhu, boSoCan, conSoCan, suaChinhTa, boYLap, boLapTen, moKyHieu };
+  const api = { sach, boNghe, conNghe, boViTri, conViTri, laMatPho, nghiemTuc, haiDT, docSoTT, boIcon, dauCong, chuanChu, boSoChu, chotBai, locCuoi, boNhanKieu, loGocTen, khuon, diemManh, yManh, theoNgo, laBaGac, quyUoc, laNoiBo, laTapThe, boTenKhu, boSoCan, conSoCan, suaChinhTa, boYLap, boLapTen, moKyHieu, baiTapThe, dtDung };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.LocBai = api;
 })(typeof window === 'object' ? window : this);
 
@@ -585,11 +607,12 @@ const window = {}, module = undefined;
     const L = String(b.noiDung || '').normalize('NFC').split('\n').slice(1), l = [...L].reverse().find(l => /^[-+\s]*(?:chủ nhà chào giá|mức giá|giá)(?!\s*(?:trị|thuê))/iu.test(l) && /\d\s*(?:tỷ|tỉ)/iu.test(l)) || '';
     const m = /(\d+(?:[.,]\d+)?)\s*(?:tỷ|tỉ)(?!\p{L}|\s*\/)(?:\s*(\d{1,3})(?!\d|\s*m))?/iu.exec(l); return TL().giaChu(m ? +m[1].replace(',', '.') + (m[2] ? +('0.' + m[2]) : 0) : F.gia);
   }
-  function duLieu(b, F) { const x = b.tdx || tuBai(b, F); return x && typeof x === 'object' ? { ...x, gia: giaBai(b, F) || x.gia } : null; }
+  function duLieu(b, F) { const x = b.tdx || tuBai(b, F); return x && typeof x === 'object' ? { ...x, ...(x.loai === 'Tập thể' && x.sd ? { dt: x.sd, dtsd: 1 } : {}), gia: giaBai(b, F) || x.gia } : null; }
   const tieuDeMau = (b, F) => { const x = duLieu(b, F || {}); return x ? TL().cau(x, b.tdKieu) : ''; };
   const phienBan = (b, F) => { const x = duLieu(b, F || {}); return x ? TL().phienBan(x) : []; };
   const chuTron = (t) => String(t || '').normalize('NFC').toLowerCase().replace(/[^\p{L}]/gu, '');
-  const thayDau = (t, td) => { const L = String(t || '').split('\n'); if (L.length < 2) return t; return /^\s*[-+]/.test(L[0]) ? [td, ...L].join('\n') : [td, ...L.slice(1)].join('\n'); };
+  const thayDau = (t, td) => { const L = String(t || '').split('\n'); if (L.length < 2) return t; const r = [td, ...(/^\s*[-+]/.test(L[0]) ? L : L.slice(1))].join('\n'); if (!/^bán (?:căn hộ )?tập thể(?!\p{L})/iu.test(td)) return r;
+    const LB = typeof module === 'object' && module.exports ? require('./loc-bai.js') : g.LocBai; return [td, ...LB.baiTapThe(r).split('\n').slice(1)].join('\n'); };
   function datTieuDe(b, F) {
     if (b && b.tdTay && b.tdChu && b.noiDung) { const t = b.tdChu, r = [b.ten, b.noiDung, ...(b.banAI || [])].join('\x00'); chonKieu(b, b.tdKieu, t); b.tdTay = 1; return r !== [b.ten, b.noiDung, ...(b.banAI || [])].join('\x00'); }
     if (!b || b.tdTay || !/\S\s*\n\s*\S/.test(b.noiDung || '')) return false;
@@ -726,9 +749,8 @@ const window = {}, module = undefined;
     'Đất mặt phố': { dau: 'đất Mặt phố', thu: 'dt mt y', y: 'goc mat2 viahe', so: 1 },
     'Cấp 4': { dau: 'nhà cấp 4', thu: 'dt mt y', y: 'goc mat2 oto mat hau', so: 1 },
     'Chung cư': { dau: 'căn hộ Chung cư', thu: 'phongngu dt y', y: 'dup goccan nt view mat', so: 1 },
-    'Tập thể': { dau: 'căn hộ Tập thể', thu: 'tangTT phongngu dt y', y: 'goccan nt mat', so: 1 },
+    'Tập thể': { dau: 'tập thể', thu: 'dt phongngu', y: 'goccan nt mat', so: 0 },
   };
-  const TANG_TT = { THTT7988: 4, DDTT2210: 2, CGTT5054: 5, DDTT6535: 4, DDTT9459: 3, DDTT4529: 4, DDTT4796: 5, DDTT4369: 3, TXTT3748: 1, BTLTT2916: 2, DDTT9554: 4, DDTT2097: 4, DDTT1107: 2, DDTT2611: 3, DDTT7295: 4, DDTT6226: 1, DDTT9992: 4, DDTT1441: 2, DDTT2328: 2, DDTT6001: 3, DDTT2734: 2, DDTT3253: 1, DDTT4722: 3, DDTT4084: 1, DDTT1055: 2, DDTT6686: 5, DDTT7322: 2 };
   const n1 = (v) => { const k = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(k) && k > 0 ? k : 0; };
   const chuSo = (k) => String(Math.round(k * 100) / 100), chuMT = (k) => String(Math.floor(k * 10 + 1e-6) / 10);
   function loaiTen(t) {
@@ -763,8 +785,8 @@ const window = {}, module = undefined;
     const kieu = x.loai === 'Mặt phố' && x.dat ? 'Đất mặt phố' : x.loai === 'Đất/C4' ? (x.dat ? 'Đất' : 'Cấp 4') : LOAI[x.loai] ? x.loai : 'Nhà riêng', L = LOAI[kieu], mt = n1(x.mt), y = { ...(x.y || {}) };
     if (kieu === 'Mặt phố' && x.c4) y.c4 = 'nhà cấp 4';
     const dau = kieu === 'Toà CCMN' ? 'tòa ' + (x.ro === 'CHDV' ? 'CHDV' : 'CCMN') : kieu === 'Chung cư' && x.officetel ? 'căn hộ Officetel' : L.dau, ten = /Mặt phố$/.test(dau) ? String(x.ten || '').replace(/^(?:Phố|phố|Đường|đường) (?=\p{Lu})/u, (m, i, c) => /^Đường Láng/.test(c) ? m : '') : x.ten;
-    return { kieu, L, y, dau: 'Bán ' + dau + (ten ? ' ' + ten : ''), dt: n1(x.dt) ? 'DT ' + chuSo(n1(x.dt)) + 'm²' + (n1(x.sd) ? ', ' + (y.coi ? 'cơi nới ' : 'sử dụng ') + chuSo(n1(x.sd)) + 'm²' : '') : '', tang: n1(x.tang) >= 1 && !x.c4 ? Math.floor(n1(x.tang)) + ' tầng' : '', mt: mt >= 4 && mt < 100 && !(n1(x.dt) && mt > n1(x.dt) / 2) ? 'MT ' + chuMT(mt) + 'm' : '',
-      phong: y.soPhong ? y.soPhong + ' phòng' : '', tangTT: x.tangTT ? 'tầng ' + x.tangTT : '', phongngu: x.pn ? x.pn + 'PN' + (x.vs && kieu === 'Chung cư' ? ' ' + x.vs + 'VS' : '') : x.studio ? 'Studio' : '', gia: x.gia ? 'giá ' + String(x.gia).replace(/^giá\s+/iu, '') : '', diem: L.y.split(' ').map((k) => y[k]).filter(Boolean) };
+    return { kieu, L, y, dau: 'Bán ' + dau + (ten ? ' ' + ten : ''), dt: n1(x.dt) ? (x.dtsd ? 'DTSD ' : 'DT ') + chuSo(n1(x.dt)) + 'm²' : '', tang: n1(x.tang) >= 1 && !x.c4 ? Math.floor(n1(x.tang)) + ' tầng' : '', mt: mt >= 4 && mt < 100 && !(n1(x.dt) && mt > n1(x.dt) / 2) ? 'MT ' + chuMT(mt) + 'm' : '',
+      phong: y.soPhong ? y.soPhong + ' phòng' : '', phongngu: x.pn ? x.pn + 'PN' + (x.vs && kieu === 'Chung cư' ? ' ' + x.vs + 'VS' : '') : x.studio ? 'Studio' : '', gia: x.gia ? 'giá ' + String(x.gia).replace(/^giá\s+/iu, '') : '', diem: L.y.split(' ').map((k) => y[k]).filter(Boolean) };
   }
   const MAX = 98, noi = (a) => a.filter(Boolean).join(', ');
   function vua(c, thu, so) {
@@ -780,7 +802,7 @@ const window = {}, module = undefined;
   function soan(x, kieu = 1) {
     const c = cacY(x), thu = c.L.thu.split(' '), y = c.y; if (!x.ten || (!c.dt && !c.gia)) return '';
     if (kieu === 2) { c.quan = x.quan && !String(x.ten).toLowerCase().includes(String(x.quan).toLowerCase()) ? x.quan : ''; const gan = [y.oto, y.goc, y.viahe, y.view].filter(Boolean); c.diem = gan; return vua(c, ['quan', 'y', 'dt', ...(thu.includes('phongngu') ? ['phongngu'] : ['tang'])], 1); }
-    if (kieu === 3) return vua(c, ['y', 'dt', ...(thu.includes('tang') ? ['tang'] : []), ...thu.filter((k) => /phongngu|mt|tangTT/.test(k))], 3);
+    if (kieu === 3) return vua(c, ['y', 'dt', ...(thu.includes('tang') ? ['tang'] : []), ...thu.filter((k) => /phongngu|mt/.test(k))], 3);
     if (kieu === 4) { const cn = [y.tien, y.thue && !y.tien && y.thue, y.thang, y.nt].filter(Boolean); c.diem = cn; if (!cn.length && !c.phong) return ''; const du = [...(c.tang && thu.includes('tang') ? ['tang'] : []), ...(c.phong && thu.includes('phong') ? ['phong'] : []), ...(thu.includes('phongngu') ? ['phongngu'] : [])]; return vua(c, [...(thu.includes('phong') ? ['phong'] : []), 'y', ...du.filter((k) => k !== 'phong'), 'mt', 'dt'].filter((k) => k !== 'mt' || thu.includes('mt')), 2); }
     if (kieu === 5) return vua(c, ['dt'], 0);
     return vua(c, thu, c.L.so);
@@ -791,6 +813,7 @@ const window = {}, module = undefined;
     const l = String(dong || '').normalize('NFC').trim().replace(/[.\s]+$/, ''), q = String(quan || '').normalize('NFC').trim(); if (!l || !/^bán\s/iu.test(l)) return false;
     const a = l.replace(/\s+–\s+[^–]*$/u, ''); if (q && a.toLowerCase().endsWith(q.toLowerCase())) { const c = (s) => tenDuong(s, quan).toLowerCase().replace(/^(?:phố|đường)\s+/u, '').replace(/[^\p{L}\d]+/gu, ' ').trim(); return !!t && !/căn hộ|chung cư|tập thể/iu.test(a) && c(a).includes(c(t).split(' ').slice(-2).join(' ')) && c(a).length > c(t).length + 3; }
     const v = l.split(', ').slice(1); if (!v.length && !/\d\s*(?:tỷ|tỉ|m²|m2)/iu.test(l)) return false;
+    if (/^bán (?:căn hộ )?tập thể /iu.test(l) && v.length && v.every((k) => /^(?:DT(?:SD)? [\d.,]+m[²2]|(?:sử dụng|cơi nới) [\d.,]+m[²2]|tầng \d+|\dPN|Studio|đủ nội thất|căn góc|giá [\d.,]+ (?:tỷ|triệu)(?: \d+)?)$/iu.test(k))) return false;
     return !(v.length && /(?:^|, )(?:DT [\d.]+m2|giá [\d.]+ tỷ(?: \d+)?)$/u.test(l) && v.every((k) => /^(?:DT [\d.]+m2|\d+ tầng|\d ngủ(?: \d vệ sinh)?|\d vệ sinh|\dPN(?: \dVS)?|giá [\d.]+ tỷ(?: \d+)?|[\p{Lu}\d][^,]*|mặt phố [^,]*|ngõ [^,]*)$/u.test(k)) && !/m²/.test(l));
   }
   const node = typeof module === 'object' && module.exports, can = (ten, tep) => node ? require(tep) : g[ten];
@@ -806,21 +829,21 @@ const window = {}, module = undefined;
     if (loai === 'Chung cư') {
       const k = TT.BANG[ma] && TT.tim(ma); if (k) x.ten = TT.app(k);
       else { let s = t.replace(/^(?:bán\s+)?(?:(?:căn hộ|chung cư|officetel)\s+)+/iu, '').trim(); s = TT.phay('Căn hộ ' + TP.sua(s)).replace(/^Căn hộ\s+/u, '').replace(/\s+[–-]\s+(?!Kim Lũ)/gu, ', '); const toa = TT.toaTrongBai(than); if (toa && !/(?:^|[\s,])(?:Tòa|Tháp|Sảnh|Park|Nhà|(?:CT|OCT|N|NO|HH|R|S|V|B|T)\d)/u.test(s)) s = toa + ', ' + s; x.ten = s; }
-    } else if (loai === 'Tập thể') { const s = TT.PHO[ma] || LB.boTenKhu(t, true).replace(/^(?:bán\s+)?(?:(?:căn hộ|nhà|tập thể)\s+)+/iu, ''); x.ten = tenDuong(TP.sua(s), quan); const lv = /^(?:tầng\s*)?(\d{1,2})$/iu.exec(String(r.lvl || '').trim()); if (TANG_TT[ma] || lv) x.tangTT = TANG_TT[ma] || +lv[1]; }
+    } else if (loai === 'Tập thể') { const s = TT.PHO[ma] || LB.boTenKhu(t, true).replace(/^(?:bán\s+)?(?:(?:căn hộ|nhà|tập thể)\s+)+/iu, ''); x.ten = tenDuong(TP.sua(s), quan); }
     else {
       t = LB.theoNgo(TP.sua(t), than); x.ten = tenDuong(t, quan); const s = t.replace(/^bán\s+/iu, ''), dt = /diện tích[^\n]*/iu.exec(than);
       if (/^(?:lô |mảnh )?đất(?!\p{L})/iu.test(s)) x.dat = 1; else if (/cấp 4|(?<![\p{L}\d])c4(?![\p{L}\d])/iu.test(s) || (dt && /nhà cấp 4/iu.test(dt[0]) && n1(r.floors) <= 1)) x.c4 = 1;
       if (loai === 'Nhà riêng' && x.c4 && n1(r.floors) <= 1) x.loai = 'Đất/C4'; if (loai === 'Đất/C4' && !x.dat) x.c4 = 1;
       if (n1(r.floors) && !x.dat) x.tang = n1(r.floors); if (n1(r.front)) x.mt = n1(r.front); if (/Đường Láng/.test(t) && x.ten === 'Láng') x.ten = 'Đường Láng';
     }
-    x.dt = n1(TD.dtTieuDe(than, '')) || n1(r.area); if (n1(r.area) && (x.dt > n1(r.area) * (loai === 'Tập thể' ? 5 : 3) || x.dt < n1(r.area) * .5)) x.dt = n1(r.area); if (loai === 'Tập thể' && n1(r.area) && x.dt >= n1(r.area) * 1.25) { x.sd = x.dt; x.dt = n1(r.area); }
+    x.dt = n1(TD.dtTieuDe(than, '')) || n1(r.area); if (n1(r.area) && (x.dt > n1(r.area) * (loai === 'Tập thể' ? 5 : 3) || x.dt < n1(r.area) * .5)) x.dt = n1(r.area); if (loai === 'Tập thể') { const sd = LB.dtDung(than, n1(r.area)); x.dt = sd || n1(r.area) || x.dt; if (sd) x.dtsd = 1; }
     x.y = diem(than, LB.yManh('x\n' + than, { cat: r.cat, type: loai, front: 0 }), t); for (const k of Object.keys(x.y)) if (!x.y[k]) delete x.y[k];
-    if (dau && nguoiGo(dau, quan, r.t)) { x.tay = dau.trim(); x.tayGia = x.gia; }
+    if (dau && nguoiGo(dau, quan, r.t)) { x.tay = loai === 'Tập thể' ? LB.baiTapThe(dau.trim()) : dau.trim(); x.tayGia = x.gia; }
     return x.ten ? x : null;
   }
   const tayMoi = (x) => { const a = /^([\d.]+) (tỷ|triệu)$/.exec(x.tayGia || ''), b = /^([\d.]+) (tỷ|triệu)$/.exec(x.gia || ''); if (!a || !b || x.gia === x.tayGia) return x.tay; return x.tay.replace(new RegExp('(?<![\\d.,])' + a[1].replace('.', '[.,]') + '(\\s*)' + a[2] + '(?!\\p{L})', 'giu'), (m, k) => b[1] + (k || ' ') + b[2]); };
   const cau = (x, kieu) => !x ? '' : x.tay ? can('TieuDe', './tieu-de.js').gonTieuDe(tayMoi(x)) : soan(x, kieu || 1) || soan(x, 1);
-  const api = { tuTin, cau, giaChu, LOAI, KIEU, TANG_TT, loaiTen, tenDuong, diem, soan, phienBan, dauQuan, nguoiGo, n1 };
+  const api = { tuTin, cau, giaChu, LOAI, KIEU, loaiTen, tenDuong, diem, soan, phienBan, dauQuan, nguoiGo, n1 };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.TieuDeLoai = api;
 })(typeof window === 'object' ? window : globalThis);
 (() => {
@@ -834,7 +857,7 @@ const TANG = /,?\s*(?:ở\s*)?(?<!\p{L})(?:tầng|lầu)\s*(?:số\s*)?(?:\d+(?:
 const lap = s => { let t; do { t = s; s = s.replace(/(^|[^\p{L}\p{N}])((?:[\p{L}\p{N}]+[ \t]+){0,2}[\p{L}\p{N}]+)[ \t]+\2(?![\p{L}\p{N}])/giu, '$1$2'); } while (s !== t); return s; };
 const hoa = s => s.replace(/^([^\p{L}\d]*)(\p{Ll})/u, (_, a, c) => a + c.toUpperCase());
 window.LOC_TIN = {
-  khuon: L.khuon, boNghe: L.boNghe, boViTri: L.boViTri, theoNgo: L.theoNgo, laBaGac: L.laBaGac, chuanChu: L.chuanChu, boYLap: L.boYLap, boLapTen: L.boLapTen, tenPho: window.TenPho.sua, loGocTen: L.loGocTen, gonTen: window.TieuDe.gonTieuDe, tenToa: window.TenToa, kieuNha: window.KieuNha, tieuDe: window.TieuDeLoai, docPhong: (s, canHo) => window.TieuDe.chuPhong(window.TieuDe.docPhong(s, canHo)),
+  khuon: L.khuon, boNghe: L.boNghe, boViTri: L.boViTri, theoNgo: L.theoNgo, laBaGac: L.laBaGac, chuanChu: L.chuanChu, boYLap: L.boYLap, baiTapThe: L.baiTapThe, boLapTen: L.boLapTen, tenPho: window.TenPho.sua, loGocTen: L.loGocTen, gonTen: window.TieuDe.gonTieuDe, tenToa: window.TenToa, kieuNha: window.KieuNha, tieuDe: window.TieuDeLoai, docPhong: (s, canHo) => window.TieuDe.chuPhong(window.TieuDe.docPhong(s, canHo)),
   ten(t, cat) {
     t = L.boLapTen(lap(L.suaChinhTa(suaGo(t)).trim())); if (cat === 'chungcu' || cat === 'tapthe') t = L.boSoCan(t);
     if (cat === 'tapthe') { t = L.boTenKhu(t, true).replace(/^(?:căn hộ\s+)?tập thể\s*/iu, '').trim(); return ('Tập thể ' + t).trim(); }

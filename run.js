@@ -193,6 +193,7 @@ async function chonKy(nhan, buffers, loai, toiDa = ANH_MAX) {
   const xuLyLo = async (i, k) => {
     if (!CUU_ANH && k.bo) return k;      // ảnh lỗi: bỏ ngay, không cắt / làm mờ rồi hỏi AI lại (người dùng chốt 26/12)
     const ten = CHUAN.coTen(k), LO_TEN = { bo: 'Lộ tên quán, công ty' };      // tên quán, công ty trong nhà: làm mờ xong phải xem lại cho chắc, không mờ được thì bỏ ảnh (người dùng chốt 25/12)
+    if (!CUU_ANH && ten) return LO_TEN;      // từ 27/12: lộ tên cũng bỏ luôn, không làm mờ rồi hỏi AI lần hai (người dùng dặn: ảnh lỗi thì bỏ, đỡ tốn lượt)
     const b = (k.vung || []).length ? await goLo(buffers[i], k.vung) : null; if (!b) return ten && !k.bo ? LO_TEN : k;
     if (ten && !k.bo) { const l = await xem(b); if (l.bo) return { bo: l.bo }; if (!CHUAN.coTen(l)) { cuu++; buffers[i] = b; return { bo: '' }; } const c = await goLo(b, l.vung); if (!c) return LO_TEN; cuu++; buffers[i] = c; return { bo: '' }; }
     if (k.bo) { const l = await xem(b); if (l.bo) return k; cuu++; if ((l.vung || []).length) { const c = await goLo(b, l.vung); if (c) { buffers[i] = c; return { bo: '' }; } return k; } }
