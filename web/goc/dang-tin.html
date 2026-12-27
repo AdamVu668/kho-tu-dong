@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<!-- iPhone: KHÔNG gắn manifest, KHÔNG khai "web-app-capable": mở kiểu app riêng thì iPhone tách chỗ nhớ đăng nhập và hay kẹt bàn phím (26/12). Chỉ Android, máy tính mới gắn -->
-<script>if(!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)){ var mf = document.createElement("link"); mf.rel = "manifest"; mf.href = "manifest-dang-tin.json"; document.head.appendChild(mf); }</script>
+<!-- Biểu tượng mở như app riêng, bấm bao nhiêu lần cũng một cửa sổ, cả iPhone (người dùng đổi ý 27/12, đè lên luật 26/12). iPhone tách chỗ nhớ đăng nhập: vào một lần trong đó là nhớ luôn. Kẹt bàn phím: xem đoạn "tự đưa con trỏ" -->
+<link rel="manifest" href="manifest-dang-tin.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="app-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="ĐĂNG TIN">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -335,9 +335,9 @@ body:has(#lockView:not([hidden])) header{display:none}
     <div class="msg err" id="lockMsg" role="alert"></div>
     <button type="button" class="genbtn" id="lkLai" hidden>Thử lại</button>
     </div>
-    <p class="nho" id="lkKet" hidden><b>Bấm vào ô mà không hiện bàn phím?</b> Đó là lỗi của iPhone với biểu tượng cũ. Xoá biểu tượng này, mở trang bằng Safari, đăng nhập, rồi bấm Chia sẻ, Thêm vào MH chính, tắt nút Mở dưới dạng ứng dụng web.</p>
+    <p class="nho" id="lkKet" hidden><b>Lần đầu mở từ biểu tượng thì đăng nhập một lần,</b> từ sau vào thẳng. Bấm vào ô mà không hiện bàn phím: vuốt đóng hẳn app này rồi mở lại. Vẫn kẹt thì xoá biểu tượng, thêm lại và tắt nút Mở dưới dạng ứng dụng web.</p>
     <p class="nho">Đăng nhập một lần, máy này nhớ 30 ngày. Mỗi điện thoại, mỗi trình duyệt phải đăng nhập riêng.</p>
-    <div class="card" id="installTip" hidden><b>Đưa ra màn hình chính iPhone:</b> đăng nhập ở đây bằng <b>Safari</b> trước. Bấm <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>, <b>tắt</b> nút <b>Mở dưới dạng ứng dụng web</b> nếu có, rồi bấm <b>Thêm</b>. Biểu tượng cũ không tự đổi tên: xoá nó trước rồi thêm lại.
+    <div class="card" id="installTip" hidden><b>Đưa ra màn hình chính iPhone:</b> bấm <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>, để <b>bật</b> nút <b>Mở dưới dạng ứng dụng web</b> nếu có, rồi bấm <b>Thêm</b>. Mở biểu tượng, đăng nhập một lần là xong; bấm bao nhiêu lần cũng chỉ một cửa sổ. Biểu tượng cũ không tự đổi: xoá nó trước rồi thêm lại.
       <button type="button" class="genbtn" onclick="this.parentElement.hidden=true;try{localStorage.setItem('hh_tip','1')}catch(e){}" style="display:block">Đã hiểu</button></div>
     <a class="vew" href="./">Về trang web</a>
     </div>
@@ -831,7 +831,11 @@ const phienCu0 = () => store.get("hh_phien") || ck.get();
 const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 if(standalone && !phienCu0()) $("#lkKet").hidden = false;
 // iPhone mở kiểu app riêng hay không đưa con trỏ vào ô: tự đưa vào ngay trong cú chạm
-$("#lockView").addEventListener("touchend", e => { const i = e.target.closest("input"); if(i && document.activeElement !== i) i.focus(); }, {passive:true});
+// Làm cho MỌI ô gõ chữ, không chỉ màn đăng nhập; tay đang cuộn ngang qua ô thì thôi (27/12)
+{ let cx = 0, cy = 0; document.addEventListener("touchstart", e => { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }, {passive:true});
+  document.addEventListener("touchend", e => { const i = e.target.closest && e.target.closest("input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=button]), textarea"), c = e.changedTouches[0]; if(i && !i.disabled && !i.readOnly && document.activeElement !== i && Math.abs(c.clientX-cx) < 10 && Math.abs(c.clientY-cy) < 10) i.focus(); }, {passive:true}); }
+// Mở từ biểu tượng: bài trên web mở ngay trong cửa sổ này (có nút Về trang Đăng tin), không đẻ thêm cửa sổ. Đang viết dở thì hỏi
+if(standalone) document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[target=_blank]"); if(!a || a.origin !== location.origin) return; e.preventDefault(); if(EDIT && !confirm("Bài đang sửa chưa lưu. Vẫn mở bài này?")) return; location.href = a.href; });
 if(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !store.get("hh_tip")) $("#installTip").hidden = false;
 const saved = store.get("hh_pin"), phienCu = store.get("hh_phien") || ck.get(); if(phienCu){ nhoPhien(phienCu); store.set("hh_tk","1"); } $("#vSdt").value = store.get("hh_sdt")||"";
 const loiMo = t => { hienLk("vao"); baoLk(t); $("#lkLai").hidden = false; };   // mạng hỏng khi đang tự mở: giữ đăng nhập, cho bấm thử lại
@@ -1604,33 +1608,6 @@ $("#mineList").onclick = async e => {
     if(!j.ok) throw new Error(j.error); loadMine();
   }catch(err){ b.disabled = false; b.textContent = "Lỗi"; }
 };
-</script>
-<script>
-  /* 🔒 Khoá dọc CẢ MÀN HÌNH khi vuốt chéo (người dùng dặn 27/12): tay lệch khỏi ngang tới khoảng 63 độ thì trang đứng yên, chỉ vuốt gần thẳng đứng mới cuộn.
-     iPhone chốt cuộn hay không ngay ở nhịp chạm đầu, nên nhịp đầu dù mới nhích 1–2 điểm cũng phải quyết. Lỡ giữ nhầm một cú cuộn dọc thì tự cuộn thay, không để trang chết cứng */
-  function huongTay(dx, dy, som) { dx = Math.abs(dx); dy = Math.abs(dy); return !som && Math.max(dx, dy) < 5 ? '' : dx > dy * .5 ? 'x' : 'y'; }
-  (function () {
-    var a = null, hg = '', giu = false, o = null, yCu = 0, tCu = 0, toc = 0, troi = 0;
-    var cuonDuoc = function (n, ngang) { for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentNode) { var c = ngang ? n.scrollWidth > n.clientWidth + 1 : n.scrollHeight > n.clientHeight + 1; if (c && /auto|scroll/.test(getComputedStyle(n)[ngang ? 'overflowX' : 'overflowY'])) return n; } return null; };
-    var cuon = function (d) { if (o) o.scrollTop += d; else window.scrollBy(0, d); };
-    document.addEventListener('touchstart', function (e) {
-      cancelAnimationFrame(troi); var t = e.touches[0], n = e.target; hg = ''; giu = false; a = null; if (e.touches.length !== 1 || !n.closest || n.closest('input, textarea, select, iframe, [contenteditable]')) return;
-      if ((t.clientX < 24 || t.clientX > innerWidth - 24) && !n.closest('.khung, .thumbs')) return;   // mép màn hình: để máy vuốt quay lại trang
-      if (cuonDuoc(n, true)) return;   // dãy số trang tự trượt ngang, đã khoá dọc riêng
-      a = { x: t.clientX, y: t.clientY }; o = cuonDuoc(n, false);
-    }, { passive: true });
-    document.addEventListener('touchmove', function (e) {
-      if (!a) return; if (e.touches.length > 1) { a = null; return; } var t = e.touches[0], dx = t.clientX - a.x, dy = t.clientY - a.y; if (!dx && !dy) return;
-      if (!hg) hg = huongTay(dx, dy);
-      if (hg === 'y') { if (!giu || !e.cancelable) { a = null; return; } e.preventDefault(); cuon(yCu - t.clientY); toc = (yCu - t.clientY) / Math.max(1, e.timeStamp - tCu); yCu = t.clientY; tCu = e.timeStamp; return; }
-      if ((hg || huongTay(dx, dy, true)) === 'x') { if (e.cancelable) { e.preventDefault(); giu = true; yCu = t.clientY; tCu = e.timeStamp; } } else if (!giu) a = null; else if (e.cancelable) e.preventDefault();
-    }, { passive: false });
-    document.addEventListener('touchend', function () {
-      if (a && hg === 'y' && giu && Math.abs(toc) > .1) { var v = toc, luc = performance.now(), chay = function (n) { var ms = Math.min(40, Math.max(0, n - luc)); luc = n; cuon(v * ms); v *= Math.pow(.997, ms); if (Math.abs(v) > .03) troi = requestAnimationFrame(chay); }; troi = requestAnimationFrame(chay); }
-      a = null; toc = 0;
-    }, { passive: true });
-    document.addEventListener('touchcancel', function () { a = null; toc = 0; }, { passive: true });
-  })();
 </script>
 </body>
 </html>

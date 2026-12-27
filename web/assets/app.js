@@ -185,31 +185,23 @@
   // 🔒 vuốt ngang KHÔNG sang trang nữa (người dùng dặn 26/12): chuyển trang bằng dãy số trượt, ‹ ›
 
   /* ---------- Dạng thẻ: vuốt ảnh từng căn ngay trên thẻ, không cần mở bài (người dùng dặn 26/12). Chỉ vuốt trên ảnh, vuốt chỗ khác không có gì xảy ra ---------- */
-  /* 🔒 Khoá dọc CẢ MÀN HÌNH khi vuốt chéo (người dùng dặn 27/12): tay lệch khỏi ngang tới khoảng 63 độ thì trang đứng yên, chỉ vuốt gần thẳng đứng mới cuộn.
-     iPhone chốt cuộn hay không ngay ở nhịp chạm đầu, nên nhịp đầu dù mới nhích 1–2 điểm cũng phải quyết. Lỡ giữ nhầm một cú cuộn dọc thì tự cuộn thay, không để trang chết cứng */
-  function huongTay(dx, dy, som) { dx = Math.abs(dx); dy = Math.abs(dy); return !som && Math.max(dx, dy) < 5 ? '' : dx > dy * .5 ? 'x' : 'y'; }
-  (function () {
-    var a = null, hg = '', giu = false, o = null, yCu = 0, tCu = 0, toc = 0, troi = 0;
-    var cuonDuoc = function (n, ngang) { for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentNode) { var c = ngang ? n.scrollWidth > n.clientWidth + 1 : n.scrollHeight > n.clientHeight + 1; if (c && /auto|scroll/.test(getComputedStyle(n)[ngang ? 'overflowX' : 'overflowY'])) return n; } return null; };
-    var cuon = function (d) { if (o) o.scrollTop += d; else window.scrollBy(0, d); };
-    document.addEventListener('touchstart', function (e) {
-      cancelAnimationFrame(troi); var t = e.touches[0], n = e.target; hg = ''; giu = false; a = null; if (e.touches.length !== 1 || !n.closest || n.closest('input, textarea, select, iframe, [contenteditable]')) return;
-      if ((t.clientX < 24 || t.clientX > innerWidth - 24) && !n.closest('.khung, .thumbs')) return;   // mép màn hình: để máy vuốt quay lại trang
-      if (cuonDuoc(n, true)) return;   // dãy số trang tự trượt ngang, đã khoá dọc riêng
-      a = { x: t.clientX, y: t.clientY }; o = cuonDuoc(n, false);
-    }, { passive: true });
-    document.addEventListener('touchmove', function (e) {
-      if (!a) return; if (e.touches.length > 1) { a = null; return; } var t = e.touches[0], dx = t.clientX - a.x, dy = t.clientY - a.y; if (!dx && !dy) return;
-      if (!hg) hg = huongTay(dx, dy);
-      if (hg === 'y') { if (!giu || !e.cancelable) { a = null; return; } e.preventDefault(); cuon(yCu - t.clientY); toc = (yCu - t.clientY) / Math.max(1, e.timeStamp - tCu); yCu = t.clientY; tCu = e.timeStamp; return; }
-      if ((hg || huongTay(dx, dy, true)) === 'x') { if (e.cancelable) { e.preventDefault(); giu = true; yCu = t.clientY; tCu = e.timeStamp; } } else if (!giu) a = null; else if (e.cancelable) e.preventDefault();
+  /* 🔒 Lướt ảnh tay chéo tới gần 60 độ thì trang đứng yên. CHỈ gắn ở ảnh: chiều 27/12 em gắn cho cả màn hình, ngón cái vuốt lên hơi chéo lúc đầu là danh sách đứng hình, người dùng báo ngay.
+     Chỗ chữ, danh sách: để máy tự cuộn (touch-action: pan-y trong styles.css tự bỏ qua cú vuốt ngang), KHÔNG bắt touchmove ở đó.
+     iPhone chốt cuộn hay không ngay ở nhịp chạm đầu nên nhịp đầu cũng phải quyết; lỡ giữ nhầm một cú cuộn dọc thì tự cuộn thay */
+  function huongTay(dx, dy) { dx = Math.abs(dx); dy = Math.abs(dy); return Math.max(dx, dy) < 8 ? '' : dx > dy * .6 ? 'x' : 'y'; }
+  function khoaTrang(o, nhan) {
+    var a = null, hg = '', giu = false, yCu = 0, tCu = 0, toc = 0, troi = 0;
+    o.addEventListener('touchstart', function (e) { cancelAnimationFrame(troi); var t = e.touches[0]; hg = ''; giu = false; toc = 0; a = e.touches.length === 1 && nhan(t) ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    o.addEventListener('touchmove', function (e) {
+      if (!a || e.touches.length > 1) { a = null; return; } var t = e.touches[0], dx = Math.abs(t.clientX - a.x), dy = Math.abs(t.clientY - a.y); if (!hg) hg = huongTay(dx, dy);
+      if (!e.cancelable || (!giu && (hg === 'y' || (!hg && dx < dy)))) { a = null; return; } e.preventDefault();
+      if (hg === 'y') { window.scrollBy(0, yCu - t.clientY); toc = (yCu - t.clientY) / Math.max(1, e.timeStamp - tCu); } else if (!giu) { giu = true; yCu = a.y; tCu = e.timeStamp; return; }
+      if (hg === 'y' || !hg) { if (hg) yCu = t.clientY; tCu = e.timeStamp; }
     }, { passive: false });
-    document.addEventListener('touchend', function () {
-      if (a && hg === 'y' && giu && Math.abs(toc) > .1) { var v = toc, luc = performance.now(), chay = function (n) { var ms = Math.min(40, Math.max(0, n - luc)); luc = n; cuon(v * ms); v *= Math.pow(.997, ms); if (Math.abs(v) > .03) troi = requestAnimationFrame(chay); }; troi = requestAnimationFrame(chay); }
-      a = null; toc = 0;
+    o.addEventListener('touchend', function () {
+      if (a && hg === 'y' && Math.abs(toc) > .1) { var v = toc, luc = performance.now(), chay = function (n) { var ms = Math.min(40, Math.max(0, n - luc)); luc = n; window.scrollBy(0, v * ms); v *= Math.pow(.997, ms); if (Math.abs(v) > .03) troi = requestAnimationFrame(chay); }; troi = requestAnimationFrame(chay); } a = null;
     }, { passive: true });
-    document.addEventListener('touchcancel', function () { a = null; toc = 0; }, { passive: true });
-  })();
+  }
   // Mượt (người dùng dặn 26/12): ảnh kế nằm sẵn hai bên từ trước khi chạm; chạm giữa lúc đang trượt thì ảnh dừng ngay dưới tay, không nhảy cóc.
   // Máy tắt hiệu ứng (Windows, iPhone "Giảm chuyển động") VẪN phải trượt nốt theo tay: bỏ đoạn này thì ảnh nhảy cái rụp
   function vuotAnhThe(grid) {
@@ -262,6 +254,7 @@
     }, true);
     // chỉ làm lại khi có thẻ mới; ảnh kế vừa dựng thêm thì bỏ qua
     var theoThe = function (viec) { if (window.MutationObserver) new MutationObserver(function (ds3) { if (ds3.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.classList.contains('card-img') || n.querySelector('.card-img')); }); })) viec(); }).observe(grid, { childList: true, subtree: true }); viec(); };
+    theoThe(function () { $$('.card-img', grid).forEach(function (h) { if (h._khoa) return; h._khoa = true; khoaTrang(h, function (t) { return !h.closest('.xem-bang') && t.clientX >= 24 && t.clientX <= innerWidth - 24; }); }); });
     if (!(navigator.connection || {}).saveData && !grid.closest('[data-list]')) setTimeout(taiSoAnh, 1200);   // trang bài, trang nhu cầu: tải sẵn sổ ảnh
     // thẻ hiện ra màn hình thì để sẵn ảnh kế; ra khỏi màn hình thì gỡ hai bên cho nhẹ máy
     if (window.IntersectionObserver) {
@@ -544,7 +537,7 @@
         if (!nhoTo) mo();
       });
     };
-    keo(khung, false); if (dai) keo(dai, true);
+    keo(khung, false); if (dai) keo(dai, true); if (n > 1) [khung, dai].forEach(function (v) { if (v) khoaTrang(v, function () { return true; }); });
     khung.addEventListener('keydown', function (e) { if (e.target !== khung) return; if (e.key === 'ArrowRight') chuyen(1); else if (e.key === 'ArrowLeft') chuyen(-1); else if (e.key === 'Enter') mo(); });
     addEventListener('resize', function () { if (kh.isConnected) dat(0, 0); });
     dat(0, 0); var truoc = function () { tai(1); tai(-1); }; if (n > 1) { if (document.readyState === 'complete') truoc(); else addEventListener('load', truoc); }
@@ -637,6 +630,13 @@
     });
   }
   window.CHU_WEB = chuWeb; if (M && SITE.ma) chuWeb(main, SITE.ma);
+  /* Mở web từ biểu tượng ngoài màn hình: iPhone coi là một máy riêng, không dùng chung đăng nhập với trình duyệt nên khung 🔒 biến mất (người dùng báo 27/12).
+     Chỉ trong kiểu mở đó mới có dòng nhỏ cuối trang để đăng nhập; xem bằng trình duyệt thì khách không thấy */
+  (function () {
+    var rieng = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, c = $('footer.foot'), co = false; if (!rieng || !c) return;
+    try { co = !!(localStorage.getItem('hh_phien') || localStorage.getItem('hh_pin') || localStorage.getItem('hh_tk')); } catch (e) { /* coi như chưa */ } if (co) return;
+    var a = document.createElement('a'); a.className = 'chu-dn'; a.textContent = '🔒 Chủ web đăng nhập'; a.href = SITE.base + 'dang-tin.html' + (SITE.ma ? '#ma=' + encodeURIComponent(SITE.ma) + '&ve=' + encodeURIComponent(location.pathname) : ''); c.appendChild(a);
+  })();
 
   /* ---------- đọc tin mới nhất: căn vừa duyệt hiện ngay, căn đã gỡ thì bỏ, đổi giá thì đổi theo ---------- */
   // Google trả bảng hàng mất 3–7 giây nên nhớ lại trên máy khách: mở trang là dùng bản nhớ trước, quá 1 phút thì hỏi Google lại ở phía sau.
