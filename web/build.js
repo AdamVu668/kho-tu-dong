@@ -34,8 +34,11 @@ const NUT_KIEU = `<div class="thanh-ds"><div class="kieu" role="group" aria-labe
 const GIA_RIENG = { chungcu: [['', 'Mọi mức giá'], ['0-4', 'Dưới 4 tỷ'], ['4-6', '4 – 6 tỷ'], ['6-10', '6 – 10 tỷ'], ['10-20', '10 – 20 tỷ'], ['20-', 'Trên 20 tỷ']],
   tapthe: [['', 'Mọi mức giá'], ['0-3', 'Dưới 3 tỷ'], ['3-4', '3 – 4 tỷ'], ['4-5', '4 – 5 tỷ'], ['5-6', '5 – 6 tỷ'], ['6-', 'Trên 6 tỷ']] };
 const DAU_BANG = `<div class="bang-dau" aria-hidden="true"><span>Căn nhà</span><span>Thông số</span><span>Giá</span></div>`;
-const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, tieuDe, biaPho, gonAnh } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
-let KHO_PB = '', LOAI = MOI_LOAI, COGAP = false; const LUC = Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
+const { esc, slug, giaTxt, url, theBang, telHref, zaloHref, LOAI: MOI_LOAI, tuBang, the, formLienHe, thanTin, moTaTin, tieuDe, biaPho, gonAnh, ganNhau } = require('./assets/mau.js')({ cfg, BASE, BO: win.LOC_TIN });
+let KHO_PB = '', LOAI = MOI_LOAI, COGAP = false; const LUC = +process.env.LUC || Date.now();   // giờ dựng trang: bảng hàng nhớ trên máy khách cũ hơn thì không dùng
+
+// sổ nhớ: chỉ dựng lại căn thay đổi (người dùng duyệt 27/12). GitHub giữ thư mục này giữa các lượt (web.yml); xoá đi thì dựng lại từ đầu, kết quả y hệt
+const nho = require('./nho-dung.js')(process.env.NHO_DIR || path.join(ROOT, '.nho-dung'), require('crypto').createHash('md5').update([PB, fs.readFileSync(__filename, 'utf8').replace(/\r/g, ''), JSON.stringify(cfg), BASE, SITE].join('|')).digest('hex'));
 
 /* ---------- đọc tin ĐÃ DUYỆT từ Google Trang tính (cùng nơi trang Đăng tin lưu) ---------- */
 async function docTin() {
@@ -43,11 +46,11 @@ async function docTin() {
   if (process.env.LISTINGS_FILE) raw = JSON.parse(fs.readFileSync(process.env.LISTINGS_FILE, 'utf8'));
   for (let i = 0; !raw && i < 6; i++) {   // Google thỉnh thoảng trả lỗi: thử lại
     if (i) await new Promise(r => setTimeout(r, 8000));
-    try { const j = await (await fetch(cfg.sheetUrl + '?action=list', { redirect: 'follow', signal: AbortSignal.timeout(90000) })).json(); if (j && j.ok && Array.isArray(j.items)) raw = j; else loi = 'trả về sai dạng'; } catch (e) { loi = e.message; }
+    try { const j = await (await fetch(cfg.sheetUrl + '?action=list&moc=' + LUC, { redirect: 'follow', signal: AbortSignal.timeout(90000) })).json(); if (j && j.ok && Array.isArray(j.items)) raw = j; else loi = 'trả về sai dạng'; } catch (e) { loi = e.message; }
   }
   if (!raw) throw new Error('Không đọc được Google Trang tính: ' + loi);
-  const ds = tuBang(raw.items || raw); if (!ds.length) throw new Error('Không có tin nào. Giữ nguyên web cũ.');
-  COGAP = ds.some(x => x.gap.length); LOAI = MOI_LOAI.filter(([k]) => k !== 'chothue' || ds.some(x => x.cat === k)); return ds;
+  const items = raw.items || raw, so = nho.soan(), ds = tuBang(items, so); if (!ds.length) throw new Error('Không có tin nào. Giữ nguyên web cũ.');
+  so.xong(); COGAP = ds.some(x => x.gap.length); LOAI = MOI_LOAI.filter(([k]) => k !== 'chothue' || ds.some(x => x.cat === k)); return ds;
 }
 
 /* ---------- khung trang ---------- */
@@ -114,7 +117,7 @@ ${body}
 <button class="ve-dau" type="button" aria-label="Về đầu trang" title="Về đầu trang"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <div class="noi">${cfg.zalo ? `<a class="float-call noi-zalo" href="${zaloHref(cfg.zalo)}" aria-label="Nhắn Zalo">Zalo</a>` : ''}${cfg.hotline ? `<a class="float-call" href="${telHref(cfg.hotline)}" aria-label="Gọi ${esc(cfg.hotline)}"><i class="ic-goi" aria-hidden="true"></i></a>` : ''}</div>
 <script>window.SITE=${JSON.stringify({ sheetUrl: cfg.sheetUrl, base: BASE, ma: ma || '', h: h || '', luc: LUC, kieu: KIEU.map(k => [slug(k), k.replace('Toà', 'Tòa')]), gia: { '': GIA, ...GIA_RIENG }, cfg: { name: cfg.name, hotline: cfg.hotline || '', zalo: cfg.zalo || '', matPho: cfg.matPho, qr: cfg.zalo && fs.existsSync(path.join(ROOT, 'assets', 'qr-' + cfg.zalo + '.svg')) ? 'assets/qr-' + cfg.zalo + '.svg' : '' } })};</script>
-<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}${body.includes('data-list') ? `<script src="${url('assets/kho.js')}?v=${KHO_PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
+<script src="${url('assets/loc.js')}?v=${PB}" defer></script><script src="${url('assets/mau.js')}?v=${PB}" defer></script>${nc ? `<script src="${url('assets/nhu-cau.js')}?v=${PB}" defer></script>` : ''}${body.includes('data-list') ? `<script src="${url('assets/so-kho.js')}?v=${KHO_PB}" defer></script>` : ''}<script src="${url('assets/thiep.js')}?v=${PB}" defer></script><script src="${url('assets/app.js')}?v=${PB}" defer></script>
 </body>
 </html>`;
 }
@@ -254,7 +257,7 @@ function trangLienHe() {
 }
 
 // Tìm nhà theo nhu cầu: khách bấm chọn, máy khách tự lọc (assets/nhu-cau.js). nhu-cau.json là các căn lúc dựng web, app.js đọc bảng hàng mới rồi cập nhật
-const nhuCau = require('./assets/nhu-cau.js'), gonNC = x => ({ ...x, bai: '', anh: x.anh.slice(0, 3), ngu: nhuCau.phongNgu(x) });
+const nhuCau = require('./assets/nhu-cau.js'), gonNC = x => { const y = { ...x, anh: x.anh.slice(0, 3), ngu: nhuCau.phongNgu(x) }; for (const k of ['bai', 'td', 'dau', 'legal', 'ngay', 'con', 'trung', 'diaChi']) delete y[k]; return y; };   // bỏ các ô trang nhu cầu không dùng (27/12)
 function trangNhuCau() {
   return trang({ path: NC, nc: 1, jsonld: duongDi(['Tìm nhà theo nhu cầu', NC]), title: `Tìm nhà theo nhu cầu | ${cfg.name}`, desc: 'Chọn mức tài chính, khu vực, loại nhà: xem ngay các căn phù hợp tại Hà Nội. Không cần để lại số điện thoại.',
     body: `<div class="wrap"><div class="nc-dau"><h1>Tìm nhà theo nhu cầu</h1><button type="button" class="nc-dong" data-lui aria-label="Thoát, về chỗ đang xem trước đó">✕</button></div>
@@ -264,10 +267,21 @@ function trangNhuCau() {
 /* ---------- chạy ---------- */
 async function main() {
   const ds = await docTin();
-  const ghi = (p, html) => { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
+  const daTao = new Set(), ghi = (p, html) => { const f = path.join(OUT, p), d = path.dirname(f); if (!daTao.has(d)) { fs.mkdirSync(d, { recursive: true }); daTao.add(d); } fs.writeFileSync(f, html); };
+  // chép thư mục ảnh: tấm nào đã có, cùng cỡ và không cũ hơn thì khỏi chép lại
+  const chep = (tu, den) => { fs.mkdirSync(den, { recursive: true }); for (const e of fs.readdirSync(tu, { withFileTypes: true })) { const a = path.join(tu, e.name), b = path.join(den, e.name); if (e.isDirectory()) { chep(a, b); continue; } const x = fs.statSync(a), y = fs.statSync(b, { throwIfNoEntry: false }); if (!y || y.size !== x.size || y.mtimeMs < x.mtimeMs) fs.copyFileSync(a, b); } };
   const urls = [''], ngay = {};
-  // cả bảng hàng thành một sổ chữ, trang chỉ mang 8 căn đầu: trang nhẹ, vuốt mượt (người dùng nhờ 26/12). app.js đọc window.KHO
-  const kho = 'window.KHO=' + JSON.stringify(ds.map(x => theBang(x).trim())).replace(/\u2028|\u2029/g, ' ') + ';'; KHO_PB = require('crypto').createHash('md5').update(kho).digest('hex').slice(0, 8);
+  /* ⭐ Kho lớn vẫn nhẹ (người dùng duyệt 27/12): khách chỉ tải sổ số liệu gọn để lọc, sắp xếp (assets/so-kho.js); thẻ của căn nào sắp hiện mới tải, mỗi ngăn 32 căn (the/<số>.json).
+     Ngăn đánh số từ căn cũ nhất nên thêm căn mới không làm xê dịch ngăn cũ. Chữ để tìm: tim-0.json (tên, đặc điểm), tim.json (cả bài), chỉ tải khi khách gõ */
+  const NGAN = 32, the1 = ds.map(x => theBang(x).trim()), dauTep = t => nho.md5(t).slice(0, 6), oDau = (h, k) => { const m = new RegExp(' data-' + k + '="([^"]*)"').exec(h); return m ? m[1].replace(/&(amp|lt|gt|quot|#39);/g, (_, c) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[c]) : ''; };
+  const tu = { cat: [], kieu: [], quan: [], con: [], pho: [] }, soTu = (k, v) => { let i = tu[k].indexOf(v); if (i < 0) i = tu[k].push(v) - 1; return i; };
+  const dong = ds.map((x, i) => { const d = k => oDau(the1[i], k); return [d('ma'), soTu('cat', d('cat')), soTu('kieu', d('kieu-nha')), soTu('kieu', d('kieu-phu')), d('gap') ? +d('ts') || 1 : 0, soTu('con', d('con')), d('gia') === '' ? '' : +d('gia'), +d('dt') || 0, soTu('quan', d('quan')), d('ngay'), soTu('pho', d('pho')), d('h')]; });
+  const ngan = []; ds.forEach((x, i) => { const n = Math.floor((ds.length - 1 - i) / NGAN); (ngan[n] = ngan[n] || {})[x.id] = [the1[i], gonAnh(x)]; });
+  const lo = ngan.map((o, n) => { const t = JSON.stringify(o); ghi('the/' + n + '.json', t); return dauTep(t); });
+  const kho = 'window.SO_KHO=' + JSON.stringify({ luc: LUC, ngan: NGAN, lo, tu, dong }).replace(/\u2028|\u2029/g, ' ') + ';'; KHO_PB = nho.md5(kho).slice(0, 8);
+  ghi('tim-0.json', JSON.stringify(Object.fromEntries(ds.map((x, i) => [x.id, '-' + oDau(the1[i], 'text') + '-']))));
+  // sổ ảnh chia 100 ngăn theo 2 số cuối của mã: vuốt ảnh ở trang bài, trang nhu cầu chỉ tải ngăn cần
+  { const a = {}; ds.forEach(x => { const k = x.id.slice(-2); (a[k] = a[k] || {})[x.id] = gonAnh(x); }); for (const k in a) ghi('anh/' + k + '.json', JSON.stringify(a[k])); }
 
   ghi('index.html', trangChu(ds));
   // không kèm bộ lọc thì về Trang chủ: Tất cả và Trang chủ đã gộp làm một
@@ -291,27 +305,32 @@ async function main() {
     const l = ds.filter(x => x.cat === k); if (!l.length) continue;
     ghi(p + 'index.html', trangDanhSach(l, { p, h1, loc: `data-loai-dau="${k}"`, tieuDe: `${ten} – ${l.length} căn | ${cfg.name}`, moTa: `${gi} đang bán tại Hà Nội. ${l.length} căn có ảnh, giá, diện tích, cập nhật hằng ngày.`, duoi: oQuan(l) })); urls.push(p);
   }
-  for (const x of ds) { ngay[urls.length] = /^\d{4}-\d\d-\d\d$/.test(x.ngay || '') ? x.ngay : ''; ghi('tin/' + x.slug + '/index.html', trangTin(x, ds)); urls.push('tin/' + x.slug + '/'); }
+  for (const x of ds) { ngay[urls.length] = /^\d{4}-\d\d-\d\d$/.test(x.ngay || '') ? x.ngay : ''; urls.push('tin/' + x.slug + '/'); }
+  // trang bài phụ thuộc căn đó và 3 căn gợi ý; giờ dựng thì điền lại mỗi lượt
+  const DL = '"luc":' + LUC, dauX = new Map(ds.map(x => [x.id, nho.md5(JSON.stringify(x))])), chung = [COGAP, LOAI.map(l => l[0]), new Date().getFullYear()].join();
+  nho.trang(ds.map(x => ({ id: x.id, dau: nho.md5([chung, dauX.get(x.id), ...ganNhau(x, ds).map(y => dauX.get(y.id))].join('|')), dung: () => trangTin(x, ds).replace(DL, '"luc":@@'), ghi: h => ghi('tin/' + x.slug + '/index.html', h.replace('"luc":@@', DL)) })));
   ghi('lien-he/index.html', trangLienHe()); urls.push('lien-he/');
   // biểu tượng ngoài màn hình điện thoại: mở như app riêng, bấm bao nhiêu lần cũng chỉ một cửa sổ (người dùng nhờ 27/12)
   ghi('manifest.json', JSON.stringify({ id: './', name: 'Hoàng Hiệp Realty', short_name: 'Hoàng Hiệp', start_url: './', scope: './', display: 'standalone', launch_handler: { client_mode: 'focus-existing' }, background_color: '#ffffff', theme_color: '#ffffff', lang: 'vi', icons: [192, 512].map(n => ({ src: 'app-icon-' + n + '.png', sizes: n + 'x' + n, type: 'image/png' })) }));
-  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const so = {}; ds.forEach(x => { so[x.id] = gonAnh(x); }); ghi('anh-the.json', JSON.stringify(so)); const chu = {}; ds.forEach(x => { chu[x.id] = '-' + slug([x.t, x.d, x.diaChi, x.pho, x.legal, ...(x.feats || []), x.bai].join(' ')) + '-'; }); ghi('tim.json', JSON.stringify(chu)); }   // ảnh của từng căn, để vuốt ngay trên thẻ
-  ghi('nhu-cau.json', JSON.stringify(ds.map(gonNC)));
+  ghi(NC + 'index.html', trangNhuCau()); urls.push(NC); { const chu = {}; ds.forEach(x => { chu[x.id] = '-' + slug([x.t, x.d, x.diaChi, x.pho, x.legal, ...(x.feats || []), x.bai].join(' ')) + '-'; }); ghi('tim.json', JSON.stringify(chu)); }
+  ghi('nhu-cau.json', JSON.stringify({ luc: LUC, ds: ds.map(gonNC) }));
   ghi('404.html', trang({ path: '404.html', an: 1, title: 'Không tìm thấy trang', desc: 'Trang không tồn tại.',
     body: `<section class="wrap sec" data-404 style="text-align:center"><h1>Không tìm thấy trang</h1><p data-loi><a href="${url('')}">Xem các căn đang bán →</a></p></section>
 <script>/* link của một căn: báo đang tải NGAY, không để khách thấy chữ "không tìm thấy" rồi bỏ đi */
 if (/\\/tin\\/(?:[^/]*-)?[a-z]{2,5}\\d{3,6}\\/?$/i.test(location.pathname)) { document.title = 'Đang tải thông tin căn nhà…'; document.querySelector('[data-404]').innerHTML = '<div class="dang-tai" role="status"><div class="o-cho anh"></div><h1>Đang tải ảnh và giá căn nhà…</h1><p data-loi>Anh/chị chờ vài giây nhé.</p><div class="o-cho"></div><div class="o-cho ngan"></div></div>'; }</script>` }));
 
-  for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f))); ghi('assets/kho.js', kho);
-  fs.cpSync(path.join(ROOT, 'anh-tuyen-pho'), path.join(OUT, 'anh-tuyen-pho'), { recursive: true });   // ảnh thật dọc phố, ngõ, dùng chung cho tin thiếu ảnh cùng phố
+  for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) ghi('assets/' + f, fs.readFileSync(path.join(ROOT, 'assets', f))); ghi('assets/so-kho.js', kho);
+  chep(path.join(ROOT, 'anh-tuyen-pho'), path.join(OUT, 'anh-tuyen-pho'));   // ảnh thật dọc phố, ngõ, dùng chung cho tin thiếu ảnh cùng phố
   for (const t of Object.values(cfg.matPho)) fs.copyFileSync(path.join(TU_VE, t + '.jpg'), path.join(OUT, 'anh-tuyen-pho', t + '.jpg'));
-  fs.cpSync(path.join(ROOT, 'anh-minh-hoa'), path.join(OUT, 'anh-minh-hoa'), { recursive: true });   // ảnh minh họa AI cho tin dưới 3 ảnh
+  chep(path.join(ROOT, 'anh-minh-hoa'), path.join(OUT, 'anh-minh-hoa'));   // ảnh minh họa AI cho tin dưới 3 ảnh
   for (const d of ['anh-tuyen-pho', 'anh-minh-hoa']) { const o = path.join(OUT, d), n = path.join(o, 'nho'); fs.mkdirSync(n, { recursive: true }); for (const f of fs.readdirSync(o)) if (/\.jpg$/.test(f) && !f.startsWith('mp-') && !fs.existsSync(path.join(n, f))) fs.copyFileSync(path.join(o, f), path.join(n, f)); }   // ảnh chưa có bản nhỏ thì dùng tạm bản to, không để ảnh vỡ
   fs.cpSync(path.join(ROOT, 'goc'), OUT, { recursive: true });   // trang Đăng tin + biểu tượng
   ghi('can.json', JSON.stringify(Object.fromEntries(ds.flatMap(x => [x.id, ...(x.trung || [])].map(m => [m, x.slug])))));   // link kiểu cũ #can/MÃ -> trang của căn
   ghi('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${url('dang-tin.html')}\n${daydu(url('')) ? `Sitemap: ${daydu(url('sitemap.xml'))}\n` : ''}`);
   if (daydu(url(''))) ghi('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u, i) => `  <url><loc>${esc(daydu(url(u)))}</loc>${ngay[i] ? `<lastmod>${ngay[i]}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
   ghi('.nojekyll', '');
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'doi=' + (nho.dem.doi ? 1 : 0) + '\n');
+  console.log(`Dựng lại ${nho.dem.trang} trang bài, soạn lại ${nho.dem.soan} căn; phần còn lại dùng bản đã nhớ`);
   console.log(`Đã tạo ${urls.length} trang (${ds.length} tin) → ${path.relative(process.cwd(), OUT) || OUT}`);
 }
 

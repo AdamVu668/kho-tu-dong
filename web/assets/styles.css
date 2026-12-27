@@ -529,3 +529,5 @@ html[lang] .card .gap::after { content: ""; position: absolute; z-index: -1; ins
 .ca-hn { font-weight: 700; white-space: normal; }
 .ve-kho { position: fixed; left: 14px; top: 50%; z-index: 60; width: 222px; min-height: 56px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: inherit; font-size: 1.05rem; font-weight: 700; box-shadow: 0 6px 24px rgba(20,36,51,.35); cursor: pointer; }
 .chu-dn { display: block; width: max-content; margin: 8px auto 0; padding: 10px 16px; min-height: 44px; box-sizing: border-box; color: inherit; opacity: .75; font-size: .9rem; text-decoration: none; }
+/* đang tải thẻ của trang vừa bấm (27/12): giữ nguyên căn cũ, chỉ mờ đi khi chờ lâu */
+[data-grid] { transition: opacity .15s; } .cho-the [data-grid] { opacity: .45; transition-delay: .25s; }

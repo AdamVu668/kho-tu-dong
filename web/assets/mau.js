@@ -200,8 +200,8 @@ const tenGon = x => {
   return [s.trim(), ...(mp && c4 ? ['Nhà cấp 4'] : []), ...duoi.slice(0, 3)].join(', ');
 };
 const datDau = x => { const c = x.td && BO.tieuDe.cau(x.price ? { ...x.td, gia: BO.tieuDe.giaChu(x.price) } : x.td); if (c && x.cat !== 'chothue') x.bai = /^\P{L}*bán\s/iu.test(x.bai) ? x.bai.replace(/^[^\n]*/, () => c) : c + '\n\n' + x.bai; };
-function tuBang(ds) {
-  return chiaPho(ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(g => { const h = bam(g), k = BO.kieuNha.sua(g); return [k, h]; }).map(([g, h]) => {   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
+function tuBang(ds, nho) {   // nho: sổ nhớ của build.js, căn không đổi thì lấy lại bản đã soạn (27/12)
+  const xong = ds.filter(g => g && g.ma && g.t && TEN_LOAI[g.cat] && !g.dl).map(goc => { const cu = nho && nho.lay(goc); if (cu) return cu; const h = bam(goc), g = BO.kieuNha.sua(goc);   // loại hình theo bộ chuẩn (app\mo-dun\kieu-nha.js)
     const x = { id: String(g.ma), cat: g.cat, catName: TEN_LOAI[g.cat], type: g.type || '', t: BO.ten(g.t, g.cat).replace(/^Tập thể (?:nhà )?tập thể\s+/iu, 'Tập thể '), d: g.d || '', area: +g.area || null, floors: g.floors || '', rooms: '', legal: g.legal || '',
       ro: g.ro || '', price: g.price === '' || g.price == null ? null : +g.price, feats: [...new Set(g.feats || [])].filter(f => f && !/^(?:Căn hộ|Kho xưởng)/.test(f) && !GAP.includes(f) && !NB.test(f) && !HT.includes(f)), gap: GAP.filter((v, i) => (g.feats || []).includes(v) || (!i && g.f0)).concat(nbCua(g) ? ['Nổi bật'] : []), nb: nbCua(g), anh: (g.imgs || []).filter(u => /^https:\/\//.test(u)), tuDang: !+g.nk, ts: +g.nk || +g.ts || 0 };
     x.nguon = g; x.h = h;
@@ -225,8 +225,8 @@ function tuBang(ds) {
     const td = BO.tieuDe.tuTin(x.nguon); if (td) { x.td = td; x.dau = BO.tieuDe.dauQuan(td); datDau(x); }
     x.tc = x.t; if (x.cat === 'nhapho') x.t = tenGon(x);   // tc: tên kiểu cũ, chỉ để dò ảnh phố, ảnh minh họa
     x.con = nhomCon(x, x.nguon); x.pho = tenTim(x); delete x.nguon;
-    return x;
-  }).sort((a, b) => b.ts - a.ts).reduce(gopTrung, []));
+    if (nho) nho.luu(goc, x); return x;
+  }); { const so = new Map(); return chiaPho(xong.sort((a, b) => b.ts - a.ts).reduce((ra, x) => gopTrung(ra, x, so), [])); }
 }
 // Một nhà có 2 mã trên kho thì web chỉ hiện 1 lần: cùng loại, tên, quận, diện tích, số tầng, giá, mặt tiền gần bằng nhau VÀ bài viết giống nhau từ 80%.
 // Chung cư, tập thể không tự gộp (cùng toà hay có nhiều căn y hệt nhau), chỉ gộp khi có trong sổ CUNG_NHA vì trùng cả số căn (25/12). Giữ thông tin tin có mặt tiền to hơn, bộ ảnh nhiều hơn; mã kia ghi vào x.trung để link cũ vẫn mở được.
@@ -241,13 +241,16 @@ function motNha(a, b) {
   const A = chuBai(a), B = chuBai(b); let c = 0; A.forEach(w => { if (B.has(w)) c++; });
   return Math.min(A.size, B.size) >= 25 && c / Math.max(A.size, B.size) >= .8;
 }
-function gopTrung(ra, x) {
-  const i = ra.findIndex(y => motNha(y, x)); if (i < 0) return ra.push(x), ra;
+// so[khoá] = vị trí các căn có thể là cùng một nhà: 10.000 căn mà so từng cặp thì mất hàng phút (27/12)
+const khoaGop = x => [maNha(x.id), ['cat', 'type', 't', 'd', 'area', 'floors', 'price'].map(k => x[k]).join('|')];
+function gopTrung(ra, x, so) {
+  const ghi = (y, i) => khoaGop(y).forEach(k => { const l = so.get(k); if (!l) so.set(k, [i]); else if (!l.includes(i)) l.push(i); });
+  const i = khoaGop(x).flatMap(k => so.get(k) || []).sort((a, b) => a - b).find(j => motNha(ra[j], x)); if (i === undefined) return ra.push(x), ghi(x, ra.length - 1), ra;
   const y = ra[i], so2 = maNha(x.id) === maNha(y.id), chinh = z => +(maNha(z.id) === z.id);   // có trong sổ: giữ bài cũ (mã chính), chỉ đổi theo giá rẻ hơn (người dùng chốt đêm 25/12)
   const hon = so2 ? chinh(x) - chinh(y) : (+x.front || 0) - (+y.front || 0) || x.anh.length - y.anh.length, giu = hon > 0 ? x : y, bo = giu === x ? y : x;
   ra[i] = { ...giu, anh: bo.anh.length > giu.anh.length ? bo.anh : giu.anh, ts: y.ts, ngay: y.ngay, gap: [...GAP, 'Nổi bật'].filter(v => giu.gap.includes(v) || bo.gap.includes(v)), nb: giu.nb || bo.nb, trung: [...(giu.trung || []), bo.id, ...(bo.trung || [])] };
   if (so2 && bo.price > 0 && bo.price < (giu.price || 1e9)) { ra[i].price = bo.price; ra[i].bai = giaMoi(giu.bai, bo); ra[i].h = giu.h + '-' + bo.price; datDau(ra[i]); }   // đổi dấu để web đang mở cũng thay giá
-  return ra;
+  ghi(ra[i], i); return ra;
 }
 // ảnh trên thẻ: hiện TRỌN tấm ảnh, ảnh dọc thì hai bên là chính ảnh đó phóng mờ (tệp rất nhỏ). Dạng bảng chỉ cần 1 ảnh cỡ nhỏ cho nhanh, bấm Dạng thẻ thì app.js đổi sang ảnh to (doiKieu)
 function anhThe(x, bang) {
@@ -297,7 +300,9 @@ const formLienHe = (tin = '') => `<form class="lead" data-tin="${esc(tin)}">
 </form>`;
 
 
-const ganNhau = (x, ds) => ds.filter(y => y.id !== x.id && (y.d === x.d || y.cat === x.cat)).sort((a, b) => (b.d === x.d) + (b.cat === x.cat) - (a.d === x.d) - (a.cat === x.cat) || Math.abs(a.price - x.price) - Math.abs(b.price - x.price)).slice(0, 3);
+// 3 căn đứng đầu theo cach, như sắp cả bảng rồi lấy 3 nhưng chỉ đi một lượt
+const ba = (ds, hop, cach) => { const r = []; for (const y of ds) { if (!hop(y)) continue; let i = r.length; while (i && cach(y, r[i - 1]) < 0) i--; if (i < 3) { r.splice(i, 0, y); if (r.length > 3) r.pop(); } } return r; };
+const ganNhau = (x, ds) => ba(ds, y => y.id !== x.id && (y.d === x.d || y.cat === x.cat), (a, b) => (b.d === x.d) + (b.cat === x.cat) - (a.d === x.d) - (a.cat === x.cat) || Math.abs(a.price - x.price) - Math.abs(b.price - x.price));
 function thanTin(x, ds) {
   const lq = ganNhau(x, ds);
   const bang = [['Loại hình', loaiChinh(x) || x.catName], ['Khu vực', x.d], ['Địa chỉ', x.diaChi], ['Diện tích', x.area && so(x.area) + ' m²'],
@@ -352,7 +357,7 @@ function soanMoi(items, cu, kieu, quan) {   // cu: { mã: dấu đang có }; kie
   return { co: items.map(g => String(g.ma)), doi: doi.map(g => String(g.ma)), gap: items.some(g => coGap(g)),
     ra: kieu === 'nc' ? ra : ra.map(x => ({ id: x.id, h: x.h, quan: slug(x.d), trung: x.trung || [], anh: gonAnh(x), html: cu[x.id] === x.h ? '' : theBang(x).trim() })) };
 }
-return { soanMoi, cungNha, dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin, tieuDe };
+return { ganNhau, soanMoi, cungNha, dsAnh, gonAnh, lopAnh, biaPho, bam, GAP, coGap, theBang, coPho, esc, slug, so, giaTxt, giaM2, url, telHref, zaloHref, co, LOAI, tuBang, maNha, CUNG_NHA, the, formLienHe, thanTin, moTaTin, tieuDe };
 }
 if (typeof module === 'object' && module && module.exports) module.exports = taoMau; else g.TAO_MAU = taoMau;
 })(typeof window === 'object' ? window : globalThis);

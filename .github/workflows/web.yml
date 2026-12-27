@@ -27,11 +27,21 @@ jobs:
           if git fetch -q --depth 1 origin anh-pho; then mkdir -p web/anh-pho-tu-ve && git archive FETCH_HEAD | tar -x -C web/anh-pho-tu-ve; fi
       - id: pages
         uses: actions/configure-pages@v5
+      - name: Lấy sổ nhớ lần trước, chỉ dựng lại căn thay đổi (không có thì dựng từ đầu)
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with: { path: web/.nho-dung, key: "nho-${{ github.run_id }}", restore-keys: nho- }
       - name: Dựng trang từ tin đã duyệt (lỗi thì web giữ nguyên bản cũ)
+        id: dung
         env:
           BASE_PATH: ${{ vars.BASE_PATH || steps.pages.outputs.base_path }}
           SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.origin }}
         run: node web/build.js
+      - name: Cất sổ nhớ cho lần sau
+        if: steps.dung.outputs.doi == '1'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with: { path: web/.nho-dung, key: "nho-${{ github.run_id }}" }
       - uses: actions/upload-pages-artifact@v3
         with: { path: web/dist }
   deploy:
