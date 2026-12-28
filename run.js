@@ -247,18 +247,27 @@ async function hoiClaude(system, content, max) {
 /* ---------- Soạn bài theo phân khúc: AI viết câu (Claude, rồi Gemini), không có AI thì máy tự soạn; bài nào cũng qua bộ lọc ---------- */
 /* ---------- Groq viết bài (miễn phí, 100 lượt/ngày mỗi model) để dành lượt Gemini cho việc lọc ảnh ----------
    Groq hay tự thêm chi tiết ("xe đỗ trước nhà", "đủ nội thất"): câu nói điều bài thô không có thì bỏ (GQ_Y), rồi model thứ hai soát lại từng câu. Không soát được thì không dùng. */
-const GQ_VIET = 'qwen/qwen3.8-27b', GQ_SOAT = 'openai/gpt-oss-120b'; let gqHet = 0;
+const GQ_VIET = 'qwen/qwen3.8-27b', GQ_SOAT = 'openai/gpt-oss-120b'; let gqHet = 0, gqCho = 0;
+const GQ_CHO_MAX = 8 * 60e3;   // cả lượt chạy chờ Groq tối đa 8 phút, quá thì Gemini viết như cũ
+// Groq từ chối vì hết theo phút hay theo ngày. Nhật ký GitHub công khai: chỉ lấy loại và con số, KHÔNG in nguyên câu báo (có mã tài khoản)
+const gqLyDo = (j) => { const m = String(((j || {}).error || {}).message || ''), ngay = /per day|\b[RT]PD\b/i.test(m), phut = /per minute|\b[RT]PM\b/i.test(m), so = /Limit (\d+), Used (\d+)/i.exec(m);
+  return { ngay, chu: 'Groq hết lượt' + (ngay ? ' theo ngày' : phut ? ' theo phút' : ', không rõ theo phút hay ngày') + (/token/i.test(m) ? ', tính theo lượng chữ' : /request/i.test(m) ? ', tính theo số lần gọi' : '') + (so ? ` (mức ${so[1]}, đã dùng ${so[2]})` : '') }; };
 const gqBia = CHUAN.bia;   // danh sách ý hay bị AI thêm: ở chuan-goc.js, dùng chung cho mọi AI
 async function hoiGroq(model, lenh, goi = fetch) {
-  let loi = ''; for (let lan = 0; lan < 2; lan++) {
+  let loi = '', hong = 0; for (let lan = 0; lan < 4 && hong < 2; lan++) {   // nghẽn theo phút: chờ rồi gọi lại tối đa 3 lần; lỗi khác: 1 lần
     let r, j; try {
       r = await goi('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.GROQ_KEY },
         body: JSON.stringify({ model, temperature: 0.2, max_completion_tokens: 1800, reasoning_effort: /qwen/.test(model) ? 'none' : 'low', messages: [{ role: 'user', content: lenh }] }) }); j = await r.json();
-    } catch (e) { loi = 'không kết nối được Groq'; continue; }
+    } catch (e) { loi = 'không kết nối được Groq'; hong++; continue; }
     if (r.status === 401 || r.status === 403) { gqHet = Infinity; throw new Error('mã Groq không đúng'); }
-    if (r.status === 429) { const cho = +(r.headers.get('retry-after') || 0); loi = 'Groq hết lượt'; if (cho > 60) { gqHet = Date.now() + cho * 1000; break; } await sleep(((cho || 15) + 1) * 1000); continue; }
-    if (!r.ok) { loi = 'Groq báo lỗi ' + r.status; continue; }
-    try { return JSON.parse(j.choices[0].message.content.match(/\{[\s\S]*\}/)[0]); } catch (e) { loi = 'Groq trả lời sai dạng'; }
+    if (r.status === 429) {
+      const cho = +(r.headers.get('retry-after') || 0), y = gqLyDo(j); loi = y.chu;
+      if (cho > 90 || y.ngay && !cho) { gqHet = Date.now() + (cho || 3600) * 1000; loi += `, ${Math.ceil((cho || 3600) / 60)} phút nữa mới có lại`; break; }
+      const ms = ((cho || 15 * (lan + 1)) + 1) * 1000; if (lan === 3 || gqCho + ms > GQ_CHO_MAX) break;
+      gqCho += ms; console.log(`  ${loi}: chờ ${Math.round(ms / 1000)} giây rồi gọi lại.`); await sleep(ms); continue;
+    }
+    if (!r.ok) { loi = 'Groq báo lỗi ' + r.status; hong++; continue; }
+    try { return JSON.parse(j.choices[0].message.content.match(/\{[\s\S]*\}/)[0]); } catch (e) { loi = 'Groq trả lời sai dạng'; hong++; }
   }
   throw new Error(loi);
 }
@@ -959,4 +968,4 @@ const chay = async () => {
 };
 if (require.main === module) process.env.SOAT_ANH ? soatAnh(+process.env.SOAT_ANH || 60).catch(e => { if (banMay(e)) return console.log('::warning::Kho đang mở ở thiết bị khác, đêm sau soát ảnh tiếp.'); console.log('::error::Soát ảnh dừng: ' + String(e.message).replace(/https?:\S+/g, '').slice(0, 150)); process.exit(1); }) : chay();
 // cho web/kho-web.js (website thứ hai trên GitHub Pages) dùng lại phần đọc kho và xử lý ảnh
-module.exports = Object.assign({}, VB, { groqViet, gqBia, soanBai, gioThua, gioLui, datLaiAI: () => { giuNhip = false; lucGoi.length = 0; hetAI = googleBan = false; kyLoi = 0; }, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, lopMo, vanAnh, lech, soatAnh, doiAnhTheoKho, goLo, timTrenKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
+module.exports = Object.assign({}, VB, { groqViet, gqBia, soanBai, gioThua, gioLui, datLaiAI: () => { giuNhip = false; lucGoi.length = 0; hetAI = googleBan = false; kyLoi = 0; gqHet = gqCho = 0; }, gqLyDo, sheet, moKho, chay, dauAnh, anhMat, boAnhCam, donBo, goiAnh, lopMo, vanAnh, lech, soatAnh, doiAnhTheoKho, goLo, timTrenKho, login, openWs, search, parse, taiAnh, xuLyAnh, aiLocAnh, chonKy, chonAnh, sleep, MOI_TRANG, ANH_MAX });
