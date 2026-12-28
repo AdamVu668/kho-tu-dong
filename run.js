@@ -121,13 +121,15 @@ async function moKho() {
   const noi = async () => { for (let lan = 0; ; lan++) try { return await openWs(await login()); } catch (e) {
     if (!banMay(e)) throw e; if (lan >= CHO_BAN.length) { e.tuChoi = true; throw e; }
     console.log(`  Kho đang mở ở thiết bị khác, chờ ${CHO_BAN[lan] / 60e3} phút rồi vào lại (lần ${lan + 1}/${CHO_BAN.length}).`); await sleep(CHO_BAN[lan]); } }; let k = await lamLai('Kho', noi, e => !e.tuChoi);
-  return { call: (...a) => lamLai('Kho', async lan => { if (lan) { try { k.close(); } catch (e) {} k = await noi(); } return k.call(...a); }, e => !e.tuChoi), close: () => k.close() };
+  return { call: (...a) => lamLai('Kho', async lan => { if (lan) { try { k.close(); } catch (e) {} k = await noi(); } return k.call(...a); }, e => !e.tuChoi), hoiMot: (...a) => k.call(...a), close: () => k.close() };      // hoiMot: việc phụ, kho không trả lời thì thôi, không đăng nhập lại nhiều lần
 }
 const trangKho = (k, page, sort = 'created_desc') => k.call('searchPropertyV2', {
   title: '', branch_id: 1, depart_id: 0, user_id: 0, city: 0, districts: [], streets: [], max_price: '', min_price: '', price_ranges: [],
   project: '', property_features: [], property_type: '', sale_status: '', status: 1, sort, page, limit: MOI_TRANG
 }).then(r => ({ list: (r && r.data && r.data.list) || [], tong: +((r && r.data && r.data.total) || 0) }));
 const search = (...a) => trangKho(...a).then(r => r.list);
+// mục "Kho của tôi" (khonhapho.com/stocks/own): chỉ các căn đã duyệt do chính tài khoản này đăng
+const trangCuaToi = (k, page) => k.hoiMot('searchYourProperty', { status: 1, page }, 15000).then(r => { const d = (r && r.data) || {}; return { ok: Array.isArray(d.list), list: d.list || [], tong: +d.total || 0 }; });
 
 /* ---------- Ngày đăng của bài trên kho ("30/11/2026 15:48:24") ---------- */
 const ngayCua = d => { const m = String(d.created_date || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
@@ -861,6 +863,7 @@ const chay = async () => {
       console.log(`Đăng lùi: ${lam.length - soMoi} căn cũ chưa có (đang ở trang ${trangLui}${het ? ', đã hết kho' : ''}).`);
     }
     if (!DRY && !CAN_CU) try { await NB.docDan(sheet, p => trangKho(kho, p), all.concat(capNhat)); } catch (e) { console.log('Đọc dần kho lỗi, lượt sau đọc tiếp:', e.message); }
+    if (!DRY && !CAN_CU) try { await NB.chuNha(sheet, p => trangCuaToi(kho, p)); } catch (e) { console.log('SĐT chủ nhà chưa lấy được, lượt sau thử lại:', e.message); }
     kho.close();
     { const bo = lam.filter(x => CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat)); if (bo.length) { lam = lam.filter(x => !bo.includes(x)); console.log(`Bỏ qua ${bo.length} căn giấy viết tay / vi bằng / không sổ: ${bo.map(x => x.t).join('; ')}`); } }   // người dùng chốt 24/12: không đăng, không tốn lượt AI
     console.log(`Căn mới cần đăng: ${lam.length}`);

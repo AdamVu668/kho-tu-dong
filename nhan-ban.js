@@ -1,5 +1,5 @@
 /* Bản sao bảng "Kho tài nguyên" của khonhapho sang một file Google Trang tính RIÊNG của chủ web (người dùng nhờ 27/12).
-   Chỉ lấy đúng những cột đang hiện trên bảng kho. KHÔNG lấy căn cước, email, SĐT chủ nhà, nội dung bài.
+   Chỉ lấy đúng những cột đang hiện trên bảng kho. KHÔNG lấy căn cước, email, nội dung bài. SĐT chủ nhà: chỉ các căn do chính tài khoản này đăng (xem chuNha).
    Kho mã này công khai: KHÔNG in địa chỉ, tên, SĐT, link file ra nhật ký, chỉ in số lượng. */
 const MOI_LUOT = 5, NGHI = 1500;      // đọc dần cả kho: mỗi lượt lấy kho đọc thêm 5 trang, nghỉ 1,5 giây giữa 2 trang (chủ web dặn 27/12: giãn ra, lúc nào xong cũng được)
 const LO = 500;
@@ -38,4 +38,18 @@ async function docDan(sheet, trang, daCo = []) {
   const x = await goi(sheet, { action: 'nbDoc', ids: items.map(i => i.id).concat(daCo.filter(d => d && d._id).map(d => String(d._id))), trang: Math.max(toi, mo.trang || 1), het, tong });
   console.log(`Đọc dần kho: ${x.daDoc}/${tong || '?'} căn, thêm ${moi}${x.het ? ', ĐỦ MỘT VÒNG, gỡ ' + x.go : ''}.`); return x;
 }
-module.exports = { dongKho, theoLuot, docDan, nghi: NGHI };
+/* SĐT chủ nhà (chủ web nhờ 28/12). Kho để số này trong khung "Chỉ bạn có thể xem", chỉ hiện cho người đăng căn đó. Vì vậy chỉ hỏi mục "Kho của tôi" (searchYourProperty);
+   KHÔNG lấy số của căn người khác đăng. Kho trả lẫn căn của người khác thì bỏ cả lượt, không ghi số nào. */
+const soChu = v => { v = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60); return !/\*/.test(v) && v.replace(/\D/g, '').length >= 9 ? v : ''; };      // số kho che bằng dấu * thì coi như chưa có
+async function chuNha(sheet, trang) {
+  const ds = [], co = new Set();
+  for (let p = 1; p <= 20; p++) {
+    const r = await trang(p); if (!r.ok) throw new Error('kho không trả mục Kho của tôi');
+    const l = r.list.filter(d => d && d._id && !co.has(d._id) && co.add(d._id)); ds.push(...l);
+    if (!l.length || (r.tong && ds.length >= r.tong)) break; await new Promise(k => setTimeout(k, module.exports.nghi));
+  }
+  const nguoi = new Set(ds.map(d => d.author_id ? String(d.author_id) : '')); if (nguoi.has('') || nguoi.size > 1) throw new Error('mục Kho của tôi lẫn căn người khác, không ghi');
+  const items = ds.map(d => ({ id: String(d._id), cn: soChu(d.owner_phone) })).filter(x => x.cn), x = items.length ? await goi(sheet, { action: 'nbChuNha', items }) : { co: 0, ghi: 0 };
+  console.log(`SĐT chủ nhà: tài khoản này đăng ${ds.length} căn, ${items.length} căn có số, ${x.co} căn đã nằm trong file, ghi ${x.ghi} ô.`); return x;
+}
+module.exports = { dongKho, theoLuot, docDan, chuNha, nghi: NGHI };
