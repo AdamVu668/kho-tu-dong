@@ -1420,12 +1420,14 @@ ${goc.slice(0, 3000)}`;
   GQ_XE = /(?:ô tô|oto|xe hơi|xe)[^,.;]{0,14}(?:đỗ|đậu)|(?:đỗ|đậu) (?:ô tô|oto|xe)/, GQ_VAO = /(?:ô tô|oto|xe hơi)[^,.;]{0,12}(?:vào nhà|tận nhà|tận cửa|vào tận)/;
   const gqChuan = t => String(t).normalize('NFC').toLowerCase().replace(/ôtô|oto/g, 'ô tô').replace(/cc ?mn/g, 'ccmn cho thuê').replace(/hoà/g, 'hòa').replace(/(?<!\p{L})(?:đh|dh)(?!\p{L})/gu, 'đại học').replace(/tttm/g, 'trung tâm thương mại').replace(/(?<!\p{L})(?:kd)(?!\p{L})/gu, 'kinh doanh').replace(/full (?:nội|đồ)/g, 'full nội thất').replace(/(?<!\p{L})vp(?!\p{L})/gu, 'văn phòng');
   function bia(cau, tho) { const c = gqChuan(cau), g = gqChuan(tho); return GQ_Y.some(r => r.test(c) && !r.test(g)) || (GQ_XE.test(c) && !GQ_XE.test(g)) || (GQ_VAO.test(c) && !GQ_VAO.test(g)); }
-  function doiChieu(ds, tho, them) {
+  function doiChieu(ds, tho, them, dong, noi) {   // dong: nhóm từ cùng nghĩa của app (TU_DIEN_SPIN): ghi chú có một cách nói thì cách kia cũng được; noi: chữ văn phong, không phải thông tin
     const nguon = [tho, them].flat(3).filter(Boolean).join('\n');
     let g = ' ' + dcChu(nguon) + ' ', phu = ' ';
     for (const [a, b] of DC_DONG) { const x = dcChu(a), y = dcChu(b); if (g.includes(' ' + x + ' ')) phu += y + ' '; if (g.includes(' ' + y + ' ')) phu += x + ' '; }
-    const co = new Set((g + phu).trim().split(' ')), la = ve => new Set(dcChu(ve).split(' ').filter(w => w && !/^\d+$/.test(w) && !DC_NOI.has(w) && !co.has(w) && !co.has(boDau(w)))).size;   // ghi chú gõ không dấu "nha dep" vẫn khớp "nhà đẹp"
-    return (Array.isArray(ds) ? ds : []).map(c => {
+    for (const n of dong || []) if (n.some(t => g.includes(' ' + dcChu(t) + ' '))) phu += n.map(dcChu).join(' ') + ' ';
+    const nhieu = / (?:nhiều|đông|đủ|loạt|các|những|nhieu|du) /.test(g);
+    const co = new Set((g + phu).trim().split(' ')), la = ve => new Set(dcChu(ve).split(' ').filter(w => w && !/^\d+$/.test(w) && !DC_NOI.has(w) && !co.has(w) && !co.has(boDau(w)) && !(noi && noi.has(w)))).size;   // ghi chú gõ không dấu "nha dep" vẫn khớp "nhà đẹp"
+    return (Array.isArray(ds) ? ds : []).map(c => { if (!nhieu) c = String(c).replace(/(?<=(?:gần|sát|cạnh|có)\s)nhiều\s+/giu, '');   // "gần trường học" không được thành "gần nhiều trường học"
       const ve = String(c).replace(/\s+/g, ' ').trim().split(/(?<!\d)[,;]\s*|(?<=\d)[,;]\s+/), giu = ve.filter(v => la(v) < 2 && !bia(v, nguon));
       if (giu.length === ve.length) return String(c); if (giu[0] !== ve[0] || /^(?:với|nhờ|do|khi|tuy|vì|nếu)(?!\p{L})/iu.test(ve[0])) return '';   // vế đầu là gốc của câu: hỏng thì bỏ cả câu, khỏi để lại câu cụt
       return giu.join(', ').replace(/[.\s]+$/, '') + '.';
