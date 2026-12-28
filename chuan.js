@@ -1379,7 +1379,7 @@ const MOI_GIOI = /(?<!\p{L})(?:môi giới|mg|đầu chủ|hoa hồng|quay phim|
   const lenhViet = (x, goc, pa) => `Bạn là môi giới nhà đất ở Hà Nội, viết tin đăng website. Loại: ${phanKhuc(x).ten}. Giọng thật, gần gũi, đúng chữ nghề, không như máy viết.
 Viết lại ghi chú dưới đây thành 4-7 câu, mỗi câu một ý, dưới 150 ký tự, tiếng Việt có dấu, đúng chính tả, câu trọn nghĩa.
 LUẬT:
-- Chỉ dùng điều có trong ghi chú. Không bịa, không suy đoán, không đổi con số.
+- Chỉ dùng điều có trong ghi chú. Không bịa, không suy đoán, không đổi con số. Dùng lại đúng chữ của ghi chú, đừng thay bằng chữ khác: máy sẽ đối chiếu từng chữ, câu có chữ lạ bị bỏ.
 - ${phanKhuc(x).ai} Ý nào ghi chú không có thì bỏ qua, không nhắc tới.
 - Bản này ưu tiên: ${['đúng thứ tự trên', 'vị trí và tiện ích quanh nhà trước', 'chỉ 3 câu đáng giá nhất', 'khả năng kinh doanh, cho thuê trước', 'công năng từng tầng trước'][pa || 0]}. Mỗi lợi ích chỉ nói 1 lần.
 - Số viết bằng chữ số: "10 phòng", "32 triệu/tháng", "cách phố 50 m", không viết "mười phòng". Ghi chú có con số đo (bề rộng ngõ, khoảng cách, số phòng, tiền thuê) thì phải giữ. Mỗi câu 8-18 chữ.
@@ -1411,11 +1411,31 @@ ${goc.slice(0, 3000)}`;
     const r = cau.filter(c => !otoTranh(c).gan.length); if (r.length === cau.length || !g.xa.length || r.some(c => otoTranh(c).xa.length)) return r;
     return r.concat(hoa(g.xa[0].replace(/^[\s+*•-]+/u, '').replace(/(\d+|một|vài)\s+(?:nhát|nhịp)(?!\p{L})/giu, '$1 nhà')) + '.');
   }
-  function soatAI(ds, tho) { return giuKhoangCach(soatSo(ds, tho), tho); }
+  // 🔎 CÁCH 3 (người dùng chốt 28/12): AI viết, máy đối chiếu TỪNG CHỮ với ghi chú gốc. Vế nào có từ 2 chữ mà ghi chú không có thì bỏ vế đó, không gọi thêm AI
+  const DC_DONG = [['wc', 'vệ sinh'], ['vs', 'vệ sinh'], ['nvs', 'vệ sinh'], ['pn', 'phòng ngủ'], ['ngủ', 'phòng ngủ'], ['pk', 'phòng khách'], ['p', 'phòng'], ['vp', 'văn phòng'], ['kđt', 'khu đô thị'], ['đh', 'đại học'], ['bv', 'bệnh viện'], ['ubnd', 'ủy ban'], ['tttm', 'trung tâm thương mại'], ['thcs', 'trường cấp 2'], ['cv', 'công viên'], ['kd', 'kinh doanh'], ['đc', 'được'], ['dc', 'được'], ['k', 'không'], ['ko', 'không'], ['tr', 'triệu'], ['mt', 'mặt tiền'], ['nt', 'nội thất'], ['dt', 'diện tích'], ['oto', 'ô tô'], ['ôtô', 'ô tô'], ['xe hơi', 'ô tô'], ['ccmn', 'chung cư mini căn hộ cho thuê'], ['pccc', 'phòng cháy chữa cháy'], ['full', 'đầy đủ'], ['cạnh', 'sát'], ['cạnh', 'gần'], ['đỗ', 'đậu'], ['tòa', 'toà'], ['phóng', 'thoải mái'], ['bank', 'ngân hàng'], ['gara', 'chỗ để ô tô'], ['ô tô để trong nhà', 'gara'], ['đá bóng', 'rộng rãi'], ['nhát', 'nhà'], ['thông thoáng', 'thoáng'], ['trẻ', 'mới'], ['hai', '2'], ['ba', '3'], ['bốn', '4'], ['năm', '5'], ['đôi', '2']];
+  const DC_NOI = new Set('có và là ở của cho được với các mỗi những từng một gồm bao trong ngoài trên dưới rất nhà căn tòa toà hộ làm phù hợp hoặc hay nên thì vào ra tới đến từ đi khu vực nằm tại vị trí bố trí xung quanh theo mô hình thiết kế thuận tiện rộng rãi đẹp để cách khoảng chỉ đều cả còn cùng nhiều hiện đang như về lại này sử dụng tầng phòng m mét số lượng'.split(' '));
+  const dcChu = s => String(s || '').normalize('NFC').toLowerCase().replace(/m²|m2/g, ' m ').replace(/([oa])à(?!\p{L})/gu, (m, a) => a === 'o' ? 'òa' : m).replace(/oá(?!\p{L})/gu, 'óa').replace(/[^\p{L}\d]+/gu, ' ').replace(/(\d)(?=\p{L})|(\p{L})(?=\d)/gu, '$1$2 ').trim();
+  // ý AI hay tự thêm (nội thất, thang máy, chỗ đỗ xe…): ghi chú không có thì là bịa, dù từng chữ lẻ có trong ghi chú
+  const GQ_Y = [/nội thất|đồ đạc|full đồ/, /cho thuê|khách thuê|dòng tiền|người thuê/, /văn phòng|công ty/, /showroom/, /thang máy/, /hoàn thiện|mới xây|xây mới|sửa mới/, /đông đúc|sầm uất|nhộn nhịp|tấp nập|đông người/, /gara/, /ban công|lô gia|logia/, /sân thượng/, /tầng hầm/, /trẻ em|trẻ nhỏ/, /vỉa hè/, /lô góc|căn góc|góc tòa|góc toà/, /chợ/, /bệnh viện/, /trường|đại học/, /công viên/, /siêu thị|trung tâm thương mại/, /ngân hàng/, /metro|đường sắt/, /thoáng/, /kinh doanh|buôn bán/, /yên tĩnh/, /an ninh/, /dân trí/, /đầu tư/, /giếng trời/, /điều hòa|điều hoà/, /tủ lạnh|máy giặt/, /phòng cháy|pccc/],
+  GQ_XE = /(?:ô tô|oto|xe hơi|xe)[^,.;]{0,14}(?:đỗ|đậu)|(?:đỗ|đậu) (?:ô tô|oto|xe)/, GQ_VAO = /(?:ô tô|oto|xe hơi)[^,.;]{0,12}(?:vào nhà|tận nhà|tận cửa|vào tận)/;
+  const gqChuan = t => String(t).normalize('NFC').toLowerCase().replace(/ôtô|oto/g, 'ô tô').replace(/cc ?mn/g, 'ccmn cho thuê').replace(/hoà/g, 'hòa').replace(/(?<!\p{L})(?:đh|dh)(?!\p{L})/gu, 'đại học').replace(/tttm/g, 'trung tâm thương mại').replace(/(?<!\p{L})(?:kd)(?!\p{L})/gu, 'kinh doanh').replace(/full (?:nội|đồ)/g, 'full nội thất').replace(/(?<!\p{L})vp(?!\p{L})/gu, 'văn phòng');
+  function bia(cau, tho) { const c = gqChuan(cau), g = gqChuan(tho); return GQ_Y.some(r => r.test(c) && !r.test(g)) || (GQ_XE.test(c) && !GQ_XE.test(g)) || (GQ_VAO.test(c) && !GQ_VAO.test(g)); }
+  function doiChieu(ds, tho, them) {
+    const nguon = [tho, them].flat(3).filter(Boolean).join('\n');
+    let g = ' ' + dcChu(nguon) + ' ', phu = ' ';
+    for (const [a, b] of DC_DONG) { const x = dcChu(a), y = dcChu(b); if (g.includes(' ' + x + ' ')) phu += y + ' '; if (g.includes(' ' + y + ' ')) phu += x + ' '; }
+    const co = new Set((g + phu).trim().split(' ')), la = ve => new Set(dcChu(ve).split(' ').filter(w => w && !/^\d+$/.test(w) && !DC_NOI.has(w) && !co.has(w) && !co.has(boDau(w)))).size;   // ghi chú gõ không dấu "nha dep" vẫn khớp "nhà đẹp"
+    return (Array.isArray(ds) ? ds : []).map(c => {
+      const ve = String(c).replace(/\s+/g, ' ').trim().split(/(?<!\d)[,;]\s*|(?<=\d)[,;]\s+/), giu = ve.filter(v => la(v) < 2 && !bia(v, nguon));
+      if (giu.length === ve.length) return String(c); if (giu[0] !== ve[0] || /^(?:với|nhờ|do|khi|tuy|vì|nếu)(?!\p{L})/iu.test(ve[0])) return '';   // vế đầu là gốc của câu: hỏng thì bỏ cả câu, khỏi để lại câu cụt
+      return giu.join(', ').replace(/[.\s]+$/, '') + '.';
+    }).filter(Boolean);
+  }
+  function soatAI(ds, tho, x) { return doiChieu(giuKhoangCach(soatSo(ds, tho), tho), tho, x && [x.t, x.d, x.type, x.duong, x.duAn, x.toa, x.goc, x.feats]); }
   function soatSo(ds, tho) { const so = new Set((String(tho).replace(/(?<=\d)\.(?=\d)/g, ',').match(/\d+(?:,\d+)?/g) || [])); return (Array.isArray(ds) ? ds : []).map(c => String(c).replace(/\s+/g, ' ').trim()).filter(c => c.length > 8 && c.length < 260 && (c.replace(/(?<=\d)\.(?=\d)/g, ',').match(/\d+(?:,\d+)?/g) || []).every(n => so.has(n))); }
   async function soanAI(VB, x, tho, pa, key, goi = fetch) {
     const goc = sachTho(tho); if (goc.length < 40) return { bai: soan(VB, x, tho, pa), ai: false };
-    const r = await hoiGemini(key, [{ text: lenhViet(x, goc, pa) }], .4, goi, (t) => { const j = JSON.parse(t), c = soatAI(j.cau || j, tho); return c.length >= 2 ? c : null; });
+    const r = await hoiGemini(key, [{ text: lenhViet(x, goc, pa) }], .4, goi, (t) => { const j = JSON.parse(t), c = soatAI(j.cau || j, tho, x); return c.length >= 2 ? c : null; });
     return { bai: soan(VB, x, tho, pa, r), ai: true };
   }
   async function hoiGemini(key, parts, nhiet, goi, doc) {
@@ -1678,7 +1698,7 @@ Return JSON only: {"thay":"","chung":false,"nguoi":false,"mat_tien":false,"so_nh
       ai_reasoning_summary: `Xếp “${chinh}” vì ${canCu.length ? canCu.slice(0, 3).map(c => c.tu).join(', ') : 'không thấy dấu hiệu của loại khác'}${khop ? '' : `; nhưng chữ trong bài nghiêng về “${l.loai}”`}${l.mo ? '. ' + l.lyMo : '.'}` };
   }
 
-  return { docHieu, laChungCu, gonTen, tenToa, hoiGemini, boPhapLy, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, chiCachOto, otoTranh, giuKhoangCach, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH, xetKD, coTen, xetTen };
+  return { docHieu, laChungCu, gonTen, tenToa, hoiGemini, boPhapLy, canXem, theoNoiDung, trongNgoDC, cauSo, cauNOXH, nhacQH, docTin, sachMoTa, chonAnh, lenhViet, chiCachOto, otoTranh, giuKhoangCach, docTho, sachTho, sachTen, sachTin, phanKhuc, sachBai, soan, soanAI, soatAI, doiChieu, bia, xemAnh, docKetQua, LENH_KY, docKy, xemKy, LENH_KY_LO, docKyLo, xemKyLo, docHan, locKy, lyDoBo, LENH_ANH, xetKD, coTen, xetTen };
 
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = C; else g.CHUAN = C;
