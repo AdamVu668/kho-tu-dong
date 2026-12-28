@@ -25,7 +25,7 @@ const ANH_GUI = 14;             // số ảnh tối đa gửi về Google (ảnh
 const CAM_LECH = 5;             // vân ảnh lệch tới mức này coi là cùng một ảnh đã bị xoá
 const SO_TRANG = 10;            // số trang tối đa (tab Tin mới nhất)
 const NGAY_LAI = 2;             // đọc lại thêm 2 ngày trước: căn bị để lại vì AI hết lượt vẫn được làm tiếp
-const LUI_MAX = 3;              // mỗi lượt xen giữa chỉ lấy tối đa 3 căn cũ, để dành lượt AI cho căn mới (người dùng chốt 23/12)
+const LUI_MAX = 1;              // mỗi lượt xen giữa lấy 1 căn cũ, từ 6 giờ tới 21 giờ: khoảng 30 căn một ngày (người dùng đồng ý 28/12)
 // ĐỢT CĂN CŨ (người dùng đồng ý chạy thử 20 căn, 26/12): CAN_CU=số căn thì lượt này lấy từng ấy căn cũ, không chờ khung 12-15 giờ. Nhà phố cũ từ 20 tỷ chưa được đồng ý nên bỏ qua
 const CAN_CU = Math.min(60, +process.env.CAN_CU || 0);
 let luotXem = 0;      // số lần hỏi Gemini xem ảnh trong lượt này
@@ -33,7 +33,8 @@ const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';  // rẻ nhất; mu
 const MOI_TRANG = 30;
 const DRY = process.env.DRY_RUN === '1';
 // ĐĂNG NHANH (người dùng chốt 25/12): nhà phố từ 20 tỷ lên web ngay, chỉ có bài viết, web tự bù ảnh phố; ảnh thật lọc xong mới thêm sau (buAnhNhanh). Căn ⚠ cần xem lại thì đi đường thường, không tự lên. Tắt: DANG_NHANH=0
-const NHANH_TU = process.env.DANG_NHANH === '0' ? Infinity : +process.env.DANG_NHANH || 20, NHANH_BU = 12;      // giá kho từ mấy tỷ; mỗi lượt bù ảnh thật tối đa mấy căn
+const NHANH_TU = process.env.DANG_NHANH === '0' ? Infinity : +process.env.DANG_NHANH || 0, NHANH_BU = 12;      // giá kho từ mấy tỷ (0: mọi nhà phố, người dùng đồng ý 28/12; trước là 20); mỗi lượt bù ảnh thật tối đa mấy căn
+const CU_TOI = 20;              // căn cũ từ 20 tỷ trở lên: chưa lấy, chờ người dùng đồng ý
 const laNhanh = x => x.cat === 'nhapho' && +x.giaKho >= NHANH_TU && !!(x.anh || []).length;
 const QUAN = ['Hoàn Kiếm','Đống Đa','Ba Đình','Hai Bà Trưng','Cầu Giấy','Thanh Xuân','Tây Hồ','Nam Từ Liêm','Hà Đông','Bắc Từ Liêm','Long Biên','Hoàng Mai','Thanh Trì'];
 const DUNG = /đã bán|đã chốt|dừng bán|tạm dừng|ngừng bán/i;
@@ -789,8 +790,8 @@ async function soatAnh(toiDa = 60) {
 const thoiGian = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2})?:?(\d{2})?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], (+m[4] || 0) - 7, +m[5] || 0) : 0; };
 // lượt Cloudflare tính lại lúc 7 giờ sáng: từ 20 giờ tới trước 7 giờ mới dùng phần còn thừa cho căn cũ
 const gioThua = (d = new Date()) => { const g = (d.getUTCHours() + 7) % 24; return g >= 20 || g < 7; };
-// lượt Gemini tính lại lúc nửa đêm giờ Mỹ (15 giờ Việt Nam, mùa hè 14 giờ): chỉ 3 tiếng cuối trước đó mới dùng phần còn thừa để lấy căn cũ
-const gioLui = (d = new Date()) => +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(d) >= 21;
+// căn cũ lấy rải đều từ 6 giờ tới 21 giờ; nhà phố lên web không tốn lượt Gemini nên không phải chờ lượt thừa nữa (28/12)
+const gioLui = (d = new Date()) => { const g = (d.getUTCHours() + 7) % 24; return g >= 6 && g < 21; };
 const chay = async () => {
   const kq = { added: 0, updated: 0, removed: 0, skipped: 0 };
   let cfg = { max: 15, districts: [], kind: 'moi' };
@@ -854,7 +855,7 @@ const chay = async () => {
         if (!l.length) { het = true; break; }
         const d2 = dong(l);
         const moi = DRY ? d2.map(x => x.id) : await dongBo(d2);
-        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !(CAN_CU && (laNhanh(x) || CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat))) && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
+        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !(x.cat === 'nhapho' && +x.giaKho >= CU_TOI) && !(CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat)) && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
         if (!du()) trangLui++;
       }
       lam.slice(soMoi).forEach(x => canCu.add(x));
@@ -868,7 +869,7 @@ const chay = async () => {
     let loiCan = 0, banLien = 0; const batDau = Date.now();
     // tải ảnh căn kế tiếp sẵn trong lúc AI làm căn này
     const nhanhMoi = [], theoNhanh = x => cfg.mode === 'auto' && cfg.coGiu && !x.cham && laNhanh(x);
-    lam = [...lam.filter(theoNhanh), ...lam.filter(x => !theoNhanh(x))]; { const n = lam.filter(theoNhanh).length; if (n) console.log(`Đăng nhanh: ${n} căn từ ${NHANH_TU} tỷ lên trước, ảnh thật thêm sau.`); }
+    { const l = lam, m = l.filter(x => !canCu.has(x)); lam = [...m.filter(theoNhanh), ...m.filter(x => !theoNhanh(x)), ...l.filter(x => canCu.has(x))]; const n = l.filter(theoNhanh).length; if (n) console.log(`Đăng nhanh: ${n} căn nhà phố lên trước, ảnh thật thêm sau.`); }      // căn mới luôn trước căn cũ
     const taiSan = new Map(), taiCan = x => { if (x && !taiSan.has(x)) taiSan.set(x, songSong(x.anh, 5, async u => { try { return await taiAnh(u); } catch (e) { console.log('  bỏ 1 ảnh lỗi:', e.message); return null; } }).then(l => l.filter(Boolean))); return taiSan.get(x); };
     for (let v = 0; v < lam.length; v++) try {
       const x0 = lam[v], nhanh = theoNhanh(x0), x = nhanh ? structuredClone(x0) : x0;      // căn đăng nhanh làm trên bản chép: lỡ là căn ⚠ thì bản gốc còn nguyên để đi đường thường
@@ -929,8 +930,8 @@ const chay = async () => {
       x.aiLoc = !!nhan;
       if (x.cat === 'chungcu') { const k = CHUAN.tenToa.web(CHUAN.tenToa.tach(x.goc, x.noiDungGoc)); if (k) { x.t = k; console.log('  Tên toà: ' + k); } else console.log('  ⚠ Chưa đọc được tên toà từ dòng kho'); }   // "Căn hộ Tòa B - 283 Khương Trung" (24/12); bài kho nói thuộc khu đô thị nào thì ghi cả khu (27/12)
       // ⚠ căn cần xem lại: bật Tự động đăng cũng không tự lên web, nằm ở Duyệt kho chờ người dùng
-      const canXem = CHUAN.canXem({ cat: x.cat, d: x.d, area: x.area, front: (x.info || {}).front || x.front, goc: x.goc, giaKho: x.giaKho, legal: x.legal, st: x.st, goc2: x.noiDungGoc, doi: doiTheoBai, qh: CHUAN.nhacQH(x.noiDungGoc), soAnh: nhanh ? 3 : anh.length, nhan: nhan ? anh.map(a => a.nhan) : [] },
-        { loai: x.type, tang: x.floors, gia: x.price, ten: x.t, anh: nhanh ? 3 : anh.filter(a => a.chon).length, chua: nhan ? 0 : anh.length });      // đăng nhanh: web tự bù 3 ảnh phố, thiếu ảnh không tính là cần xem lại
+      const canXem = CHUAN.canXem({ cat: x.cat, d: x.d, area: x.area, front: (x.info || {}).front || x.front, goc: x.goc, giaKho: x.giaKho, legal: x.legal, st: x.st, goc2: x.noiDungGoc, doi: doiTheoBai, qh: CHUAN.nhacQH(x.noiDungGoc), soAnh: 3, nhan: [] },
+        { loai: x.type, tang: x.floors, gia: x.price, ten: x.t, anh: 3, chua: 0 });      // thiếu ảnh KHÔNG giữ căn lại nữa: web tự bù ảnh phố, ảnh minh họa; ảnh chưa kiểm không tấm nào được chọn (người dùng đồng ý 28/12)
       if (nhanh && canXem.length) { console.log(`  ${x0.t}: có ${canXem.length} mục cần xem lại, không đăng nhanh, làm theo đường thường.`); x0.cham = true; lam.push(x0); continue; }
       if (nhanh) x.bai = await soanBai(x, true);
       x.giu = canXem.length ? 1 : 0; if (x.giu) console.log(`  ⚠ Cần xem lại: ${canXem.length} mục`);
