@@ -154,7 +154,20 @@ const ML = {
   'Lạc Long Quân|Cầu Giấy': 'ml-lac-long-quan-cau-giay bemaps_hn_kien 2023 315941337748725',
   'Hồ Văn Chương|Đống Đa': 'ml-ho-van-chuong-dong-da phoenix_mapping_front 2023 177519821962626',
   'Kim Ngưu|Hai Bà Trưng': 'ml-kim-nguu-hai-ba-trung theonenetwork 2025 1360627362381843',
-  'Hồ Tùng Mậu|Cầu Giấy': 'ml-ho-tung-mau-cau-giay bemaps2_hn 2023 1226241212112144' };
+  'Hồ Tùng Mậu|Cầu Giấy': 'ml-ho-tung-mau-cau-giay bemaps2_hn 2023 1226241212112144',
+  'Dương Quảng Hàm|Cầu Giấy': 'ml-duong-quang-ham-cau-giay theonenetwork 2024 431232083161191',
+  'Âu Cơ|Tây Hồ': 'ml-au-co-tay-ho bemaps2_hn 2023 1676324686187458',
+  'Khương Thượng|Đống Đa': 'ml-khuong-thuong-dong-da phoenix_mapping_front 2023 1475678196586727',
+  'Ngô Thì Sỹ|Hà Đông': 'ml-ngo-thi-sy-ha-dong bemaps2_hn 2023 1262263741059440',
+  'Ngô Gia Tự|Long Biên': 'ml-ngo-gia-tu-long-bien bemaps2_hn 2024 1644177349319509',
+  'Nguyễn Văn Huyên|Cầu Giấy': 'ml-nguyen-van-huyen-cau-giay theonenetwork 2024 1647073362726744',
+  'Nguyễn Gia Bồng|Long Biên': 'ml-nguyen-gia-bong-long-bien minh_quoc 2026 2138302323427694',
+  'Trung Phụng|Đống Đa': 'ml-trung-phung-dong-da phoenix_mapping_front 2023 672452844798471',
+  'Nhuệ Giang|Hà Đông': 'ml-nhue-giang-ha-dong bemaps2_hn 2023 6648340525280501',
+  'Bạch Đằng|Hai Bà Trưng': 'ml-bach-dang-hai-ba-trung bemaps2_hn 2023 1331579834391225',
+  'Huỳnh Thúc Kháng|Ba Đình': 'ml-huynh-thuc-khang-ba-dinh theonenetwork 2024 315725741595095',
+  'Phú Minh|Bắc Từ Liêm': 'ml-phu-minh-bac-tu-liem bemaps2_hn 2023 366598225740687',
+  'Nhật Chiêu|Tây Hồ': 'ml-nhat-chieu-tay-ho l1ndemann 2020 1146249792518297' };
 // ML-CUOI
 const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.tc || x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
 // mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
