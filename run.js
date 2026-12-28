@@ -34,7 +34,6 @@ const MOI_TRANG = 30;
 const DRY = process.env.DRY_RUN === '1';
 // ĐĂNG NHANH (người dùng chốt 25/12): nhà phố từ 20 tỷ lên web ngay, chỉ có bài viết, web tự bù ảnh phố; ảnh thật lọc xong mới thêm sau (buAnhNhanh). Căn ⚠ cần xem lại thì đi đường thường, không tự lên. Tắt: DANG_NHANH=0
 const NHANH_TU = process.env.DANG_NHANH === '0' ? Infinity : +process.env.DANG_NHANH || 0, NHANH_BU = 12;      // giá kho từ mấy tỷ (0: mọi nhà phố, người dùng đồng ý 28/12; trước là 20); mỗi lượt bù ảnh thật tối đa mấy căn
-const CU_TOI = 20;              // căn cũ từ 20 tỷ trở lên: chưa lấy, chờ người dùng đồng ý
 const laNhanh = x => x.cat === 'nhapho' && +x.giaKho >= NHANH_TU && !!(x.anh || []).length;
 const QUAN = ['Hoàn Kiếm','Đống Đa','Ba Đình','Hai Bà Trưng','Cầu Giấy','Thanh Xuân','Tây Hồ','Nam Từ Liêm','Hà Đông','Bắc Từ Liêm','Long Biên','Hoàng Mai','Thanh Trì'];
 const DUNG = /đã bán|đã chốt|dừng bán|tạm dừng|ngừng bán/i;
@@ -855,7 +854,7 @@ const chay = async () => {
         if (!l.length) { het = true; break; }
         const d2 = dong(l);
         const moi = DRY ? d2.map(x => x.id) : await dongBo(d2);
-        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !(x.cat === 'nhapho' && +x.giaKho >= CU_TOI) && !(CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat)) && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
+        lam = lam.concat(d2.filter(x => moi.includes(x.id) && !x.sold && !(CHUAN.boPhapLy(x.noiDungGoc, [(x.info || {}).legalCT, x.legal].filter(Boolean).join('\n'), x.cat)) && !lam.some(y => y.id === x.id))).slice(0, soMoi + cfg.luiCon);
         if (!du()) trangLui++;
       }
       lam.slice(soMoi).forEach(x => canCu.add(x));
