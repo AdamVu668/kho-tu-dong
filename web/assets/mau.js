@@ -99,10 +99,10 @@ function anhMatPho(x) {
 // 'Phố|Quận': 'tệp người-chụp năm mã-ảnh', một phố nhiều ảnh thì nối bằng '; ' (người dùng chốt 25/12: các căn cùng phố không dùng trùng ảnh, xem chiaPho). Giấy phép CC BY-SA 4.0: BẮT BUỘC giữ dòng ghi nguồn dưới ảnh (nguonPho). Máy ghi bằng cong-cu/web-hoang-hiep/anh-tuyen-pho/kieu-2/xuat-web.js, đừng sửa tay
 // ML-DAU
 const ML = {
-  'Xuân Đỉnh|Bắc Từ Liêm': 'ml-xuan-dinh-bac-tu-liem bemaps_hn_kien 2023 3253004594990888',
+  'Xuân Đỉnh|Bắc Từ Liêm': 'ml-xuan-dinh-bac-tu-liem hn_front_1 2025 1037306771661477',
   'Trường Chinh|Đống Đa': 'ml-truong-chinh-dong-da theonenetwork 2024 2033706150424741',
-  'Đường Láng|Đống Đa': 'ml-duong-lang-dong-da phoenix_mapping_front 2023 715164603756315',
-  'Lê Quang Đạo|Nam Từ Liêm': 'ml-le-quang-dao-nam-tu-liem bemaps2_hn 2023 263704622991414',
+  'Đường Láng|Đống Đa': 'ml-duong-lang-dong-da hn_front_1 2025 1004866021423010',
+  'Lê Quang Đạo|Nam Từ Liêm': 'ml-le-quang-dao-nam-tu-liem hn_front_1 2025 1257236655632868',
   'Thái Hà|Đống Đa': 'ml-thai-ha-dong-da bemaps2_hn 2023 1454938615132274',
   'Khâm Thiên|Đống Đa': 'ml-kham-thien-dong-da phoenix_mapping_front 2023 1386434938884646',
   'Cầu Cốc|Nam Từ Liêm': 'ml-cau-coc-nam-tu-liem hn_front_1 2025 9838024069613753',
