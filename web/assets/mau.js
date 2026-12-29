@@ -167,7 +167,10 @@ const ML = {
   'Bạch Đằng|Hai Bà Trưng': 'ml-bach-dang-hai-ba-trung bemaps2_hn 2023 1331579834391225',
   'Huỳnh Thúc Kháng|Ba Đình': 'ml-huynh-thuc-khang-ba-dinh theonenetwork 2024 315725741595095',
   'Phú Minh|Bắc Từ Liêm': 'ml-phu-minh-bac-tu-liem bemaps2_hn 2023 366598225740687',
-  'Nhật Chiêu|Tây Hồ': 'ml-nhat-chieu-tay-ho l1ndemann 2020 1146249792518297' };
+  'Nhật Chiêu|Tây Hồ': 'ml-nhat-chieu-tay-ho l1ndemann 2020 1146249792518297',
+  'Hoàng Quốc Việt|Cầu Giấy': 'ml-hoang-quoc-viet-cau-giay theonenetwork 2024 7940064862712395',
+  'Bích Câu|Đống Đa': 'ml-bich-cau-dong-da phoenix_mapping_front 2023 1305947970289423',
+  'Lương Khánh Thiện|Hoàng Mai': 'ml-luong-khanh-thien-hoang-mai hn_front_1 2025 1506887593631795' };
 // ML-CUOI
 const phoML = (x) => { if (x.cat === 'chungcu' && x.anh.length > 2) return ''; const cc = x.cat === 'chungcu', t = slug(cc && x.diaChi ? String(x.diaChi).split(', ' + x.d)[0] : x.tc || x.t); return Object.keys(ML).filter(k => { const [p, q] = k.split('|'); return q === x.d && (x.pho && !cc ? slug(x.pho) === slug(p) : t.endsWith('-' + slug(p))); }).sort((a, b) => b.length - a.length)[0] || ''; };
 // mỗi ảnh phố có 3 khung hình: nguyên ảnh, góc trái (-b), góc phải (-c), cắt sẵn lúc đưa lên (xuat-web.js), không tốn lượt AI
