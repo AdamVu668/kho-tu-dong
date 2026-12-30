@@ -85,6 +85,7 @@
   const QH = /qu[iy]\s+hoạch|(?<!\p{L})QH(?!\p{L})/iu, SO_NH = /sổ[^,.;\n]{0,40}(?:ngân hàng|(?<!\p{L})bank)|(?:ngân hàng|bank)(?![^,.;\n]{0,25}(?:hỗ trợ|cho vay))[^,.;\n]{0,25}(?<!\p{L})(?:sổ|nợ|vay)(?!\p{L})|(?:nợ|đang vay|còn vay)\s+(?:tiền\s+|của\s+)?(?:ngân hàng|bank)|(?:cất|gửi|nằm)\s+(?:ở |trong |tại )?(?:ngân hàng|bank)|dư nợ|thế chấp|giải chấp|tất toán|rút sổ/iu;
   const MAY = '(?<![\\p{L}\\d.,])(?:\\d{1,2}|hai|ba|bốn|một)\\s+', MAY_SO = new RegExp(MAY + 'sổ' + S, 'iu'), MAY_CHU = new RegExp(MAY + 'chủ' + S + '(?!\\s+(?:đề|ở|đầu tư|xây))', 'iu'), PL_SO = /(?<!\p{L})sổ\s+(?:đỏ|hồng)(?!\p{L})/iu;
   const hoaTheo = (mau, t) => mau === mau.toUpperCase() ? t.toUpperCase() : t;
+  const TUYEN = /((?<!\p{L})(?:[Đđ]ường|[Tt]uyến|[Tt]rục|[Cc]ao tốc|[Cc]ầu)\s+(?:\p{Lu}[\p{Ll}\d]*\s+){0,3}\p{Lu}[\p{Ll}\d]*)\s*[-–—]\s*(?=\p{Lu}\p{Ll}+\s+\p{Lu}\p{Ll}+)/gu;
   function quyUocDong(l, dau) {
     if (!(QH.test(l) || SO_NH.test(l) || MAY_SO.test(l)) || SDT.test(l)) return l;
     let t = l;
@@ -95,10 +96,11 @@
       if (mot && !/chính chủ/iu.test(t)) t = t.replace(/sổ\s+(?:đỏ|hồng)(?!\p{L})|sổ đầy đủ/iu, (m) => /đầy/iu.test(m) ? hoaTheo(m, 'sổ chính chủ') : m + hoaTheo(m, ' chính chủ')); t = hoaDau(t); }
     if (QH.test(t) || SO_NH.test(t)) {
       t = t.replace(/nói không với[^.\n]*/giu, '');
+      t = t.replace(TUYEN, (m, a) => a + '\u0001');
       const m = t.split(/(\s*[,;.]+\s+|\s+[-–—|]\s+)/), ve = []; for (let i = 0; i < m.length; i += 2) ve.push([m[i], m[i + 1] || '']);
-      const CO_GIA = /\d\s*(?:tỷ|tỉ)(?!\p{L})/iu, giu = []; for (const x of ve) { const v = x[0]; if (v.trim() && (!(QH.test(v) || SO_NH.test(v)) || (CO_GIA.test(v) && /giá|bán/iu.test(v) && !/nợ|vay/iu.test(v)))) giu.push(x); else if (giu.length && /\./.test(x[1])) giu[giu.length - 1][1] = x[1]; }
-      if (!giu.length) return dau ? t.replace(/(?:không |ko )?(?:dính |lo |vướng )?qu[iy] hoạch/giu, '').replace(/\s{2,}/g, ' ').trim() : null;
-      const dd = /^[^\p{L}\d]*/u.exec(t)[0], cham = /\.\s*$/.test(l); t = giu.map(([v, d], i) => (i ? v : v.replace(/^[^\p{L}\d]+/u, '')) + (i < giu.length - 1 ? d : '')).join(''); t = dd + t.replace(/[\s,;.–-]+$/, '') + (cham ? '.' : ''); t = hoaDau(t);
+      const CO_GIA = /\d\s*(?:tỷ|tỉ)(?!\p{L})/iu, giu = []; let theo = false; for (const x of ve) { const v = x[0], boTheo = theo && !CO_GIA.test(v); theo = (theo || (QH.test(v) && /^[^\p{L}\d]*(?:sau|khi|sau khi|nếu)(?!\p{L})/iu.test(v))) && !/\./.test(x[1]); if (boTheo) { if (giu.length && /\./.test(x[1])) giu[giu.length - 1][1] = x[1]; continue; } if (v.trim() && (!(QH.test(v) || SO_NH.test(v)) || (CO_GIA.test(v) && /giá|bán/iu.test(v) && !/nợ|vay/iu.test(v)))) giu.push(x); else if (giu.length && /\./.test(x[1])) giu[giu.length - 1][1] = x[1]; }
+      if (!giu.length) return dau ? t.replace(/\u0001/g, ' – ').replace(/(?:không |ko )?(?:dính |lo |vướng )?qu[iy] hoạch/giu, '').replace(/\s{2,}/g, ' ').trim() : null;
+      const dd = /^[^\p{L}\d]*/u.exec(t)[0], cham = /\.\s*$/.test(l); t = giu.map(([v, d], i) => (i ? v : v.replace(/^[^\p{L}\d]+/u, '')) + (i < giu.length - 1 ? d : '')).join('').replace(/\u0001/g, ' – '); t = dd + t.replace(/[\s,;.–-]+$/, '') + (cham ? '.' : ''); t = hoaDau(t);
     }
     if (!dau && chuCai(t) < 4) return null; return t.replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.])(?=\s|$)/g, '$1');
   }
@@ -436,8 +438,8 @@
     const coGac = L.some(l => /(?:3|ba) gác/iu.test(l));
     return L.filter(l => !(coGac && NHAN_OTO.test(l))).map(l => l.replace(/ngõ (?:ô tô|oto)(?!\p{L})/giu, (m, i) => XA_OTO.test(l.slice(0, i)) ? m : H(m, 'ngõ xe 3 gác')).replace(/(ngõ xe 3 gác),? (?:xe|ô tô) (?:vào|đỗ|đậu|tránh)[^.,;\n]*/giu, '$1')).join('\n');
   }
-  const HANG = 'giặt là|giặt ủi|giặt|cà phê|cafe|café|coffee|trà sữa|trà|ăn uống|ăn|bar|nhậu|bia|phở|bún|cơm|lẩu|thuốc tây|thuốc|vàng bạc|vàng|cắt tóc|tóc|nail|quần áo|thời trang|mỹ phẩm|giày dép|điện thoại|hoa tươi|hoa|bánh ngọt|bánh|kính mắt|kính|xe máy|tạp ho[aá]|tạp hóa|tiện lợi|đồ gỗ|nội thất|tranh|ảnh|sách|mẹ và bé';
-  const NGHE = '(?:(?:cửa hàng|cửa hiệu|hiệu|tiệm|quán|shop|dịch vụ)\\s+(?:kinh doanh\\s+)?(?:' + HANG + ')|gallery(?:\\s+tranh)?|phòng tranh|phòng khám(?:\\s+(?:đông y|nha khoa|răng|da liễu|đa khoa|sản|mắt|nhi))?|nha khoa|đông y|nhà thuốc|quầy thuốc|spa|thẩm mỹ viện|salon(?:\\s+tóc)?|karaoke|(?:phòng )?(?:gym|yoga)|nhà hàng|siêu thị(?:\\s+mini)?|showroom|ngân hàng|trường mầm non|mầm non|lớp học|trung tâm (?:tiếng anh|ngoại ngữ|gia sư)|studio|quần áo|thời trang|mỹ phẩm|tạp hóa|tạp hoá)(?![\\p{L}\\d])';
+  const HANG = 'vietlott|xổ số|giặt là|giặt ủi|giặt|cà phê|cafe|café|coffee|trà sữa|trà|ăn uống|ăn|bar|nhậu|bia|phở|bún|cơm|lẩu|thuốc tây|thuốc|vàng bạc|vàng|cắt tóc|tóc|nail|quần áo|thời trang|mỹ phẩm|giày dép|điện thoại|hoa tươi|hoa|bánh ngọt|bánh|kính mắt|kính|xe máy|tạp ho[aá]|tạp hóa|tiện lợi|đồ gỗ|nội thất|tranh|ảnh|sách|mẹ và bé';
+  const NGHE = '(?:(?:cửa hàng|cửa hiệu|hiệu|tiệm|quán|shop|dịch vụ)\\s+(?:kinh doanh\\s+)?(?:' + HANG + ')|gallery(?:\\s+tranh)?|phòng tranh|phòng khám(?:\\s+(?:đông y|nha khoa|răng|da liễu|đa khoa|sản|mắt|nhi))?|nha khoa|đông y|nhà thuốc|quầy thuốc|spa|thẩm mỹ viện|salon(?:\\s+tóc)?|karaoke|(?:phòng )?(?:gym|yoga)|nhà hàng|siêu thị(?:\\s+mini)?|showroom|ngân hàng|trường mầm non|mầm non|lớp học|trung tâm (?:tiếng anh|ngoại ngữ|gia sư)|studio|quần áo|thời trang|mỹ phẩm|tạp hóa|tạp hoá|vietlott|xổ số)(?![\\p{L}\\d])';
   const DS_NGHE = NGHE + '(?:\\s*(?:,|và|&|\\+|kết hợp|kiêm)\\s*' + NGHE + ')*', RN = (s) => new RegExp('(?<!\\p{L})' + s, 'giu'), NGHE_1 = RN(NGHE);
   const N_CHO = RN('(cho)\\s+(?:(?:\\d+|một)\\s+)?' + DS_NGHE + '\\s+(?=thuê)'), N_THUE = RN('(cho thuê(?:\\s+\\d+\\s+tầng)?(?:\\s+(?:kinh doanh|kd))?)\\s+(?:để\\s+)?(?:(?:làm|mở)\\s+)?' + DS_NGHE), N_KD = RN('((?:đang|hiện|hiện đang|tầng\\s*\\d+\\s*:?)\\s+(?:(?:khai thác|hoạt động|cho thuê)\\s+)?(?:kinh doanh|kd|bán))\\s+(?:(?:dịch vụ|mặt hàng)\\s+)?' + DS_NGHE);
   const N_LA = RN('(?:đang\\s+(?:là|làm|mở|hoạt động|vận hành)|(?<=tầng\\s*\\d+\\s*:?\\s+)(?:là|làm|hoạt động))\\s+(?:(?:một|1)\\s+)?' + DS_NGHE), N_CO = RN('đang có\\s+(?:(?:một|1)\\s+)?' + DS_NGHE + '(?:\\s+(?:hoạt động|kinh doanh|thuê))?'), N_TANG = new RegExp('^([-+]\\s*tầng\\s*\\d+(?:\\s*[–-]\\s*\\d+)?\\s*:\\s*)' + DS_NGHE, 'iu');
