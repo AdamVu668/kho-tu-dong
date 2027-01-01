@@ -106,7 +106,7 @@ const ML = {
   'Thái Hà|Đống Đa': 'ml-thai-ha-dong-da bemaps2_hn 2023 1454938615132274',
   'Khâm Thiên|Đống Đa': 'ml-kham-thien-dong-da hn_front_1 2025 685044144109135',
   'Cầu Cốc|Nam Từ Liêm': 'ml-cau-coc-nam-tu-liem hn_front_1 2025 1321980055736245',
-  'Lạc Long Quân|Tây Hồ': 'ml-lac-long-quan-tay-ho bemaps_hn_kien 2023 204670875819385',
+  'Lạc Long Quân|Tây Hồ': 'ml-lac-long-quan-tay-ho hn_front_1 2025 2331140717257414',
   'Đặng Tiến Đông|Đống Đa': 'ml-dang-tien-dong-dong-da hn_front_1 2025 1242022983953070',
   'Chùa Láng|Đống Đa': 'ml-chua-lang-dong-da hn_front_1 2025 1058634179551213',
   'Đội Cấn|Ba Đình': 'ml-doi-can-ba-dinh bemaps2_hn 2023 330668412985905',
